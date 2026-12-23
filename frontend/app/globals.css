@@ -1659,6 +1659,27 @@ body:has(.map-canvas-height) .site-footer {
       height: 620vh;
     }
 
+    /* 사진 칸이 낮아지면 병원 줄을 줄인다 — 카드가 칸보다 크면 줄이 반쪽으로 잘린다 */
+    @media (height < 45rem) {
+      .about-night-card li:nth-child(3) {
+        display: none;
+      }
+    }
+
+    @media (height < 38rem) {
+      .about-night-card {
+        padding-block: 2px;
+      }
+
+      .about-night-card li {
+        padding-block: 8px;
+      }
+
+      .about-night-card li:nth-child(2) {
+        display: none;
+      }
+    }
+
     .about-stage-clock {
       padding-block-start: 32px;
     }
