@@ -239,10 +239,10 @@ describe('토큰 대비 — 소개 페이지 표면 (DESIGN.md §0-2, #635)', ()
     expect(contrastRatio(token(name), token('--intro-tint'))).toBeGreaterThanOrEqual(4.5)
   })
 
-  /* 새 색이 아니다 — 팔레트의 값을 이름만 새로 부른 것 (명세 §6-2) */
-  it('밴드 토큰은 기존 값과 같다 — 22번째 색을 만들지 않는다', () => {
+  /* 밤 장면의 모래색은 주의 등급의 면과 다른 값이다 — 빌려 쓰면 병원 안내가 경고로 읽힌다 */
+  it('보조 면은 기존 값과 같고 밤 장면 바닥은 등급 색을 빌리지 않는다', () => {
     expect(token('--intro-band')).toBe(token('--row-selected'))
-    expect(token('--intro-tint')).toBe(token('--metric-high-100'))
+    expect(token('--intro-tint')).not.toBe(token('--metric-mid-100'))
   })
 
   /* 그린 밴드 위 글자 — 채운 버튼 hover 와 같은 쌍이지만 이 화면은 면 전체가 이 색이다 */

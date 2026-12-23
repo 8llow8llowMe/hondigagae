@@ -1,174 +1,114 @@
 /**
- * 소개 페이지 고정 예시 값 (#635). **계약이 아니라 그림이다** — `types/` · `mocks/` 에 두지
- * 않는다. 서버를 부르지 않으므로 여기 숫자는 실시간 값이 아니고, 화면마다 `화면 예시예요`
- * 캡션이 그것을 밝힌다.
+ * 소개 페이지의 고정 값. 서버를 부르지 않는 정적 화면이라 여기 값이 그대로 그려진다.
  *
- * 문장은 `messages.about.specimen` 에 있다 — 해요체 감시가 그쪽을 본다. 여기는 숫자 · 좌표 ·
- * 예시 이름만.
+ * **실제 장소에는 실제 정보만 붙인다.** `PARK_FACTS` · `RAIL_PLACES` 의 조건은 2026-12-23 에
+ * 서비스의 장소 상세가 보여 준 값이다. 지어낸 값(온도 · 비 · 병원)은 특정 업체 이름 없이 쓰고
+ * 그 장면에 예시라고 적는다.
  *
- * `VERDICT_SPECIMEN` 의 29 · 56.0 은 홈 `pavementLabel` 주석의 실제 제보 사례다(#269) —
- * 기온은 괜찮은데 지면이 뜨겁다는 이 서비스의 요점을 한 장면으로 보여 준다.
+ * **사진은 공공누리 제1유형만 쓴다** (`cpyrhtDivCd: Type1`). 이 화면은 사진을 잘라 쓰므로 변경을
+ * 금지하는 제3유형은 넣지 않는다. 원본 폭이 940 이라 큰 화면에서는 조금 부드럽게 보인다.
  */
-export const VERDICT_SPECIMEN = {
-  temperature: 29,
-  pavement: 56.0,
-  feelsLike: 31,
-  pavementThreshold: 52,
-  window: '06:00–08:00',
+
+const PHOTO_BASE = 'https://tong.visitkorea.or.kr/cms/'
+
+export type AboutPhoto = {
+  src: string
+  credit: string
+  /** `object-position` — 잘려도 남아야 하는 자리 */
+  position: string
+}
+
+const photo = (path: string, credit: string, position = '50% 50%'): AboutPhoto => ({
+  src: `${PHOTO_BASE}${path}`,
+  credit,
+  position,
+})
+
+export const HERO_PHOTO = photo('resource/66/3096066_image2_1.jpg', '협재해수욕장', '50% 62%')
+export const MORNING_PHOTO = photo('resource/02/3550002_image2_1.jpg', '제주올레 2코스', '50% 58%')
+export const PARK_PHOTO = photo('resource/83/3553983_image2_1.jpg', '한림공원', '50% 58%')
+export const INDOOR_PHOTO = photo(
+  'resource/67/3548667_image2_1.jpg',
+  '테디베어뮤지엄 제주',
+  '50% 58%',
+)
+/** 억새밭의 기념사진 액자. 강아지 자리가 이 그림의 좌표(940×626)에 맞춰져 있다 */
+export const FRAME_PHOTO = photo('resource/86/3549886_image2_1.jpg', '제주올레 10-1코스 가파도')
+
+/** 장면 넷의 시각(시). 큰 시계가 이 값 사이를 흐른다 */
+export const SCENE_HOURS = [7, 10, 14, 23] as const
+
+/** 06시부터 21시까지 아스팔트 추정 온도 예시. 07시 값이 첫 장면의 문장과 같다 */
+export const PAVEMENT_SPECIMEN = {
+  startHour: 6,
+  currentHour: 7,
+  values: [22, 25, 28, 34, 40, 46, 53, 55, 56, 55, 53, 46, 39, 33, 29, 26],
 } as const
 
-/**
- * `setting` 을 `tags` 와 따로 두는 이유 (#914): 스크롤 무대 단계 3 이 "실내인지, 지금 운영
- * 중인지" 를 가리키며 **실내 · 실외 태그만** 강조한다. 태그 문자열로 골라내면 뷰에 `'실외'`
- * 리터럴을 박아야 한다. 렌더 순서(조건 → 실내·실외 → 운영 중)는 그대로다.
- */
-export const PLACE_ROWS_SPECIMEN = [
-  {
-    name: '사계 해안 산책로',
-    tags: ['소형·중형 동반 가능'],
-    setting: '실외',
-    indoor: false,
-    open: true,
-  },
-  { name: '애월 북카페', tags: ['10kg 이하'], setting: '실내', indoor: true, open: true },
-  { name: '저지 예술인마을', tags: [], setting: '실외', indoor: false, unknown: true },
-] as const satisfies readonly {
-  name: string
-  tags: readonly string[]
-  setting: string
-  /** 필터 칩 `실내` 가 거르는 값 (#916) — 라벨(`setting`) 문자열을 비교하지 않게 따로 둔다 */
-  indoor: boolean
-  open?: true
-  unknown?: true
-}[]
+/** 등급 경계. 서버 기본값과 같다 — tour-service `WalkSafetyEvaluator`(42 이상 주의 · 52 이상 위험) */
+export const PAVEMENT_GRADE_EDGES = { caution: 42, danger: 52 } as const
 
-/**
- * viewBox 0 0 360 150. 곡선은 손으로 그린 베지어다 — 계산식이 아니다.
- *
- * **가로축은 선형이다** — x 12 가 00시이고 시간당 15px 이다(x = 12 + 시각 × 15). 시각 라벨을
- * 등간격으로 늘어놓으면서 값만 00·06·10·14·18·22 로 적으면 같은 60px 이 6시간이었다 4시간이
- * 되어, 추천 구간 면이 어느 시각을 덮는지 눈으로 읽을 수 없게 된다.
- */
-export const GOLDEN_CURVE_SPECIMEN = {
-  /*
-    **12시에서 접선이 수평이다** (#916 검토). 12시로 들어가는 조절점 y 를 12시 값과 같게 둬야
-    다음 `S` 가 반사하는 조절점도 수평이 된다 — 예전(`S 150 32, 192 18`)에는 반사점이 (234,4)라
-    선이 12시를 넘어 13시 반께 더 높이 올라가, 시각 핸들의 점이 봉우리 표식보다 높은데 값은
-    낮게 읽혔다. 끝은 23시(x 357)까지 간다 — 시각 핸들이 0–23시를 다 가리킨다.
-  */
-  temperaturePath:
-    'M12 96 C 40 100, 60 104, 87 100 S 140 60, 192 60 S 260 70, 300 88 S 340 99, 357 101',
-  pavementPath:
-    'M12 106 C 40 110, 60 112, 87 96 S 150 18, 192 18 S 260 36, 300 76 S 340 100, 357 106',
-  /** 06:00 = 12 + 6×15. 폭 30 은 2시간이라 면이 06–08 시를 덮는다 — 카드 문구와 같은 구간 */
-  windowX: 102,
-  windowWidth: 30,
-  /** 봉우리 라벨은 판정 카드의 노면 값에서 파생한다 — 두 곳이 갈리면 같은 장면이 아니게 된다 */
-  peak: { x: 192, y: 18, label: `${VERDICT_SPECIMEN.pavement.toFixed(1)}℃` },
-  hours: [
-    { x: 12, label: '00' },
-    { x: 72, label: '04' },
-    { x: 132, label: '08' },
-    { x: 192, label: '12' },
-    { x: 252, label: '16' },
-    { x: 312, label: '20' },
-  ],
+export type PavementGrade = 'SAFE' | 'CAUTION' | 'DANGER'
+
+export function pavementGrade(pavement: number): PavementGrade {
+  if (pavement >= PAVEMENT_GRADE_EDGES.danger) return 'DANGER'
+  if (pavement >= PAVEMENT_GRADE_EDGES.caution) return 'CAUTION'
+  return 'SAFE'
+}
+
+/** 한림공원의 실제 동반 조건 */
+export const PARK_FACTS = {
+  name: '한림공원',
+  allowed: '7kg 이하 동반 가능',
+  leash: '목줄 착용',
+  indoor: '식당에서는 이동장 필수',
 } as const
 
-export const CONGESTION_SPECIMEN = {
-  heights: [70, 52, 46, 28, 58, 92, 100],
-  labels: ['월', '화', '수', '목', '금', '토', '일'],
-  bestIndex: 3,
-  bestDate: '9월 18일(목)',
-  /** 예시 머리의 기간 (#940) — `dates` 의 처음과 끝이다 */
-  range: '9월 15일–21일',
-  /** 막대 툴팁의 날짜 (#916). `bestDate` 는 `dates[bestIndex]` 와 같아야 한다 — 테스트가 잠근다 */
-  dates: [
-    '9월 15일(월)',
-    '9월 16일(화)',
-    '9월 17일(수)',
-    '9월 18일(목)',
-    '9월 19일(금)',
-    '9월 20일(토)',
-    '9월 21일(일)',
-  ],
-  /**
-   * 막대 툴팁의 수준 (#916) — tour-service `CongestionLevel` 의 서버 `name` 어휘 그대로다
-   * (`한산` · `보통` · `혼잡`). 예시 값이라 서버를 부르지 않을 뿐, 실화면과 다른 낱말을 쓰지 않는다.
-   */
-  levels: ['보통', '한산', '한산', '한산', '보통', '혼잡', '혼잡'],
-} as const
-
-/**
- * 24점 표에 붙이는 등급 경계 (#916). **서버 기본값과 같다** — tour-service
- * `WalkSafetyEvaluator`(노면 42 이상 주의 · 52 이상 위험, `INSIGHT_PAVEMENT_*` 기본값). 예시가
- * 서버 어휘(`안전 · 주의 · 위험`)와 `MetricBadge` 를 그대로 쓰므로, 경계가 다르면 보는 사람이
- * "이 서비스는 52℃ 를 주의로 본다" 를 배운다(#916 검토 — 처음 안은 40 · 52 초과였다).
- * 계산식을 흉내 내는 것이 아니라 예시 표에 서버와 같은 선을 긋는 것이다.
- */
-export const HOURLY_GRADE_EDGES = {
-  caution: 42,
-  danger: VERDICT_SPECIMEN.pavementThreshold,
-} as const
-
-/**
- * 여행 적합도 카드의 예시 장소. **뷰에 리터럴로 남기지 않는다** — 예시 장소 이름은 전부
- * 이 파일이 갖는다. `PLACE_ROWS_SPECIMEN` · `EMERGENCY_ROWS_SPECIMEN` 과 같은 축이다.
- *
- * 등급어(`여행 적합` — 서버 `name` 그대로)와 근거 문장은 `messages.about.specimen` 이다 —
- * 해요체 감시가 그쪽을 본다. 축(`적합도`)은 배지가 붙인다 (#652).
- */
-export const SUITABILITY_SPECIMEN = {
-  place: '협재 해수욕장',
-  /** `CONGESTION_SPECIMEN.bestDate` 와 같은 날 — 적합도 · 한산한 날 두 예시가 같은 장면이다 */
-  date: '9월 18일(목)',
-  pet: '소형견 7kg',
-  feelsLike: '27℃',
-  rain: '10%',
-  /** 서버 `CongestionLevel` 이름 그대로 */
-  congestion: '한산',
-} as const
-
-/**
- * 긴급 예시 아래 "일정 안 진입 행" 의 일자 (#914). 위급 절 항목 3("여행 일정 안에서도 한 번에
- * 들어가요")이 가리킬 그림이다 — 문장은 `messages.about.specimen.emergencyEntry`.
- */
-export const EMERGENCY_ENTRY_SPECIMEN = { day: '2일차' } as const
+/** 비가 오면 바뀌는 일정. 두 곳 모두 동반 가능이고 뒤쪽이 실내다 */
+export const RAIN_SWAP = { time: '14:00', from: '수월봉', to: '테디베어뮤지엄 제주' } as const
 
 export const EMERGENCY_ROWS_SPECIMEN = [
-  { name: '제주 24시 동물의료센터', status: '진료 중', kind: '동물병원', distance: '1.8km' },
-  { name: '노형 동물약국', status: '영업 중', kind: '동물약국', distance: '2.4km' },
+  { name: '24시 동물병원', status: '진료 중', open: true, distance: '1.8km' },
+  { name: '동네 동물병원', status: '진료 종료', open: false, distance: '2.4km' },
+  { name: '동네 동물약국', status: '영업 종료', open: false, distance: '3.1km' },
+] as const
+
+/** 같이 갈 수 있는 곳 — 전부 `동반 가능` 또는 `부분 동반 가능` 인 장소다 */
+export const RAIL_PLACES = [
+  {
+    name: '새별오름',
+    area: '제주시 애월읍',
+    pets: '전 견종 동반 가능',
+    photo: photo('resource/28/4088628_image2_1.jpg', '새별오름'),
+  },
+  {
+    name: '쇠소깍',
+    area: '서귀포시 하효동',
+    pets: '전 견종, 일부 구역 동반 가능',
+    photo: photo('resource/33/4120333_image2_1.jpg', '쇠소깍'),
+  },
+  {
+    name: '카멜리아힐',
+    area: '서귀포시 안덕면',
+    pets: '8kg 이하 동반 가능',
+    photo: photo('resource/85/4064285_image2_1.jpg', '카멜리아힐'),
+  },
+  {
+    name: '광치기해변',
+    area: '서귀포시 성산읍',
+    pets: '전 견종 동반 가능',
+    photo: photo('resource/00/4098400_image2_1.JPG', '광치기해변', '62% 50%'),
+  },
+  {
+    name: '휴애리자연생활공원',
+    area: '서귀포시 남원읍',
+    pets: '7kg 이하, 일부 구역 동반 가능',
+    photo: photo('resource/87/4066987_image2_1.jpg', '휴애리자연생활공원'),
+  },
 ] as const
 
 /**
- * 규모 — `README.md` 의 설계 규모다. **실측치와 갈리면 README 도 함께 고친다** (명세 §5-6).
- * 공개 API 가 총 개수를 주지 않아(커서 슬라이스) 화면이 실시간으로 셀 수 없다 — 기준 시점
- * 캡션(`messages.about.data.scaleNote`)이 그것을 밝힌다.
+ * 규모 — `README.md` 의 설계 규모다. **실측치와 갈리면 README 도 함께 고친다.** 공개 API 가 총
+ * 개수를 주지 않아 실시간으로 셀 수 없다. 기준 시점은 `messages.about.data.scaleNote` 가 밝힌다.
  */
-export const SCALE_SPECIMEN = {
-  places: 315,
-  emergency: 214,
-  sources: 5,
-  /**
-   * 장소 315 의 구성 (#940) — README "관광 29 + 문화정보원 228 + 식약처 102 − 중복 ≈ 315".
-   * 합(359)이 315 보다 큰 만큼이 겹치는 곳이다. 순서는 `messages.about.data.placesSegments`.
-   */
-  placesBreakdown: [29, 228, 102],
-  /** 타일마다 이어지는 출처 — `messages.footer.sources` 의 자리(0 TourAPI · 1 문화정보원 · 2 식약처 · 3 기상청 · 4 카카오맵) */
-  sourceIndexes: { places: [0, 1, 2], emergency: [1], sources: [0, 1, 2, 3, 4] },
-} as const
-
-/**
- * 14시부터 여덟 시간의 노면 온도 — 소개 화면의 막대 예시. 14시 값이 지금 상태 문장의 노면
- * 온도와 같아야 한 장면으로 읽힌다 (`VERDICT_SPECIMEN.pavement`).
- */
-export const DAY_BARS_SPECIMEN = [
-  { hour: 14, pavement: VERDICT_SPECIMEN.pavement },
-  { hour: 15, pavement: 57 },
-  { hour: 16, pavement: 54 },
-  { hour: 17, pavement: 52 },
-  { hour: 18, pavement: 34 },
-  { hour: 19, pavement: 29 },
-  { hour: 20, pavement: 27 },
-  { hour: 21, pavement: 25 },
-] as const
+export const SCALE_SPECIMEN = { places: 315, emergency: 214 } as const
