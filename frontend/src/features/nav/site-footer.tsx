@@ -22,10 +22,9 @@ import { cn } from '@/lib/utils/cn'
  * **지도가 뷰포트를 꽉 채우는 화면에는 나오지 않는다.** `app/globals.css` 의
  * `body:has(.map-canvas-height) .site-footer` 가 감춘다 — 그 화면은 `100dvh` 라 푸터가
  * 붙으면 지도 화면에 페이지 스크롤이 생긴다. **레이아웃이 화면마다 분기하지 않고**
- * 지도 쪽이 자기 성질(전폭 지도 클래스)로 빠지는 방식이다 — `.rail-layout` 에 가입하지
- * 않는 것으로 전폭을 표현하는 #376 의 설계와 같은 축이다.
+ * 지도 쪽이 자기 성질(전폭 지도 클래스)로 빠지는 방식이다.
  *
- * **768 미만에는 나오지 않는다 — 거기엔 하단 탭바가 있다.** 탭바 위에 푸터가 또 붙으면
+ * **768 미만에는 `data-page-footer` 표식이 있는 화면에만 링크와 출처로 줄여 나온다 — 나머지엔 하단 탭바가 있다.** 탭바 위에 푸터가 또 붙으면
  * 내비게이션이 두 겹으로 읽힌다. 경계는 `md` 하나뿐이다 — 탭바가 `md:hidden` 이라
  * **태블릿에는 이미 탭바가 없고**, "모바일이냐 태블릿이냐" 로 갈리는 규칙을 새로 만들지
  * 않는다. 기준은 늘 탭바가 있는가다.
@@ -41,13 +40,13 @@ import { cn } from '@/lib/utils/cn'
  * 개인정보 처리방침은 #610 에서 페이지가 생겨 링크를 걸었고, `/about` 도 같은 이유로
  * 단다. **문의는 아직 페이지가 없어 넣지 않는다.**
  *
- * **이 푸터는 768 아래에서 감춰진다** (`app/globals.css`). 그래서 약관 링크가 여기만
+ * **이 푸터는 768 아래에서 대부분 감춰진다** (`app/globals.css`). 그래서 약관 링크가 여기만
  * 있으면 **모바일 방문자는 가입 전에 약관을 읽을 길이 없다** — 마이페이지는 로그인이
  * 필요하고 `(auth)` 그룹에는 푸터가 없다. `/about` 이 그 경로를 함께 맡는 이유다.
  */
 export function SiteFooter() {
   return (
-    <footer className="site-footer border-border bg-bg border-t">
+    <footer className="site-footer bg-band">
       {/*
         **좌우 두 줄이다** (#1022). 예전에는 여섯 덩어리가 왼쪽에만 세로로 쌓여 1280 에서도
         오른쪽 절반이 비고 높이가 330 가까이 됐다.
@@ -59,9 +58,14 @@ export function SiteFooter() {
         위 줄만 1024 부터 나눈다 — 768–1023 에서는 한 줄 소개와 출처 다섯 개가 한 줄에 들지
         않는다. 아래 줄은 두 덩어리가 짧아 768 부터 나눈다.
       */}
-      <div className={cn('content-container flex flex-col gap-6 py-8', INSET_CLASS.main)}>
+      <div
+        className={cn(
+          'content-container flex flex-col-reverse gap-2 py-6 md:flex-col md:gap-6 md:py-8',
+          INSET_CLASS.main,
+        )}
+      >
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between lg:gap-10">
-          <div className="flex min-w-0 flex-col gap-2">
+          <div className="hidden min-w-0 flex-col gap-2 md:flex">
             {/*
               워드마크는 라이브 텍스트가 아니다 (아트보드 `브랜드 자산` 2절) — 헤더와 같은
               컴포넌트를 쓴다. **심볼은 붙이지 않는다**: 헤더의 락업(#240)은 상시 노출되는
@@ -108,8 +112,8 @@ export function SiteFooter() {
           </div>
         </div>
 
-        <div className="border-border flex flex-col gap-2 border-t pt-4 md:flex-row md:items-center md:justify-between md:gap-6">
-          <div className="flex min-w-0 flex-col gap-1">
+        <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between md:gap-6">
+          <div className="hidden min-w-0 flex-col gap-1 md:flex">
             <p className="text-caption text-fg-muted font-medium">{messages.footer.disclaimer}</p>
             <p className="text-caption text-fg-subtle font-medium">{messages.footer.contest}</p>
           </div>

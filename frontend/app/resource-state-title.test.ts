@@ -7,7 +7,7 @@ import { placeDetailFallbackTitle } from '@/lib/place/detail-title'
 import { planDetailTitle } from '@/lib/plan/detail-title'
 import { sharedPlanPageTitle } from '@/lib/plan/shared-plan-title'
 import { walkCourseDetailFallbackTitle } from '@/lib/walk-course/detail-title'
-import { readSourceWithoutComments as code } from '@/test/source'
+import { openingTags, readSourceWithoutComments as code } from '@/test/source'
 
 /**
  * **없는 대상 화면의 `h1` 과 탭 제목이 같은 말을 한다** — 이슈 #980.
@@ -30,8 +30,10 @@ const notFound = (code: string) => new ApiError(404, code, null)
 type Pair = {
   /** 상태를 그리는 소스 (경계 파일이거나 그 본문을 가진 컴포넌트) */
   path: string
-  /** 그 소스 안에서 `h1` 을 세우는 조각 — 이름이 된 `messages` 키가 들어 있다 */
+  /** 그 소스 안에서 `h1` 을 세우는 조각 */
   probe: string
+  /** `probe` 가 `EmptyState` 의 `headingLevel={1}` 일 때 그 제목 prop */
+  title?: string
   /** `probe` 가 가리키는 상수의 실제 값 */
   heading: string
   /** 같은 상태에서 탭 제목 판정 함수가 고르는 문자열 (접미사 전) */
@@ -80,24 +82,38 @@ const PAIRS: Pair[] = [
   */
   {
     path: 'src/features/plan/shared-plan-not-found.tsx',
-    probe: '<h1 className="sr-only">{messages.plan.sharedNotFoundTitle}</h1>',
+    // 빈 상태의 보이는 제목이 곧 h1 이다 — sr-only 사본이 없다
+    probe: 'headingLevel={1}',
+    title: 'title={messages.plan.sharedNotFoundTitle}',
     heading: messages.plan.sharedNotFoundTitle,
     tab: sharedPlanPageTitle(notFound('PLAN_023')),
   },
   {
     path: 'src/features/plan/shared-plan-expired.tsx',
-    probe: '<h1 className="sr-only">{messages.plan.sharedExpiredTitle}</h1>',
+    // 빈 상태의 보이는 제목이 곧 h1 이다 — sr-only 사본이 없다
+    probe: 'headingLevel={1}',
+    title: 'title={messages.plan.sharedExpiredTitle}',
     heading: messages.plan.sharedExpiredTitle,
     tab: sharedPlanPageTitle(new ApiError(410, 'PLAN_024', null)),
   },
 ]
 
 describe('없는 대상 화면 — h1 과 탭 제목이 같은 말을 한다 (#980)', () => {
-  it.each(PAIRS)('$path — h1 이 탭 제목과 같은 상수다', ({ path, probe, heading, tab }) => {
+  it.each(PAIRS)('$path — h1 이 탭 제목과 같은 상수다', ({ path, probe, title, heading, tab }) => {
     const source = code(path)
 
     expect(source).toContain(probe)
-    expect(source.match(/<h1\b/g)).toHaveLength(1)
+    if (title === undefined) {
+      // 올레 상세는 로딩 갈래와 상태 껍데기가 각자 h1 을 갖는다 — 갈래는 배타적이다
+      const expected = path.includes('walk-course') ? 2 : 1
+      expect(source.match(/<h1\b/g)).toHaveLength(expected)
+    } else {
+      const state = openingTags(source, /<EmptyState\b/g)
+      expect(state).toHaveLength(1)
+      expect(state[0]).toContain(probe)
+      expect(state[0]).toContain(title)
+      expect(source).not.toMatch(/<h1\b/)
+    }
     expect(heading).toBe(tab)
   })
 })

@@ -107,7 +107,7 @@ function renderChip(pets: Pet[], totalCount = pets.length): string {
 }
 
 describe('PetSwitcher variant="chip" — 지도 필터 줄 칩 (#1301 D7-4)', () => {
-  it('트리거는 메뉴를 여는 꺼진 칩이다 — Chip sm(모바일 36 · ≥768 44, #1314) · rounded-md · 켠 색 없음', () => {
+  it('트리거는 메뉴를 여는 꺼진 칩이다 — Chip sm(모바일 36 · ≥768 44, #1314) · rounded-full · 켠 색 없음', () => {
     const tag = triggerTag(renderChip([pet('1', '몽실이'), pet('2', '초코')]))
 
     expect(tag).toContain('aria-haspopup="menu"')
@@ -115,7 +115,7 @@ describe('PetSwitcher variant="chip" — 지도 필터 줄 칩 (#1301 D7-4)', ()
     expect(tag).toContain('aria-controls=')
     expect(tag).toMatch(/(\s|")h-9(\s|")/)
     expect(tag).toContain('md:h-11')
-    expect(tag).toContain('rounded-md')
+    expect(tag).toContain('rounded-full')
     expect(tag).not.toMatch(/(^|\s|")bg-band(\s|")/)
     expect(tag).not.toContain('aria-pressed')
   })

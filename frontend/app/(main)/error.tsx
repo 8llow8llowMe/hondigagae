@@ -45,6 +45,7 @@ export default function MainError({ retry }: { error: Error; retry: () => void }
         <h1 className="sr-only">{messages.common.temporaryErrorTitle}</h1>
 
         <ErrorState
+          full
           title={messages.common.temporaryErrorTitle}
           description={messages.common.temporaryErrorDescription}
           inset="card"
