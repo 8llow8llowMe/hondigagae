@@ -403,8 +403,12 @@ test.describe('긴급 시설 목록 우선 (#639)', () => {
   /*
     **폴백 머리가 서도 첫 화면에 행이 남는다** (D1 — 위치 블록 약 140px). 머리가 화면을
     다 먹으면 "목록 우선" 이 이름뿐이 된다.
+
+    **시각을 진료시간 안으로 고정한다.** 목 병원은 늘 `openNow: true` 인데 진료시간은 19시까지라,
+    저녁에 돌리면 둘이 어긋난다는 안내가 붙어 행이 80px 길어진다.
   */
   test('첫 화면 안에 시설 행이 둘 이상 보인다', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-12-23T10:00:00+09:00'))
     await page.goto('/emergency')
     await expect(rows(page).first()).toBeVisible()
 
