@@ -1,5 +1,6 @@
 import { MAX_PET_COUNT } from '@/lib/api/pet'
 import { messages } from '@/lib/messages'
+import { fillTemplate } from '@/lib/text/template'
 import type { Pet } from '@/types/pet'
 
 /**
@@ -45,7 +46,8 @@ export function registeredPet<T extends Pick<Pet, 'petId'>>(
  */
 export function petListDescription(count: number | null): string {
   if (count === null || count <= 0) return messages.pet.listDescription
-  return count >= MAX_PET_COUNT
-    ? messages.pet.listDescriptionFull
-    : messages.pet.listDescriptionSome
+  return fillTemplate(
+    count >= MAX_PET_COUNT ? messages.pet.listDescriptionFull : messages.pet.listDescriptionSome,
+    { count: String(count) },
+  )
 }

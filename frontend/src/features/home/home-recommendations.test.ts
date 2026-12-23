@@ -113,21 +113,21 @@ describe('홈 → 실내 대안 자리 (#1400)', () => {
 })
 
 /*
-  **특보는 띠 한 곳에서만 말한다** (#349). 추천 응답 머리의 특보도 같은 단일 지점 값이라 목록 머리에
-  따로 세우지 않고 띠의 소스에 넣는다 — 콜드면 가장 늦게 와 마지막 폴백이다 (D10-6).
+  **특보는 첫 화면 한 곳에서만 말한다** (#349). 추천 응답 머리의 특보도 같은 단일 지점 값이라 목록 머리에
+  따로 세우지 않고 첫 화면의 소스에 넣는다 — 콜드면 가장 늦게 와 마지막 폴백이다 (D10-6).
 */
 describe('홈 → 특보 소스 (#1380)', () => {
-  it('추천 응답의 특보가 띠의 마지막 후보다', () => {
-    const strip = openingTags(HOME, /<WeatherWarningStrip\b/g)[0] ?? ''
-    const candidates = strip.slice(strip.indexOf('pickWeatherWarning(['))
+  it('추천 응답의 특보가 마지막 후보다', () => {
+    const candidates = HOME.slice(HOME.indexOf('const warning = pickWeatherWarning(['))
 
     expect(candidates).toMatch(
-      /regionalWeather\.data\?\.weatherWarning,\s*walkSafety\.data\?\.weatherWarning,\s*walkTimes\.data\?\.weatherWarning,\s*recommendations\.data\?\.weatherWarning,?\s*\]/,
+      /^const warning = pickWeatherWarning\(\[\s*regionalWeather\.data\?\.weatherWarning,\s*walkSafety\.data\?\.weatherWarning,\s*walkTimes\.data\?\.weatherWarning,\s*recommendations\.data\?\.weatherWarning,?\s*\]/,
     )
+    expect(openingTags(HOME, /<HomeHero\b/g)[0]).toContain('warning={warning}')
   })
 
-  it('특보 배지를 목록 머리에 따로 그리지 않는다', () => {
-    expect(HOME.split('<WeatherWarningStrip').length - 1).toBe(1)
+  it('특보를 첫 화면 말고 따로 그리지 않는다', () => {
+    expect(HOME.split('<HomeHero').length - 1).toBe(1)
     expect(HOME).not.toContain('<WeatherWarningBadge')
   })
 })

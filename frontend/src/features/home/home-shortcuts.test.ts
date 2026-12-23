@@ -21,19 +21,28 @@ function item(markup: string, href: string): string {
 }
 
 /*
-  #1356 — 예전 좌측 레일 끝의 전폭 배너 셋(AI 일정 · 제주올레 · 동물병원)이 한 줄 세 칸이 됐다.
-  375 에서 약 250px 이던 면적이 한 줄이 되고, 자리는 장소 추천 뒤로 옮겼다(`home-view.tsx`).
+  `바로 가기` 네 줄 — AI 일정 · 제주올레 · 병원·약국 · 서비스 소개. 모바일 한 줄씩, 768 두 칸,
+  1024 네 칸이고 아이콘 없이 이름 · 설명 · 꺾쇠만 선다.
 */
 describe('HomeShortcuts', () => {
-  it('세 칸이 이 순서로 선다 — AI 일정 · 제주올레 · 동물병원', () => {
+  it('네 칸이 이 순서로 선다 — AI 일정 · 제주올레 · 병원 · 서비스 소개', () => {
     const markup = render()
-    const order = ['/ai-plans/new', '/olle', '/emergency'].map((href) =>
+    const order = ['/ai-plans/new', '/olle', '/emergency', '/about'].map((href) =>
       markup.indexOf(`href="${href}"`),
     )
 
     expect(order.every((at) => at > -1)).toBe(true)
     expect([...order].sort((a, b) => a - b)).toEqual(order)
-    expect(markup.split('<li').length - 1).toBe(3)
+    expect(markup.split('<li').length - 1).toBe(4)
+  })
+
+  it('구획 제목이 h2 이고 섹션 이름이 된다', () => {
+    const markup = render()
+
+    expect(markup).toContain('aria-labelledby="shortcuts-heading"')
+    expect(markup).toMatch(
+      new RegExp(`<h2 id="shortcuts-heading"[^>]*>${messages.home.shortcutsHeading}</h2>`),
+    )
   })
 
   /* 게스트는 홈이 `toLoginHref` 로 감싼 값을 넘긴다 — 칸은 받은 그대로 쓴다 */
@@ -54,16 +63,9 @@ describe('HomeShortcuts', () => {
     expect(item(markup, '/emergency')).toContain('24시간 · 480m')
   })
 
-  /*
-    **danger 색은 병원 칸 하나다** — 배너 시절 `leading` 자리의 규칙 그대로. AI · 올레 칸까지
-    칠하면 상시 진입점이 경보처럼 읽힌다.
-  */
-  it('병원 칸만 danger 색이다', () => {
-    const markup = render()
-
-    expect(item(markup, '/emergency')).toContain('text-danger-500')
-    expect(item(markup, '/ai-plans/new')).not.toContain('danger')
-    expect(item(markup, '/olle')).not.toContain('danger')
+  /* 붉은색은 위험 · 오류에만 쓴다 (DESIGN.md §0) — 상시 진입점은 어느 것도 경보처럼 읽히지 않는다 */
+  it('어느 칸도 위험 색을 쓰지 않는다', () => {
+    expect(render()).not.toMatch(/danger|metric-critical/)
   })
 
   /* 셸의 랜드마크는 헤더 1 · nav 2 로 정해져 있다 (`(main)/layout.tsx`) */
@@ -81,11 +83,13 @@ describe('HomeShortcuts', () => {
     }
   })
 
-  /* 칸 하나가 44 를 넘는 누르는 자리다 (DESIGN.md 터치 타깃) */
+  /* 칸 하나가 44 를 넘는 누르는 자리다 — 두 줄 글자(49) + 위아래 14 */
   it('링크가 칸 전체를 채운다', () => {
     const link = /<a[^>]*href="\/olle"[^>]*>/.exec(render())?.[0] ?? ''
 
-    expect(link).toContain('w-full')
-    expect(link).toContain('min-h-11')
+    expect(item(render(), '/olle')).toMatch(/^<li><a /)
+    expect(link).toContain('flex items-center')
+    expect(link).toContain('py-4')
+    expect(link).toContain('focus-visible:ring-2')
   })
 })

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { openingTags, readSourceWithoutComments as source } from '@/test/source'
 
 /**
- * 홈 좌측 레일의 **날짜 자리**와 적합도 목록의 **첫 구분선** — 이슈 #530.
+ * 홈의 **날짜 자리**와 추천 목록의 구분선 — 이슈 #530.
  *
  * ### 무엇이 문제였나
  *
@@ -23,43 +23,24 @@ import { openingTags, readSourceWithoutComments as source } from '@/test/source'
  */
 const HOME = source('src/features/home/home-view.tsx')
 
-describe('홈 날짜 줄 — 카드 안 (#530)', () => {
-  /*
-    **`SurfaceStack` 직속 자식으로 돌아가면 다시 카드 밖이다.** 그 자리는 L0 바닥 위라
-    카드에 붙을 곳이 없다 — 이 개정이 걷어낸 바로 그 모양이다.
-  */
-  it('날짜 줄이 `Surface` 안에 있다', () => {
-    const stack = HOME.indexOf('<SurfaceStack')
-    const surface = HOME.indexOf('<Surface>')
-    const date = HOME.indexOf('{todayLabel}')
+describe('홈 날짜 줄 — 판정 근거 안 (#530)', () => {
+  /* 날짜는 `왜 이렇게 봤나요` 의 판정이 말한다 — 바닥에 홀로 뜬 날짜 줄을 만들지 않는다 */
+  it('날짜는 왜 구획의 판정 자리에 넘긴다', () => {
+    const why = HOME.indexOf('titleId="why-heading"')
+    const verdict = HOME.indexOf('<WalkVerdict\n', why)
 
-    expect(surface).toBeGreaterThan(stack)
-    expect(date).toBeGreaterThan(surface)
+    expect(why).toBeGreaterThan(-1)
+    expect(verdict).toBeGreaterThan(why)
+    expect(openingTags(HOME, /<WalkVerdict\b(?!Skeleton)/g)[0]).toContain('todayLabel={todayLabel}')
   })
 
-  /*
-    **폭 분기가 없다.** 예전에는 `verdictShown && 'md:hidden'` 이라 데스크톱만 판정에
-    날짜를 넘겼다. 이제 `WalkVerdict` 가 두 폭 모두 자기 자리에 그리므로, 카드 맨 위
-    자리는 **판정 자리가 없을 때만** 선다 — 폭이 아니라 상태가 가른다.
-  */
   it('날짜 자리를 폭으로 가르지 않는다', () => {
-    expect(HOME).not.toContain("verdictShown && 'md:hidden'")
-    expect(HOME).toContain('{!verdictSlotShown && (')
+    expect(HOME).not.toContain("'md:hidden'")
+    expect(HOME).not.toContain('const verdictShown')
   })
 })
 
-/*
-  **로딩 화면과 완료 화면의 날짜가 같은 자리다.** 예전에는 판정 **데이터**가 와야
-  날짜가 판정으로 넘어가서(`walkSafety.data !== undefined`), 대기 중에는 카드 맨 위
-  (프로필 위)에 섰다가 판정이 오는 순간 프로필 아래로 내려앉았다. 이제 판정 자리가 서는
-  세 갈래(대기 · 오류 · 판정)가 모두 자기 맨 위에 날짜를 그린다.
-*/
-describe('홈 날짜 줄 — 대기 중에도 판정 자리 (로딩 일치)', () => {
-  it('카드 맨 위 자리는 판정 자리 자체가 없을 때만이다', () => {
-    expect(HOME).toContain('const verdictSlotShown = basisPlaceId !== null')
-    expect(HOME).not.toContain('const verdictShown')
-  })
-
+describe('홈 날짜 줄 — 대기 · 오류 · 판정 없음', () => {
   it('대기 골격이 날짜를 받는다 — loading.tsx 와 같은 컴포넌트다', () => {
     expect(HOME).toContain('<WalkVerdictSkeleton todayLabel={todayLabel} />')
     expect(source('app/(main)/(home)/loading.tsx')).toContain(
@@ -67,11 +48,11 @@ describe('홈 날짜 줄 — 대기 중에도 판정 자리 (로딩 일치)', ()
     )
   })
 
-  it('오류 갈래도 판정 자리 맨 위에 날짜를 그린다', () => {
-    const error = HOME.indexOf('{walkSafety.isError && (')
-    const retry = HOME.indexOf('<ErrorState', error)
-
-    expect(HOME.slice(error, retry)).toContain('{todayLabel}')
+  /* 재시도를 누르면 대기(날짜 있음)로 돌아간다 — 오류에서만 날짜가 빠지면 줄이 깜박인다 */
+  it('오류 갈래도 판정 자리에 날짜를 그린다', () => {
+    expect(HOME.replace(/\s+/g, ' ')).toContain(
+      '{(basisPlaceId === null || walkSafety.isError) && ( <p className="text-caption text-fg-muted px-6 font-medium tabular-nums md:px-0"> {todayLabel} </p> )}',
+    )
   })
 })
 
