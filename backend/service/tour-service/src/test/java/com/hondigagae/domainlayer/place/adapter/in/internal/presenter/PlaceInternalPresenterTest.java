@@ -36,6 +36,16 @@ class PlaceInternalPresenterTest {
     }
 
     @Test
+    @DisplayName("대표 사진의 이용 조건을 그대로 내보내고, 원천에 없으면 null 로 둔다 (#1546)")
+    void carriesPhotoLicense() {
+        List<PlaceCandidateInternalResponse> responses = presenter.toCandidateResponses(List.of(
+            PlaceSummaryInfo.builder().placeId(1L).firstImage("https://img/1.jpg").cpyrhtDivCd("Type3").build(),
+            PlaceSummaryInfo.builder().placeId(2L).firstImage("https://img/2.jpg").build()));
+
+        assertThat(responses).extracting(PlaceCandidateInternalResponse::cpyrhtDivCd).containsExactly("Type3", null);
+    }
+
+    @Test
     @DisplayName("유형이 없으면 코드도 표시명도 설명도 null 이다 — 지어내지 않는다")
     void missingContentTypeStaysNull() {
         PlaceCandidateInternalResponse response = presenter.toCandidateResponses(List.of(PlaceSummaryInfo.builder()

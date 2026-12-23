@@ -295,6 +295,7 @@ public class PlaceQueryProcessor {
             .lng(place.lng())
             .firstImage(place.firstImage())
             .firstImage2(place.firstImage2())
+            .cpyrhtDivCd(place.cpyrhtDivCd())
             .petAllowanceType(place.petAllowanceType())
             .allowedPetSize(place.allowedPetSize())
             .maxPetWeightKg(place.maxPetWeightKg())

@@ -18,7 +18,8 @@ import java.util.List;
  *
  * <p><b>필드를 더하는 것은 키를 바꾸지 않는다.</b> 서비스 ObjectMapper(Spring Boot)는 없는 칸을 null 로 읽어, 옛 항목은 새 칸만
  * 비운 채 읽힌다. 실내 대안의 {@code contentTypeId} · {@code sourceCategory}(#1461)가 그렇다 — 배포 직후 최대 TTL(600초) 동안
- * 일부 응답의 두 칸이 null 이고, 둘 다 원래 nullable 이라 "모름" 으로 읽힌다. 옛 값이 null 이면 틀린 답이 되는 칸을 더할 때는
+ * 일부 응답의 두 칸이 null 이고, 둘 다 원래 nullable 이라 "모름" 으로 읽힌다. 추천 장소의 {@code cpyrhtDivCd}(#1546)도
+ * 같은 이유로 키를 바꾸지 않았다. 옛 값이 null 이면 틀린 답이 되는 칸을 더할 때는
  * 키를 바꾼다.
  */
 public record CachedPlaceRecommendationQueryResult(
@@ -37,6 +38,8 @@ public record CachedPlaceRecommendationQueryResult(
         Double lng,
         String firstImage,
         String firstImage2,
+        // #1546 에서 더한 칸. 그 전에 쓴 항목은 null("이용 조건 모름")로 읽힌다 — 키를 바꾸지 않은 이유는 위 javadoc.
+        String cpyrhtDivCd,
         PetAllowanceType petAllowanceType,
         Integer maxPetWeightKg,
         Boolean indoor,

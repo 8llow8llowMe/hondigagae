@@ -195,6 +195,7 @@ class PlaceRecommendationProcessorTest {
         assertThat(first.headline()).isEqualTo("오늘 가기 좋아요");
         assertThat(first.contentTypeId()).isEqualTo(CULTURE);
         assertThat(first.firstImage()).isEqualTo("https://img/2.jpg");
+        assertThat(first.cpyrhtDivCd()).isEqualTo("Type3");
         assertThat(first.weather()).isNotNull();
     }
 
@@ -486,6 +487,7 @@ class PlaceRecommendationProcessorTest {
             .contentTypeId(contentTypeId)
             .addr1("제주특별자치도 제주시")
             .firstImage("https://img/" + id + ".jpg")
+            .cpyrhtDivCd("Type3")
             .build();
     }
 

@@ -253,6 +253,7 @@ public class PlaceRecommendationProcessor {
             .lng(place.lng())
             .firstImage(candidate.firstImage())
             .firstImage2(candidate.firstImage2())
+            .cpyrhtDivCd(candidate.cpyrhtDivCd())
             .petAllowanceType(place.petAllowanceType())
             .maxPetWeightKg(candidate.maxPetWeightKg())
             .indoor(place.indoor())

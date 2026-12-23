@@ -100,6 +100,24 @@ class RedisPlaceRecommendationCacheAdapterTest {
     }
 
     @Test
+    @DisplayName("대표 사진의 이용 조건이 없는 옛 캐시 항목도 읽힌다 — 새 칸만 null 이다 (#1546)")
+    void readsEntryWrittenBeforePhotoLicense() {
+        contextRunner.run(context -> {
+            ObjectMapper objectMapper = context.getBean(ObjectMapper.class);
+            JsonNode tree = objectMapper.valueToTree(insightMapper.toRecommendationQueryResult(sampleInfo()));
+            ObjectNode oldPlace = (ObjectNode) tree.path("places").path(0);
+            assertThat(oldPlace.path("cpyrhtDivCd").asText()).isEqualTo("Type3");
+            oldPlace.remove("cpyrhtDivCd");
+
+            CachedPlaceRecommendationQueryResult cached =
+                objectMapper.readValue(objectMapper.writeValueAsString(tree), CachedPlaceRecommendationQueryResult.class);
+
+            assertThat(cached.places().getFirst().title()).isEqualTo("가세오름");
+            assertThat(cached.places().getFirst().cpyrhtDivCd()).isNull();
+        });
+    }
+
+    @Test
     @DisplayName("반려견 조건 키는 판정에 쓰는 값을 모두 담고, 빈 견종은 없음과 같다")
     void petKeyCoversEveryJudgedField() {
         assertThat(RedisPlaceRecommendationCacheAdapter.petKey(PetCondition.unspecified()))
@@ -160,6 +178,7 @@ class RedisPlaceRecommendationCacheAdapterTest {
             .lng(126.7818122232d)
             .firstImage("https://img/1.jpg")
             .firstImage2(null)
+            .cpyrhtDivCd("Type3")
             .petAllowanceType(PetAllowanceType.PARTIALLY_ALLOWED)
             .maxPetWeightKg(12)
             .indoor(null)

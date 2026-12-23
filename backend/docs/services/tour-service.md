@@ -164,7 +164,9 @@
   `contentTypeDescription`(`ContentType` 설명)을 함께 준다(#1461, 유형이 없으면 셋 다 null) — 표시명(`contentTypeName`)은 문구라 판정에
   못 쓰고, plan-service 가 일정 항목 장소 요약에 공개 API 와 같은 `contentType {code, name, description}` 을 실어야 프론트가 이미 담긴
   음식점을 식사로 센다. 내부 DTO 라 metadata 를 세 값으로 펴서 준다(`fitsActivityLevels` 와 같은 이유). 소비 DTO 셋(plan `PlanPlaceClientResponse` ·
-  `FavoritePlaceClientResponse`, ai `PlaceCandidateInternalClientResponse`)은 `@JsonIgnoreProperties(ignoreUnknown = true)` 라 칸을 더해도 깨지지 않는다
+  `FavoritePlaceClientResponse`, ai `PlaceCandidateInternalClientResponse`)은 `@JsonIgnoreProperties(ignoreUnknown = true)` 라 칸을 더해도 깨지지 않는다.
+  대표 이미지의 이용 조건 `cpyrhtDivCd` 도 준다(#1546) — 공개 목록(`PlaceItem`) · 추천(`PlaceRecommendationItem`) · 상세가 같은 이름 · 같은 값이다.
+  원천에 없으면 null 이다. 목록 · 주변 · 추천 캐시의 키는 올리지 않았다. 옛 항목은 이 칸만 null("모름")로 읽힌다
 - `GET /internal/v1/walk-courses/candidates?walkCourseIds=` — (내부 전용) 아이디로 산책 코스 요약 조회 (#619).
   plan-service 가 일정 상세의 `WALK` 항목에 이름표·거리·소요시간·대표 이미지를 붙일 때 쓴다.
   **없는 아이디는 조용히 빠진다** — plan-service 의 `WALK` `targetId` 는 저장 시 검증되지 않아 없는 코스를

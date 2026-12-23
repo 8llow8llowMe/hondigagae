@@ -49,6 +49,7 @@ class CachedPlaceSearchEnvelopeSerializationTest {
             assertThat(place.petAllowanceType()).isEqualTo(PetAllowanceType.ALLOWED);
             assertThat(place.source()).isEqualTo(PlaceSource.TOUR_API);
             assertThat(place.lat()).isEqualByComparingTo("33.458");
+            assertThat(place.cpyrhtDivCd()).isEqualTo("Type3");
             assertThat(place.distanceMeters()).isNull();
         });
     }
@@ -92,6 +93,22 @@ class CachedPlaceSearchEnvelopeSerializationTest {
     }
 
     @Test
+    @DisplayName("이용 조건이 생기기 전에 쓴 목록 캐시(v3)도 읽힌다 — 새 칸만 null 이라 키를 올리지 않는다 (#1546)")
+    void listEntryWrittenBeforePhotoLicenseStillReads() {
+        contextRunner.run(context -> {
+            ObjectMapper objectMapper = context.getBean(ObjectMapper.class);
+            String legacy = """
+                {"places":[{"placeId":1,"contentType":"TOURIST_SPOT","title":"성산일출봉",\
+                "firstImage":"https://img/1.jpg","petAllowanceType":"ALLOWED"}],"hasNext":false}""";
+
+            CachedPlaceListEnvelope restored = objectMapper.readValue(legacy, CachedPlaceListEnvelope.class);
+
+            assertThat(restored.places().get(0).firstImage()).isEqualTo("https://img/1.jpg");
+            assertThat(restored.places().get(0).cpyrhtDivCd()).isNull();
+        });
+    }
+
+    @Test
     @DisplayName("주변 캐시의 거리와 총계도 뜻을 잃지 않는다")
     void nearbyKeepsDistanceAndTotal() {
         contextRunner.run(context -> {
@@ -116,6 +133,7 @@ class CachedPlaceSearchEnvelopeSerializationTest {
             .addr1("제주특별자치도 서귀포시 성산읍")
             .lat(new BigDecimal("33.458"))
             .lng(new BigDecimal("126.942"))
+            .cpyrhtDivCd("Type3")
             .petAllowanceType(PetAllowanceType.ALLOWED)
             .allowedPetSize(AllowedPetSize.ALL)
             .source(PlaceSource.TOUR_API)

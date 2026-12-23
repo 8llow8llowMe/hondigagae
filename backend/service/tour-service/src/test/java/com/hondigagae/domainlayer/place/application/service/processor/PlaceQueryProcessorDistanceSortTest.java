@@ -77,6 +77,8 @@ class PlaceQueryProcessorDistanceSortTest {
 
         int expected = (int) Math.round(GeoDistance.meters(ORIGIN_LAT, ORIGIN_LNG, ORIGIN_LAT + STEP, ORIGIN_LNG));
         assertThat(only.distanceMeters()).isEqualTo(expected).isBetween(110, 112);
+        // 대표 사진의 이용 조건도 장소에서 목록 항목으로 옮긴다 (#1546)
+        assertThat(only.cpyrhtDivCd()).isEqualTo("Type3");
     }
 
     @Test
@@ -262,6 +264,7 @@ class PlaceQueryProcessorDistanceSortTest {
             .contentTypeId("39")
             .title("장소 " + id)
             .addr1("제주특별자치도 서귀포시")
+            .cpyrhtDivCd("Type3")
             .lat(BigDecimal.valueOf(lat))
             .lng(BigDecimal.valueOf(lng))
             .petAvailable(true)

@@ -162,6 +162,15 @@ class PlacePresenterTest {
         assertThat(item.place().distanceMeters()).isNull();
     }
 
+    @Test
+    @DisplayName("목록 항목에 대표 사진의 이용 조건이 실리고, 원천에 없으면 null 이다 (#1546)")
+    void listCarriesPhotoLicense() {
+        SliceResponse<PlaceItem> response = presenter.toSliceResponse(new PlaceSummariesInfo(
+            List.of(summary().cpyrhtDivCd("Type3").build(), summary().build()), false));
+
+        assertThat(response.contents()).extracting(PlaceItem::cpyrhtDivCd).containsExactly("Type3", null);
+    }
+
     private static PlaceSummaryInfo.PlaceSummaryInfoBuilder summary() {
         return PlaceSummaryInfo.builder()
             .placeId(126_434L)

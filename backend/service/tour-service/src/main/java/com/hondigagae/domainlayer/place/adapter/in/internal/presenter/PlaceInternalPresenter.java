@@ -30,6 +30,7 @@ public class PlaceInternalPresenter {
             .indoor(info.indoor())
             .sourceCategory(info.sourceCategory())
             .firstImage(info.firstImage())
+            .cpyrhtDivCd(info.cpyrhtDivCd())
             .lat(info.lat() == null ? null : info.lat().doubleValue())
             .lng(info.lng() == null ? null : info.lng().doubleValue())
             .build();

@@ -41,6 +41,7 @@ public class PlaceRecommendationPresenter {
             .lng(place.lng())
             .firstImage(place.firstImage())
             .firstImage2(place.firstImage2())
+            .cpyrhtDivCd(place.cpyrhtDivCd())
             .petAllowanceType(place.petAllowanceType().toMetadata())
             .maxPetWeightKg(place.maxPetWeightKg())
             .indoor(place.indoor())

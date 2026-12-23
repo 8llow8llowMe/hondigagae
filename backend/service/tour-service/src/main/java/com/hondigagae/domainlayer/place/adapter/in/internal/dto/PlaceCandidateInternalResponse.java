@@ -30,6 +30,8 @@ public record PlaceCandidateInternalResponse(
     String sourceCategory,
     // 대표 이미지. 즐겨찾기 카드 등 내부 소비처의 표시용이다.
     String firstImage,
+    // 대표 이미지의 이용 조건(Type1 · Type3). 원천에 없으면 null.
+    String cpyrhtDivCd,
     Double lat,
     Double lng
 ) {
