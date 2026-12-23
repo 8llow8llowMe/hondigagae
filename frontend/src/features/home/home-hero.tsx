@@ -17,12 +17,14 @@ import type { WalkTimesResponse, WeatherWarningItem } from '@/types/insight'
  *
  * 글자를 사진 위에 얹지 않으므로 어떤 사진으로 바꿔도 문장 자리는 그대로다. 사진에는 출처만
  * 어두운 칩 위에 적는다.
+ *
+ * **공공누리 제1유형만 쓴다** (DESIGN.md §7-3). 칸에 맞춰 잘라 쓰므로 변경을 금지하는 제3유형은 넣지 않는다.
  */
 const HOME_PHOTO: Record<HomeHeadlineMood, { src: string; credit: string; position: string }> = {
   go: {
-    src: 'https://tong.visitkorea.or.kr/cms/resource/33/2740633_image2_1.jpg',
-    credit: '제주카약올레',
-    position: '50% 50%',
+    src: 'https://tong.visitkorea.or.kr/cms/resource/00/4098400_image2_1.JPG',
+    credit: '광치기해변',
+    position: '62% 50%',
   },
   rest: {
     src: 'https://tong.visitkorea.or.kr/cms/resource/83/3553983_image2_1.jpg',
@@ -30,9 +32,9 @@ const HOME_PHOTO: Record<HomeHeadlineMood, { src: string; credit: string; positi
     position: '50% 60%',
   },
   unknown: {
-    src: 'https://tong.visitkorea.or.kr/cms/resource/33/2740633_image2_1.jpg',
-    credit: '제주카약올레',
-    position: '50% 50%',
+    src: 'https://tong.visitkorea.or.kr/cms/resource/00/4098400_image2_1.JPG',
+    credit: '광치기해변',
+    position: '62% 50%',
   },
 }
 
