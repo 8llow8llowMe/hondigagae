@@ -100,6 +100,9 @@ function allowanceToneByName(name: string): PetAllowanceTone {
   return 'other'
 }
 
+/** 필터 라벨은 축제만 서버 이름과 다르게 줄여 적는다 (tour-service `ContentType.java`) */
+const SERVER_TYPE_NAME = { ...CONTENT_TYPE_LABEL, FESTIVAL: '축제공연행사' }
+
 /**
  * 유형도 코드 없이 이름만 온다 (#1539). 위 색과 같은 방식으로 **이미 있는 필터 라벨 표**에서 코드를
  * 찾아 그림을 고른다. 모르는 이름이면 그림 없이 서버 이름을 그대로 적는다.
@@ -107,6 +110,6 @@ function allowanceToneByName(name: string): PetAllowanceTone {
  * TODO(BE): 저장 목록 응답에 유형 코드가 생기면 `placeIllustration` 에 바로 넘긴다.
  */
 function illustrationByName(name: string | null): string | null {
-  const code = CONTENT_TYPE_CODES.find((candidate) => CONTENT_TYPE_LABEL[candidate] === name)
+  const code = CONTENT_TYPE_CODES.find((candidate) => SERVER_TYPE_NAME[candidate] === name)
   return code === undefined ? null : placeIllustration(code)
 }
