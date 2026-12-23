@@ -495,6 +495,51 @@ describe('PlaceDetailSection — 외부 원문 처리', () => {
     expect(markup).toContain(messages.place.photoSource)
   })
 
+  /* 첫 장은 대표 사진이 이미 쓴다 — 구획을 그리면 제목 아래에 사진 없이 출처만 남는다 (#1537) */
+  describe('사진 장수', () => {
+    const photo = (id: number) => ({
+      originImgUrl: `https://tong.visitkorea.or.kr/cms/resource/mock/count-${id}.jpg`,
+      imgName: `사진 ${id}`,
+    })
+    const renderPhotos = (count: number, overview: string | null) =>
+      render({
+        place: {
+          ...placeDetail,
+          overview,
+          firstImage: null,
+          images: Array.from({ length: count }, (_, index) => ({
+            ...placeDetail.images[0]!,
+            ...photo(index + 1),
+          })),
+        },
+      })
+    const HEADING_ID = 'id="place-overview-heading"'
+    const creditCount = (markup: string) => markup.split(messages.place.photoSource).length - 1
+
+    it('한 장이고 소개가 없으면 사진 구획이 없고 출처는 한 번 남는다', () => {
+      const markup = renderPhotos(1, null)
+
+      expect(markup).not.toContain(HEADING_ID)
+      expect(creditCount(markup)).toBe(1)
+    })
+
+    it('한 장이고 소개가 있으면 출처가 소개보다 앞, 대표 사진 아래에 선다', () => {
+      const markup = renderPhotos(1, '바다를 보며 걷는 길입니다.')
+
+      expect(markup).toContain(HEADING_ID)
+      expect(creditCount(markup)).toBe(1)
+      expect(markup.indexOf(messages.place.photoSource)).toBeLessThan(markup.indexOf(HEADING_ID))
+    })
+
+    it('두 장이면 사진 구획이 서고 출처는 그 안에 한 번만 적는다', () => {
+      const markup = renderPhotos(2, null)
+
+      expect(markup).toContain(HEADING_ID)
+      expect(creditCount(markup)).toBe(1)
+      expect(markup.indexOf(messages.place.photoSource)).toBeGreaterThan(markup.indexOf(HEADING_ID))
+    })
+  })
+
   it('전폭 히어로를 쓰지 않는다 — 표시 폭에 상한이 있다', () => {
     const markup = render()
 

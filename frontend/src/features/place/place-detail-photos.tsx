@@ -20,6 +20,11 @@ function toViewerImages(images: readonly PlaceImage[]): ViewerImage[] {
   })
 }
 
+/** 화면에 실제로 그릴 수 있는 사진 수 — 받지 못하는 호스트의 사진은 세지 않는다 */
+export function viewablePhotoCount(images: readonly PlaceImage[]): number {
+  return toViewerImages(images).length
+}
+
 function useViewer() {
   const [index, setIndex] = useState<number | null>(null)
   const close = useCallback(() => setIndex(null), [])
@@ -99,7 +104,8 @@ export function PlaceHeroPhoto({
 /**
  * 소개 아래 사진 두 장과 출처 한 줄. 세 장을 넘으면 옆에 전부 보는 버튼이 선다.
  *
- * **출처는 사진이 한 장뿐이어도 적는다** — 위 대표 사진의 이용 조건이다.
+ * **사진이 한 장이면 그리지 않는다.** 첫 장은 맨 위 대표 사진이 이미 썼다. 그때 출처는 대표 사진
+ * 바로 아래에 선다(`PlaceDetailSection`) — 이용 조건이라 어느 쪽이든 한 번은 적는다.
  */
 export function PlacePhotoPair({
   images,
@@ -110,36 +116,34 @@ export function PlacePhotoPair({
 }) {
   const photos = toViewerImages(images)
   const viewer = useViewer()
-  if (photos.length === 0) return null
+  if (photos.length < 2) return null
 
   const pair = photos.slice(1, 3)
 
   return (
     <div className="px-6 md:px-0">
-      {pair.length > 0 && (
-        <ul className={cn('grid gap-2', pair.length === 2 && 'grid-cols-2')}>
-          {pair.map((photo, position) => (
-            <li key={photo.src} className="bg-band relative h-45 overflow-hidden rounded-sm">
-              <button
-                type="button"
-                onClick={() => viewer.open(position + 1)}
-                aria-label={fillTemplate(messages.place.galleryOpenAction, {
-                  index: String(position + 2),
-                })}
-                className={TILE_BUTTON}
-              >
-                <Image
-                  src={photo.src}
-                  alt={photo.imgName ?? ''}
-                  fill
-                  sizes="(min-width: 1024px) 354px, 50vw"
-                  className="object-cover"
-                />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+      <ul className={cn('grid gap-2', pair.length === 2 && 'grid-cols-2')}>
+        {pair.map((photo, position) => (
+          <li key={photo.src} className="bg-band relative h-45 overflow-hidden rounded-sm">
+            <button
+              type="button"
+              onClick={() => viewer.open(position + 1)}
+              aria-label={fillTemplate(messages.place.galleryOpenAction, {
+                index: String(position + 2),
+              })}
+              className={TILE_BUTTON}
+            >
+              <Image
+                src={photo.src}
+                alt={photo.imgName ?? ''}
+                fill
+                sizes="(min-width: 1024px) 354px, 50vw"
+                className="object-cover"
+              />
+            </button>
+          </li>
+        ))}
+      </ul>
       <div className="flex flex-wrap items-center justify-between gap-x-4 pt-1">
         <p className="text-body-2 text-fg-muted">{messages.place.photoSource}</p>
         {photos.length > 1 + pair.length && (
