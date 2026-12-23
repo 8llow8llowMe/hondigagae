@@ -10,6 +10,8 @@ import {
 import { messages } from '@/lib/messages'
 import { aiPlanItem } from '@/test/fixtures/ai-plan'
 
+const SRC = 'https://tong.visitkorea.or.kr/cms/resource/01/1.jpg'
+
 function render(overrides: Partial<DraftPlaceSummary> = {}) {
   const summary: DraftPlaceSummary = {
     item: aiPlanItem({ title: '협재해수욕장', note: '아침 산책으로 바다 감상해요' }),
@@ -61,9 +63,17 @@ describe('AiPlanDraftPlaceSummary — 장소 요약 시트 본문 (#1432 · 명�
 
   /* 초안 줄에는 사진이 없다 — 사진은 이 시트가 유일한 자리다 */
   it('보강으로 얻은 사진을 그린다', () => {
-    const html = render({ thumbnail: 'https://tong.visitkorea.or.kr/cms/resource/01/1.jpg' })
+    const html = render({ thumbnail: { src: SRC, cpyrhtDivCd: 'Type1' } })
 
     expect(html).toContain('https%3A%2F%2Ftong.visitkorea.or.kr%2Fcms%2Fresource%2F01%2F1.jpg')
+    expect(html).toContain('object-cover')
+  })
+
+  it('변경 금지 사진은 자르지 않는다 (#1544)', () => {
+    const html = render({ thumbnail: { src: SRC, cpyrhtDivCd: 'Type3' } })
+
+    expect(html).toContain('object-contain')
+    expect(html).not.toContain('object-cover')
   })
 
   it.each([

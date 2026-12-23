@@ -5,7 +5,7 @@ import { useMemo } from 'react'
 import { useQueries } from '@tanstack/react-query'
 
 import { PLACE_QUERY_OPTIONS, placeKeys } from '@/features/place/queries'
-import { settledDraftThumbnail } from '@/lib/ai-plan/draft-thumbnail'
+import { type DraftPhoto, settledDraftThumbnail } from '@/lib/ai-plan/draft-thumbnail'
 import { draftPlaceIds } from '@/lib/ai-plan/draft-to-plan'
 import { clientFetch } from '@/lib/api/client'
 import { ApiError } from '@/lib/api/error'
@@ -69,7 +69,7 @@ export function useDraftPlaces(draft: AiPlanDraft | null) {
     const metaLines = new Map<string, string>()
     const coords = new Map<string, LatLng>()
     const delisted = new Set<string>()
-    const thumbnails = new Map<string, string | null>()
+    const thumbnails = new Map<string, DraftPhoto | null>()
 
     results.forEach((result, index) => {
       const placeId = placeIds[index]
@@ -123,7 +123,7 @@ export function useDraftPlaces(draft: AiPlanDraft | null) {
     return {
       metaLines,
       coords,
-      /** `placeId` → 썸네일 src. `null` 은 사진 없음(확정), 키가 없으면 보강 중이다 */
+      /** `placeId` → 썸네일. `null` 은 사진 없음(확정), 키가 없으면 보강 중이다 */
       thumbnails,
       /** 담을 수 없는 장소 — delisted(200 + 플래그)와 병합(404)이 함께 들어 있다 */
       delistedPlaceIds: delisted,

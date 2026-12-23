@@ -301,7 +301,8 @@ const VARIANTS: DetailVariant[] = [
     // 영업 상태 판정 근거 없음 — 배지 없이 원문만 (#294). 지금 dev 의 실상태다
     intro: HOURS_UNKNOWN_INTRO,
     petInfo: MEDIUM_PET_INFO,
-    images: IMAGES,
+    // **세로 변경 금지 사진이 대표다** — 가로 쪽은 첫 조합이 맡는다 (#1544)
+    images: [...IMAGES].reverse(),
     overview: null,
     homepage: null,
     cpyrhtDivCd: 'Type1',

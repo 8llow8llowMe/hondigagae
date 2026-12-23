@@ -131,7 +131,8 @@ export function PhotoViewer({
             alt={index === 0 ? title : (current.imgName ?? '')}
             fill
             sizes="(min-width: 768px) 720px, 100vw"
-            className="object-contain"
+            // 둥근 모서리(4)가 사진 귀퉁이를 깎지 않을 만큼 띄운다
+            className="object-contain p-1"
           />
         </div>
 

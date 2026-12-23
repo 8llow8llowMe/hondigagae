@@ -7,16 +7,20 @@ import { PhotoViewer, type ViewerImage } from '@/features/place/photo-viewer'
 import { TEXT_BUTTON_CLASS } from '@/features/place/place-section-parts'
 import { imageSrc } from '@/lib/image/remote-host'
 import { messages } from '@/lib/messages'
+import { photoFitClass } from '@/lib/place/copyright'
 import { placeIllustration } from '@/lib/place/illustration'
 import { fillTemplate } from '@/lib/text/template'
 import { cn } from '@/lib/utils/cn'
 import type { PlaceImage } from '@/types/place'
 
+/** 이용 조건은 사진마다 다를 수 있어 장마다 들고 간다 */
+type DetailPhoto = ViewerImage & Pick<PlaceImage, 'cpyrhtDivCd'>
+
 /** 허용한 호스트의 사진만 남긴다. 나머지는 `next/image` 가 받지 못한다 */
-function toViewerImages(images: readonly PlaceImage[]): ViewerImage[] {
+function toViewerImages(images: readonly PlaceImage[]): DetailPhoto[] {
   return images.flatMap((image) => {
     const src = imageSrc(image.originImgUrl)
-    return src === null ? [] : [{ src, imgName: image.imgName }]
+    return src === null ? [] : [{ src, imgName: image.imgName, cpyrhtDivCd: image.cpyrhtDivCd }]
   })
 }
 
@@ -40,6 +44,8 @@ const TILE_BUTTON =
  * 칸 높이는 사진 비율과 무관하게 고정한다. 사진이 없으면 유형 일러스트가 같은 칸을 채운다.
  * `children` 은 사진 위에 뜨는 버튼 자리다(뒤로 · 공유). **글자는 올리지 않는다** — 사진마다
  * 밝기가 달라 읽힌다는 보장이 없다.
+ *
+ * 변경 금지 사진은 자르지 않고 버튼 아래에 전체를 세운다 (`photoFitClass`).
  */
 export function PlaceHeroPhoto({
   images,
@@ -80,7 +86,8 @@ export function PlaceHeroPhoto({
             fill
             sizes="(min-width: 1024px) 716px, 100vw"
             preload
-            className="object-cover"
+            // 위쪽 버튼(16 + 44)이 사진을 덮지 않게 비운다
+            className={photoFitClass(lead.cpyrhtDivCd, 'pt-16')}
           />
         </button>
       ) : (
@@ -138,7 +145,7 @@ export function PlacePhotoPair({
                 alt={photo.imgName ?? ''}
                 fill
                 sizes="(min-width: 1024px) 354px, 50vw"
-                className="object-cover"
+                className={photoFitClass(photo.cpyrhtDivCd)}
               />
             </button>
           </li>

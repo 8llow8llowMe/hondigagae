@@ -11,6 +11,7 @@ import { ChevronRightIcon } from '@/components/icons'
 import type { DraftThumbnail } from '@/lib/ai-plan/draft-thumbnail'
 import { itemTypeLabel } from '@/lib/ai-plan/item-type'
 import { messages } from '@/lib/messages'
+import { photoFitClass } from '@/lib/place/copyright'
 import type { AiPlanScheduleItem } from '@/types/ai-plan'
 
 /** 시트가 그리는 한 항목 — 미리보기가 이미 가진 값만 모은다. 새 조회를 만들지 않는다 */
@@ -100,14 +101,14 @@ export function AiPlanDraftPlaceSummary({ summary }: { summary: DraftPlaceSummar
       </p>
       {delisted && <Badge tone="danger">{messages.aiPlan.itemPlaceDelisted}</Badge>}
 
-      {typeof thumbnail === 'string' && (
+      {thumbnail != null && (
         <div className="bg-band relative mt-4 h-38 w-full overflow-hidden rounded-sm">
           <Image
-            src={thumbnail}
+            src={thumbnail.src}
             alt=""
             fill
             sizes="(min-width: 768px) 448px, 100vw"
-            className="object-cover"
+            className={photoFitClass(thumbnail.cpyrhtDivCd)}
           />
         </div>
       )}

@@ -7,14 +7,16 @@ import type { PlaceDetail } from '@/types/place'
  *
  * 세 값을 가른다. **`undefined` 와 `null` 은 다른 말이다**:
  *
- *  - `string` — 그릴 사진
+ *  - `DraftPhoto` — 그릴 사진과 그 사진의 이용 조건
  *  - `null` — **사진이 없다고 확정됐다.** 호출부가 유형 일러스트(없으면 회색 타일)로 떨어뜨린다
  *  - `undefined` — **아직 모른다**(보강 중). 회색 타일로 기다린다
  *
  * 보강 중에 일러스트를 먼저 그리면 사진이 있는 장소(30%)가 일러스트 → 사진으로 깜박인다.
  * 그래서 "없음" 을 확정할 때까지 일러스트를 미룬다.
  */
-export type DraftThumbnail = string | null | undefined
+export type DraftThumbnail = DraftPhoto | null | undefined
+
+export type DraftPhoto = { src: string } & Pick<PlaceDetail, 'cpyrhtDivCd'>
 
 /**
  * 보강 쿼리 하나의 결과에서 썸네일을 꺼낸다.
@@ -34,12 +36,13 @@ export function settledDraftThumbnail({
   detail,
 }: {
   pending: boolean
-  detail: Pick<PlaceDetail, 'firstImage' | 'firstImage2'> | undefined
+  detail: Pick<PlaceDetail, 'firstImage' | 'firstImage2' | 'cpyrhtDivCd'> | undefined
 }): DraftThumbnail {
   if (pending) return undefined
   if (detail === undefined) return null
 
-  return listThumbnailSrc(detail.firstImage2, detail.firstImage)
+  const src = listThumbnailSrc(detail.firstImage2, detail.firstImage)
+  return src === null ? null : { src, cpyrhtDivCd: detail.cpyrhtDivCd }
 }
 
 /**
@@ -50,7 +53,7 @@ export function settledDraftThumbnail({
  */
 export function draftItemThumbnail(
   item: AiPlanScheduleItem,
-  thumbnails: ReadonlyMap<string, string | null>,
+  thumbnails: ReadonlyMap<string, DraftPhoto | null>,
 ): DraftThumbnail {
   if (item.placeId === null) return null
 
