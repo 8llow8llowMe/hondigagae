@@ -139,7 +139,7 @@ export function PlaceMapPreviewBody({
   const images =
     place !== null
       ? galleryImagesLeadingFirst(place.images, place.firstImage, place.cpyrhtDivCd)
-      : galleryImages([], summary?.firstImage ?? null, null)
+      : galleryImages([], summary?.firstImage ?? null, summary?.cpyrhtDivCd ?? null)
 
   /*
     목록에도 없고 상세도 못 받았다 — 말할 이름이 없다. 문구 · `상세 정보 전체 보기` · 닫기만 남긴다.

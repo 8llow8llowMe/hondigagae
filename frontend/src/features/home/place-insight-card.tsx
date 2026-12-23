@@ -13,6 +13,7 @@ import { crowdedLabel, type PlaceCardPlace } from '@/lib/insight/place-cards'
 import { suitabilityTone } from '@/lib/insight/tone'
 import { messages } from '@/lib/messages'
 import { shortAddress } from '@/lib/place/address'
+import { photoFitClass } from '@/lib/place/copyright'
 import { placeIllustration } from '@/lib/place/illustration'
 import { cn } from '@/lib/utils/cn'
 import type { PlaceSuitabilityResponse } from '@/types/insight'
@@ -242,7 +243,7 @@ function Photo({ place, preload }: { place: PlaceCardPlace | undefined; preload:
           fill
           // 캐러셀은 뷰포트의 약 82%, 그리드는 우측 열의 1/3
           sizes="(min-width: 1024px) 320px, 82vw"
-          className="object-cover"
+          className={photoFitClass(place?.cpyrhtDivCd)}
           /*
             **지연 로딩하지 않는다** (#1358). 이 카드는 홈에만 서고 늘 첫 화면 근처다 — 1024 이상
             3열 그리드는 세 장이 모두 첫 화면 안이고, 모바일 캐러셀도 둘째 장이 오른쪽에 걸쳐

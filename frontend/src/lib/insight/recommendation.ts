@@ -66,6 +66,7 @@ export function toRecommendationCards(
       },
       place: {
         firstImage: item.firstImage,
+        cpyrhtDivCd: item.cpyrhtDivCd ?? null,
         contentType: item.contentType,
         petAllowanceType: item.petAllowanceType,
         addr1: item.addr1,

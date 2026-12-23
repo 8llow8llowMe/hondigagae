@@ -14,12 +14,12 @@ import type { PlaceSummary } from '@/types/place'
  *
  * **`PlaceSummary` 를 통째로 받지 않는다.** 예전에는 목록 응답(`GET /places`)을 그대로 넘겼는데,
  * 카드가 추천 응답에서 오면 목록에만 있는 필드(`tel` · `sourceName` · `allowedPetSize` …)가 없다 —
- * 빈 값으로 채우면 "출처 없음" 을 지어낸 객체가 된다. 카드가 실제로 읽는 다섯 필드로 좁혔고,
+ * 빈 값으로 채우면 "출처 없음" 을 지어낸 객체가 된다. 카드가 실제로 읽는 필드로 좁혔고,
  * `PlaceSummary` 는 여전히 이 모양을 만족한다.
  */
 export type PlaceCardPlace = Pick<
   PlaceSummary,
-  'firstImage' | 'contentType' | 'petAllowanceType' | 'addr1' | 'indoor'
+  'firstImage' | 'cpyrhtDivCd' | 'contentType' | 'petAllowanceType' | 'addr1' | 'indoor'
 >
 
 /**

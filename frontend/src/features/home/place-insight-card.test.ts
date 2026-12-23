@@ -359,3 +359,22 @@ describe('홈 → 첫 카드 preload (#1358)', () => {
     expect(usage).toContain('preload={index === 0}')
   })
 })
+
+const PHOTO = 'http://tong.visitkorea.or.kr/cms/resource/60/2666460_image2_1.jpg'
+
+describe('추천 카드 사진 — 변경 금지면 자르지 않는다 (#1546)', () => {
+  it.each([
+    ['Type3', 'object-contain'],
+    ['Type4', 'object-contain'],
+    ['Type1', 'object-cover'],
+    [null, 'object-cover'],
+  ])('%s 는 %s 로 그린다', (cpyrhtDivCd, expected) => {
+    expect(card(suitability, { ...placeSummary, firstImage: PHOTO, cpyrhtDivCd })).toContain(
+      expected,
+    )
+  })
+
+  it('이 칸이 없는 옛 응답이면 지금처럼 칸을 채운다', () => {
+    expect(card(suitability, { ...placeSummary, firstImage: PHOTO })).toContain('object-cover')
+  })
+})

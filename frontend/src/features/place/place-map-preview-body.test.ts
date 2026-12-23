@@ -483,3 +483,14 @@ describe('PlaceMapPreviewBody — 틀 (#1264)', () => {
     expect(render({ variant: 'sheet' })).not.toContain('w-31')
   })
 })
+
+describe('지도 미리보기 — 상세를 기다리는 동안의 목록 사진 (#1546)', () => {
+  it('목록이 준 이용 조건으로 처음부터 자르지 않는다', () => {
+    const summary = { ...placeSummary, firstImage: 'http://tong.visitkorea.or.kr/a.jpg' }
+
+    expect(render({ summary: { ...summary, cpyrhtDivCd: 'Type3' }, detail: pending })).toContain(
+      'object-contain',
+    )
+    expect(render({ summary, detail: pending })).not.toContain('object-contain')
+  })
+})

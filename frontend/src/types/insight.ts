@@ -235,6 +235,8 @@ export type PlaceRecommendationItem = {
   /** 추천 후보는 사진이 있는 장소뿐이라 비지 않는다 (서버 후보 조건) */
   firstImage: string
   firstImage2: string | null
+  /** 대표 사진의 이용 조건. 상세의 `cpyrhtDivCd` 와 같은 값이다. 옛 응답에는 이 칸이 없다 (#1546) */
+  cpyrhtDivCd?: string | null
   /** `ALLOWED` · `PARTIALLY_ALLOWED` 만 온다. 동반 미확인(`UNKNOWN`)은 후보에서 빠졌다 */
   petAllowanceType: CodeNameMetadata
   /** 입장 가능 체중 상한(kg). 원문에 숫자가 있을 때만 온다 — null 은 "제한 없음" 이 아니라 "모름" 이다 */

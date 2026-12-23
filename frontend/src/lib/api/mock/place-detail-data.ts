@@ -345,7 +345,8 @@ export function mockPlaceDetail(placeId: string): PlaceDetail | null {
     lng: summary.lng,
     firstImage: summary.firstImage,
     firstImage2: summary.firstImage2,
-    cpyrhtDivCd: variant.cpyrhtDivCd,
+    // 목록이 값을 준 곳은 상세도 같다. 같은 `Place` 에서 나오는 값이다 (#1546)
+    cpyrhtDivCd: summary.cpyrhtDivCd ?? variant.cpyrhtDivCd,
     tel: summary.tel,
     homepage: variant.homepage,
     overview: variant.overview,

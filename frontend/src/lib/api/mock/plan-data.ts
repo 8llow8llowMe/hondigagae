@@ -249,6 +249,7 @@ function toItemPlace(item: MockPlanItem): PlanItemPlace | null {
     addr1: place.addr1,
     indoor: place.indoor,
     firstImage: place.firstImage,
+    cpyrhtDivCd: place.cpyrhtDivCd ?? null,
     lat: place.lat,
     lng: place.lng,
     contentType: toContentTypeMetadata(place),

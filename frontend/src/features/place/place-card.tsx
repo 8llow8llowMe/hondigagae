@@ -53,6 +53,7 @@ export function PlaceCard({
   status?: ReactNode
   photo: {
     src: string | null
+    cpyrhtDivCd: string | null | undefined
     illustration?: string | null
     typeName?: string | null
     emptyLabel: string

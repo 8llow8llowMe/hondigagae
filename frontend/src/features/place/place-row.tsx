@@ -58,6 +58,7 @@ export function PlaceSummaryCard({
       photo={{
         // 웹에서 360 폭으로 서므로 큰 사진을 먼저 쓴다. 내려받는 크기는 `sizes` 가 정한다
         src: imageSrc(place.firstImage) ?? imageSrc(place.firstImage2),
+        cpyrhtDivCd: place.cpyrhtDivCd,
         illustration: placeIllustration(place.contentType.code),
         emptyLabel: messages.place.noImage,
       }}
@@ -116,6 +117,7 @@ export function PlaceRowContent({
     <>
       <PlacePhoto
         src={listThumbnailSrc(place.firstImage2, place.firstImage)}
+        cpyrhtDivCd={place.cpyrhtDivCd}
         illustration={placeIllustration(place.contentType.code)}
         emptyLabel={messages.place.noImage}
         size={size}

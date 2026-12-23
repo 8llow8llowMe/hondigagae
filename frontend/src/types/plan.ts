@@ -717,6 +717,8 @@ export type PlanItemPlace = {
    */
   indoor: boolean | null
   firstImage: string | null
+  /** 대표 사진의 이용 조건. 상세의 `cpyrhtDivCd` 와 같은 값이다. 옛 응답에는 이 칸이 없다 (#1546) */
+  cpyrhtDivCd?: string | null
   /** 항목 간 이동 거리 계산에 쓴다 */
   lat: number | null
   lng: number | null

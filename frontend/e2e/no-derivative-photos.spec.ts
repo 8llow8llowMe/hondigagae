@@ -16,6 +16,11 @@ const PLACES = [
   { name: '세로', place: '212481712381923333', photo: PORTRAIT },
 ]
 
+/** 목록에서 대표 사진이 변경 금지인 두 곳. 하나는 세로로 바꿔 준다 (#1546) */
+const LIST_LANDSCAPE = { id: '3066908', width: 940, height: 627 }
+const LIST_PORTRAIT = { id: '2947286', width: 467, height: 700 }
+const PHOTOS = [LANDSCAPE, PORTRAIT, LIST_LANDSCAPE, LIST_PORTRAIT]
+
 const WIDTHS = [
   { width: 390, height: 844 },
   { width: 820, height: 1180 },
@@ -26,7 +31,8 @@ type Box = { x: number; y: number; width: number; height: number }
 
 async function servePhotos(page: Page) {
   await page.route('https://tong.visitkorea.or.kr/**', (route) => {
-    const { width, height } = route.request().url().includes(PORTRAIT.id) ? PORTRAIT : LANDSCAPE
+    const { width, height } =
+      PHOTOS.find(({ id }) => route.request().url().includes(id)) ?? LANDSCAPE
     return route.fulfill({
       contentType: 'image/svg+xml',
       body: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="#7aa7c7" stroke="#c33" stroke-width="24"/></svg>`,
@@ -134,5 +140,35 @@ for (const viewport of WIDTHS) {
       overlaps(painted, await boxOf(preview.getByText(messages.place.photoSource).first())),
     ).toBe(false)
     expect(overlaps(painted, await boxOf(preview.getByText('1/4', { exact: true })))).toBe(false)
+  })
+}
+
+/** 사진 칸은 `overflow-hidden` 이라, 칠해진 자리가 칸 안에 들면 잘린 곳이 없다 */
+async function expectWhole(image: Locator, photo: { width: number; height: number }) {
+  await image.scrollIntoViewIfNeeded()
+  const painted = await paintedBox(image)
+  const frame = await boxOf(image.locator('..'))
+  expect(painted.width / painted.height).toBeCloseTo(photo.width / photo.height, 1)
+  expect(painted.x).toBeGreaterThanOrEqual(frame.x)
+  expect(painted.y).toBeGreaterThanOrEqual(frame.y)
+  expect(painted.x + painted.width).toBeLessThanOrEqual(frame.x + frame.width)
+  expect(painted.y + painted.height).toBeLessThanOrEqual(frame.y + frame.height)
+}
+
+for (const viewport of WIDTHS) {
+  test(`${viewport.width} — 목록 · 홈 추천의 변경 금지 사진이 잘리지 않는다 (#1546)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport)
+    await servePhotos(page)
+
+    await page.goto('/places?view=list&petAllowanceType=ALL')
+    for (const photo of [LIST_LANDSCAPE, LIST_PORTRAIT]) {
+      await expectWhole(page.locator(`#place-list img[src*="${photo.id}"]`).first(), photo)
+    }
+
+    await page.goto('/')
+    const card = page.locator(`main img[src*="${LIST_LANDSCAPE.id}"]`).first()
+    await expectWhole(card, LIST_LANDSCAPE)
   })
 }
