@@ -21,6 +21,8 @@
  * `contentType` 은 metadata 객체(`{code,name,description}`)로 오므로 호출부가 `code` 를
  * 넘긴다. **`name`(한국어)으로 고르지 않는다** — 서버 문구가 바뀌면 조용히 깨지고,
  * 한국어를 키로 쓰는 매핑 테이블은 이 저장소가 금지한다 (api-integration-guide §6).
+ * 예외는 코드 없이 이름만 오는 저장 목록 하나다 — `favorite-place-row.tsx` 가 필터 라벨 표로 코드를
+ * 찾아 넘기고, 못 찾으면 그림을 그리지 않는다.
  */
 const BY_CONTENT_TYPE: Record<string, string> = {
   RESTAURANT: '/illustrations/place-restaurant.webp',
