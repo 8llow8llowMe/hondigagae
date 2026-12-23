@@ -51,14 +51,10 @@ export default function HomeLoading() {
         <div className="content-container flex flex-col gap-2 pt-2 md:gap-5 md:px-10 md:py-14">
           <WalkTimesSkeleton inset="panel" />
           <div className="home-panel-pair grid gap-2 md:gap-5 lg:grid-cols-2">
-            <Surface
-              title={<Skeleton className="h-7 w-40" />}
-              className="py-8 md:rounded-lg md:p-6"
-              aria-busy
-            >
+            <Surface title={<Skeleton className="h-7 w-40" />} tone="panel" aria-busy>
               <WalkVerdictSkeleton todayLabel={null} />
             </Surface>
-            <RegionalWeatherSkeleton className="py-8 md:rounded-lg md:p-6" />
+            <RegionalWeatherSkeleton />
           </div>
         </div>
       </div>

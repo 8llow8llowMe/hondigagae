@@ -124,6 +124,14 @@ describe('L1 Surface — 섹션', () => {
     expect(classesOf(render({ tone: 'brand' }))).toContain('bg-band')
   })
 
+  it('tone="panel" 만 흰 판의 여백과 모서리를 갖는다 (§0-6)', () => {
+    const PANEL = ['bg-bg', 'py-8', 'md:rounded-lg', 'md:p-6']
+
+    expect(classesOf(render({ tone: 'panel' }))).toEqual(expect.arrayContaining(PANEL))
+    expect(classesOf(render())).not.toContain('md:rounded-lg')
+    expect(classesOf(render())).not.toContain('md:p-6')
+  })
+
   it('제목 줄의 좌우는 카드 인셋이다 — 모바일 24, 768 이상 0', () => {
     const classes = classesOf(render())
 

@@ -114,6 +114,13 @@ export function SurfaceStack({
 }
 
 /**
+ * 회색 띠 위 흰 판의 모양 (DESIGN.md §0-6). 768 미만은 화면 폭을 다 써서 글줄이 24 기준선을 지키고,
+ * 768 이상은 모서리를 가진 카드다. `Surface` 를 쓰지 않는 `WalkTimesSection` 도 이 값을 쓴다 —
+ * 나란히 서는 판의 모양이 갈리지 않는다.
+ */
+export const SURFACE_PANEL_CLASS = 'bg-bg py-8 md:rounded-lg md:p-6'
+
+/**
  * **L1 — 섹션.** 제목을 가진 독립된 답 하나에만 준다.
  *
  * **카드 판정 3문** — 셋 다 "예" 여야 `Surface` 다.
@@ -169,6 +176,11 @@ export function SurfaceStack({
  *
  * 값은 `--brand-500` 테두리 + `--row-selected` 면이고 **새 토큰이 아니다** — 이 짝은
  * `radio-group` · `checkbox-group` 이 "브랜드로 고른 것" 에 이미 쓰는 조합 그대로다.
+ *
+ * ### `tone="panel"` — 회색 띠 위의 흰 판 (DESIGN.md §0-6)
+ *
+ * **홈의 읽는 구획에만 쓴다.** 여백과 모서리를 사용처가 `className` 으로 주지 않고 여기서 정한다
+ * (`component-guide.md` §3). 판 안에 판을 넣지 않는다.
  */
 export function Surface({
   title,
@@ -259,8 +271,10 @@ export function Surface({
    *
    * `brand` 는 **시간이 정한 진입점 하나**에만 준다 — 화면에서 둘 이상이 brand 면을 쓰면
    * 강조가 배경음이 되어 아무것도 강조하지 않는다.
+   *
+   * `panel` 은 홈의 회색 띠 위 흰 판이다 — 머리주석의 `tone="panel"` 절.
    */
-  tone?: 'default' | 'brand'
+  tone?: 'default' | 'brand' | 'panel'
   children: ReactNode
   className?: string
 }) {
@@ -273,6 +287,7 @@ export function Surface({
       className={cn(
         'bg-bg',
         tone === 'brand' && 'bg-band md:rounded-md md:px-5',
+        tone === 'panel' && SURFACE_PANEL_CLASS,
         // 열을 채우고 머리/본문으로 가른다 — `min-h-0` 이 없으면 본문이 트랙 밖으로 자란다
         fill && 'lg:flex lg:min-h-0 lg:flex-1 lg:flex-col',
         className,

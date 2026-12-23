@@ -2,6 +2,7 @@
 
 import { METRIC_WORD_TONE } from '@/components/metric'
 import { Skeleton } from '@/components/skeleton'
+import { SURFACE_PANEL_CLASS } from '@/components/surface'
 import { WalkTimesCurve } from '@/components/walk-times-curve'
 import type { GoldenWindowRun } from '@/lib/insight/golden-window'
 import {
@@ -19,7 +20,7 @@ import type { CodeNameMetadata } from '@/types/api'
 import type { WalkTimesResponse } from '@/types/insight'
 
 /** 다른 구획에 이어 붙는 모양(`flow`)과 스스로 한 판인 모양(`panel`, 홈) */
-const SECTION_CLASS = { flow: 'pt-4', panel: 'bg-bg py-8 md:rounded-lg md:p-6' } as const
+const SECTION_CLASS = { flow: 'pt-4', panel: SURFACE_PANEL_CLASS } as const
 const BODY_CLASS = {
   flow: `flex flex-col gap-3 py-4 md:py-5 ${INSET_CLASS.card}`,
   panel: `flex flex-col gap-3 ${INSET_CLASS.card}`,

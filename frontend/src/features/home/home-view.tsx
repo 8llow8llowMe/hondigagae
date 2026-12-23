@@ -71,12 +71,6 @@ const INDOOR_ALTERNATIVE_COUNT = 3
 /** 다가오는 일정은 한 건만 — 나머지는 `/plans` 가 센다 */
 const UPCOMING_PLAN_COUNT = 1
 
-/**
- * 회색 띠 위의 흰 판 (DESIGN.md §0). 768 미만은 화면 폭을 다 써서 글줄이 24 기준선을 지키고, 판 사이
- * 8 의 회색 틈이 구획을 가른다. 768 이상은 모서리를 가진 카드다.
- */
-const PANEL_CLASS = 'py-8 md:rounded-lg md:p-6'
-
 /** 판 두 장이 나란히 서는 줄. 한 장만 남으면 줄을 다 쓴다 */
 const PANEL_PAIR_CLASS = 'home-panel-pair grid gap-2 md:gap-5 lg:grid-cols-2'
 
@@ -458,7 +452,7 @@ export function HomeView({
           />
           {/* 넓은 화면에서는 근거와 권역이 반씩 나란히 선다 — 하나만 남으면 두 칸을 다 쓴다 */}
           <div className={PANEL_PAIR_CLASS}>
-            <Surface titleId="why-heading" title={messages.home.whyHeading} className={PANEL_CLASS}>
+            <Surface titleId="why-heading" title={messages.home.whyHeading} tone="panel">
               {basisPlaceId !== null && walkSafety.isPending && (
                 <WalkVerdictSkeleton todayLabel={todayLabel} />
               )}
@@ -490,19 +484,15 @@ export function HomeView({
             <RegionalWeatherSection
               data={regionalWeather.data ?? null}
               loading={regionalWeather.isPending}
-              className={PANEL_CLASS}
             />
           </div>
 
           {(indoorAlternatives.length > 0 || showsRegisterPet) && (
             <div className={PANEL_PAIR_CLASS}>
               {indoorAlternatives.length > 0 && (
-                <IndoorAlternativesSection
-                  alternatives={indoorAlternatives}
-                  className={PANEL_CLASS}
-                />
+                <IndoorAlternativesSection alternatives={indoorAlternatives} />
               )}
-              {showsRegisterPet && <RegisterPetSection className={PANEL_CLASS} />}
+              {showsRegisterPet && <RegisterPetSection />}
             </div>
           )}
         </div>

@@ -44,6 +44,6 @@ describe('RegisterPetSection', () => {
     expect(home).toContain(
       'const showsRegisterPet = !authed || (!petList.isPending && pets.length === 0)',
     )
-    expect(home).toContain('{showsRegisterPet && <RegisterPetSection className={PANEL_CLASS} />}')
+    expect(home).toContain('{showsRegisterPet && <RegisterPetSection />}')
   })
 })
