@@ -1,6 +1,6 @@
 import { dehydrate, HydrationBoundary } from '@tanstack/react-query'
 
-import { Canvas } from '@/components/surface'
+import { PageShell } from '@/features/plan/page-shell'
 import { PlanListView } from '@/features/plan/plan-list-view'
 import { planKeys } from '@/features/plan/queries'
 import { planListPath, type PlanSlice } from '@/lib/api/plan'
@@ -48,11 +48,6 @@ export default async function PlansPage({ searchParams }: { searchParams: Search
   }
 
   /*
-    데스크톱은 **좌 280 필터 레일 / 우 가변** 2단이다 (아트보드 05). 레일은 sticky 도
-    자기 스크롤도 갖지 않는다 — 행 높이를 레일이 정하고 목록 열이 sticky 로 접힘 안에
-    남는다 (#598, globals.css 의 `.rail-layout-filter`).
-    2단은 1024+ 부터 — 280 레일에 본문을 더하면 768 에 들어가지 않아 가로 스크롤이 난다.
-
     **`today` 를 서버에서 만들어 내려보낸다.** 클라이언트가 따로 `new Date()` 를 부르면
     자정 근처에서 서버 렌더와 하이드레이션의 D-day 가 하루 갈릴 수 있다. **시각이 아니라
     달력의 칸을 넘긴다** (#1490) — 시각을 넘기면 브라우저 시간대가 날짜를 다시
@@ -64,10 +59,10 @@ export default async function PlansPage({ searchParams }: { searchParams: Search
     `SurfaceStack` 이 맡는다.
   */
   return (
-    <Canvas as="main" id="main-content" className="rail-layout rail-layout-filter">
+    <PageShell>
       <HydrationBoundary state={dehydrate(queryClient)}>
         <PlanListView filters={filters} today={serviceTodayDay(new Date())} />
       </HydrationBoundary>
-    </Canvas>
+    </PageShell>
   )
 }

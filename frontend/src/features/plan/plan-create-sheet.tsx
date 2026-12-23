@@ -3,6 +3,7 @@
 import Link from 'next/link'
 
 import { BottomSheet } from '@/components/bottom-sheet'
+import { ChevronRightIcon } from '@/components/icons'
 import { messages } from '@/lib/messages'
 
 /**
@@ -17,7 +18,7 @@ import { messages } from '@/lib/messages'
 export function PlanCreateSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
     <BottomSheet open={open} onClose={onClose} title={messages.plan.createSheetTitle}>
-      <ul className="flex flex-col gap-2">
+      <ul className="divide-border divide-y px-6 pb-2">
         <li>
           <SheetLink
             href="/ai-plans/new"
@@ -54,10 +55,13 @@ function SheetLink({
     <Link
       href={href}
       onClick={onNavigate}
-      className="border-border hover:bg-band focus-visible:ring-brand-500 flex flex-col gap-1 rounded-md border px-4 py-3 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+      className="focus-visible:ring-brand-500 flex items-center gap-4 rounded-sm py-4 focus-visible:ring-2 focus-visible:outline-none"
     >
-      <span className="text-body-1 text-fg font-semibold">{label}</span>
-      <span className="text-body-2 text-fg-muted">{description}</span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="text-title-2 text-fg font-bold">{label}</span>
+        <span className="text-body-2 text-fg-muted break-keep">{description}</span>
+      </span>
+      <ChevronRightIcon size={20} className="text-fg-subtle shrink-0" />
     </Link>
   )
 }

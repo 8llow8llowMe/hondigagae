@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import { PlanDayEditor } from '@/features/plan/plan-day-editor'
 import { PlanDaySection } from '@/features/plan/plan-day-section'
+import { PlanEditableItemRow } from '@/features/plan/plan-editable-item-row'
 import { messages } from '@/lib/messages'
 import { toEditItems, toggleRemoved } from '@/lib/plan/day-items'
 import {
@@ -16,6 +17,7 @@ import {
   planDetail,
   planVerdict,
 } from '@/test/fixtures/plan'
+import { readSourceWithoutComments } from '@/test/source'
 import type { PlaceDetail } from '@/types/place'
 
 const ITEMS = toEditItems(planDetail.items)
@@ -23,6 +25,7 @@ const ITEMS = toEditItems(planDetail.items)
 function render(overrides: Record<string, unknown> = {}) {
   return renderToStaticMarkup(
     createElement(PlanDayEditor, {
+      day: 1,
       items: ITEMS,
       dirty: true,
       saving: false,
@@ -38,6 +41,25 @@ function render(overrides: Record<string, unknown> = {}) {
       ...overrides,
     }),
   )
+}
+
+/** 위아래 버튼은 손잡이를 눌러야 열린다 — 정적 렌더에서는 행을 펼친 채로 그린다 */
+function renderOpenRows(): string {
+  return ITEMS.map((entry, index) =>
+    renderToStaticMarkup(
+      createElement(PlanEditableItemRow, {
+        entry,
+        index,
+        total: ITEMS.length,
+        missing: false,
+        upRef: () => undefined,
+        downRef: () => undefined,
+        onMove: () => undefined,
+        onToggleRemoved: () => undefined,
+        defaultOpen: true,
+      }),
+    ),
+  ).join('')
 }
 
 describe('PlanDayEditor — 편집 중 화면', () => {
@@ -57,7 +79,7 @@ describe('PlanDayEditor — 편집 중 화면', () => {
   })
 
   it('이동 버튼 이름이 어느 장소의 버튼인지 말한다 (#1427)', () => {
-    const markup = render()
+    const markup = render() + renderOpenRows()
 
     for (const entry of ITEMS) {
       const title = entry.item.title
@@ -83,16 +105,17 @@ describe('PlanDayEditor — 편집 중 화면', () => {
     expect(markup).toContain(`>${messages.plan.editRestore}<`)
   })
 
-  it('이동 버튼은 44×44 다 — 가로까지 터치 타깃 하한을 채운다 (#1427 · DESIGN.md §7)', () => {
-    const markup = render()
+  it('이동 버튼은 높이 44 다 — 글자 버튼이라 가로도 터치 타깃 하한을 채운다 (#1427 · DESIGN.md §7)', () => {
+    const markup = renderOpenRows()
     const moveButtons = [...markup.matchAll(/<button[^>]*aria-label="[^"]*로 이동"[^>]*>/g)].map(
       (match) => match[0],
     )
 
     expect(moveButtons).toHaveLength(ITEMS.length * 2)
     for (const button of moveButtons) {
+      // 글자가 든 버튼이라 가로는 글자와 좌우 여백이 정한다
       expect(button).toContain('h-11')
-      expect(button).toContain('w-11')
+      expect(button).toContain('px-4')
       expect(button).not.toContain('h-8')
     }
   })
@@ -114,13 +137,28 @@ describe('PlanDayEditor — 편집 중 화면', () => {
     }
   })
 
-  it('편집 영역 머리는 헤더 아래로 여백을 두고 선다 — 진입 시 끌어 올 때의 기준이다 (#1427)', () => {
-    expect(render()).toMatch(/^<div class="scroll-mt-28 /)
+  it('진입하면 포커스를 받을 수 있는 제목 영역이 맨 앞에 선다 (#1427)', () => {
+    const markup = render()
+
+    expect(markup).toMatch(/^<div[^>]*><div tabindex="-1"/)
+    expect(markup.indexOf('<h1')).toBeLessThan(markup.indexOf('<ol'))
+  })
+
+  it('손잡이는 접혀 있다고 알리고 펼치기 전에는 위아래 버튼이 없다', () => {
+    const markup = render()
+    const handles = [...markup.matchAll(/<button[^>]*data-drag-handle[^>]*>/g)].map((m) => m[0])
+
+    expect(handles).toHaveLength(ITEMS.length)
+    for (const handle of handles) {
+      expect(handle).toContain('aria-expanded="false"')
+      expect(handle).toContain('size-11')
+    }
+    expect(markup).not.toContain(messages.plan.editMoveUpShort)
   })
 
   it('맨 위의 위로 이동과 맨 아래의 아래로 이동은 잠긴다', () => {
     // 2개짜리 목록이라 disabled 가 정확히 2개(첫 행 위 / 마지막 행 아래)여야 한다
-    const markup = render()
+    const markup = renderOpenRows()
     const disabledCount = markup.split('disabled=""').length - 1
 
     expect(ITEMS).toHaveLength(2)
@@ -209,7 +247,8 @@ describe('PlanDayEditor — 카드 끌기 (#1029)', () => {
   it('안내 문구가 카드를 끈다고 말한다 — 번호만 잡던 때의 문구가 아니다', () => {
     const markup = render()
 
-    expect(markup).toContain('카드를 끌거나 화살표로 순서를 바꿀 수 있어요.')
+    expect(markup).toContain(messages.plan.editHint)
+    expect(messages.plan.editHint).toContain('카드를 끌거나 화살표')
     expect(markup).not.toContain('번호를 끌어')
   })
 
@@ -241,8 +280,6 @@ describe('PlanDayEditor — 카드 끌기 (#1029)', () => {
     const markup = render()
 
     expect(markup).not.toMatch(/<li[^>]*(role|tabindex)=/)
-    // 순번은 `<ol>` 이 읽는다 — 화면용 번호는 스크린리더에서 숨긴다
-    expect(markup).toContain('aria-hidden="true"')
   })
 
   it('번호 손잡이의 title 이 사라졌다 — 카드 전체가 손잡이다', () => {
@@ -297,9 +334,7 @@ describe('PlanDaySection — 편집 진입', () => {
         basisPetName: null,
         verdictFailed: false,
         onRetryVerdict: () => undefined,
-        editing: false,
         onStartEdit: () => undefined,
-        editor: null,
         add: planDayAdd,
         visit: planDayVisit,
         walkSafety: planDayWalkSafety,
@@ -318,22 +353,18 @@ describe('PlanDaySection — 편집 진입', () => {
     expect(renderSection({ rows: [] })).not.toContain(messages.plan.editDayAction)
   })
 
-  it('편집 중에는 순서 편집 버튼과 거리 숫자가 사라지고 editor 가 들어간다', () => {
-    const markup = renderSection({
-      editing: true,
-      editor: createElement('p', null, '편집 중입니다'),
-    })
+  /* 편집 중에는 편집기가 상세를 통째로 대신한다 — 순서 편집 버튼 · 거리 · 실내 대안이 함께 빠진다 */
+  it('편집 중에는 일자 섹션 대신 편집기가 선다', () => {
+    const source = readSourceWithoutComments('src/features/plan/plan-detail-section.tsx')
 
-    expect(markup).toContain('편집 중입니다')
-    expect(markup).not.toContain(messages.plan.editDayAction)
-    expect(markup).not.toContain('직선 4.1km')
+    expect(source).toMatch(
+      /\{editingDay !== null \? \([\s\S]*?<PlanDayEditor(?:(?!<PlanDaySection)[\s\S])*?\) : \([\s\S]*?<PlanDaySection/,
+    )
   })
 
-  it('편집 중에는 실내 대안 블록을 감춘다 — 다른 조작을 섞지 않는다', () => {
+  it('편집기에는 실내 대안 블록이 없다 — 다른 조작을 섞지 않는다', () => {
     expect(renderSection()).toContain(messages.plan.indoorAlternativesTitle)
-    expect(renderSection({ editing: true, editor: null })).not.toContain(
-      messages.plan.indoorAlternativesTitle,
-    )
+    expect(render()).not.toContain(messages.plan.indoorAlternativesTitle)
   })
 })
 

@@ -163,6 +163,12 @@ describe('isInteractiveOrigin — 대화형 요소 위의 누름은 끌기가 �
     expect(isInteractiveOrigin([element('svg'), element('BUTTON')])).toBe(true)
   })
 
+  it('끌기 손잡이는 버튼이어도 끌기의 시작점이다', () => {
+    expect(
+      isInteractiveOrigin([element('SPAN'), element('BUTTON', { 'data-drag-handle': '' })]),
+    ).toBe(false)
+  })
+
   it('잠긴 버튼 위도 제외한다 — 맨 위의 ▲ 를 눌렀는데 카드가 딸려 오면 놀란다', () => {
     expect(isInteractiveOrigin([element('BUTTON', { disabled: '' })])).toBe(true)
   })

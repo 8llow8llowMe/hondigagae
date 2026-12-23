@@ -287,54 +287,43 @@ describe('일정 행', () => {
   })
 })
 
-describe('3층 표면 (#445) — 카드 안의 L2', () => {
+describe('묶음과 행의 구분 (#445)', () => {
   const past = plan({
     planId: '223456789012000003',
     startDate: '2026-05-02',
     endDate: '2026-05-03',
   })
 
-  it('밴드 · last 규약 · 페이지 인셋을 쓰지 않는다 — 카드가 경계고 구분선은 목록이 긋는다', () => {
+  it('행은 선을 스스로 긋지 않는다 — 구분선은 목록이 둘째 행부터 긋는다', () => {
     const markup = render({ plans: [plan(), past] })
 
     expect(markup).not.toContain('bg-band h-2')
-    // 행이 스스로 선을 긋지 않는다 — 2a `Row` 의 `border-b` 규약
     expect(markup).not.toContain('border-border border-b')
     expect(markup).not.toContain('md:px-10')
-    expect(markup).toContain('[&amp;&gt;li+li]:border-t')
-    expect(markup).toContain('md:px-5')
+    expect(markup).not.toMatch(/<li[^>]*border/)
+    expect(markup).toMatch(/<ul class="[^"]*border-t/)
   })
 
-  it('두 묶음은 한 카드 안이다 — 카드(section 표면)를 만들지 않고 뒤 묶음 위에 1px 선만 긋는다', () => {
+  it('두 묶음은 카드 없이 각자 h2 제목을 갖는다', () => {
     const markup = render({ plans: [plan(), past] })
 
     expect(markup).not.toContain('md:rounded-lg')
-    expect(markup.match(/<h3[^>]*>/g)).toHaveLength(2)
-    // 지난 일정 묶음에만 위 선이 있다 — 다가오는 일정 위는 카드 제목이다
-    const pastStart = markup.indexOf(messages.plan.sectionPast)
-    const pastSection = markup.slice(markup.lastIndexOf('<section', pastStart), pastStart)
-    expect(pastSection).toContain('border-t')
-    const upcomingStart = markup.indexOf(messages.plan.sectionUpcoming)
-    const upcomingSection = markup.slice(
-      markup.lastIndexOf('<section', upcomingStart),
-      upcomingStart,
-    )
-    expect(upcomingSection).not.toContain('border-t')
+    const headings = [...markup.matchAll(/<h2[^>]*>(.*?)<\/h2>/g)].map((match) => match[1])
+    expect(headings).toEqual([messages.plan.sectionUpcoming, messages.plan.sectionPast])
   })
 
-  it('지난 일정만 있으면 위 선을 긋지 않는다 — 앞 묶음이 없다', () => {
-    const markup = render({ plans: [past] })
-    const pastStart = markup.indexOf(messages.plan.sectionPast)
-    const pastSection = markup.slice(markup.lastIndexOf('<section', pastStart), pastStart)
-
-    expect(pastSection).not.toContain('border-t')
+  it('두 묶음이면 768 부터 나란히 서고, 한 묶음이면 그 목록이 두 단을 쓴다', () => {
+    expect(render({ plans: [plan(), past] })).toContain('md:grid md:grid-cols-2')
+    expect(render({ plans: [past] })).toMatch(/<ul class="[^"]*md:grid-cols-2/)
+    expect(render({ plans: [plan(), past] })).not.toMatch(/<ul class="[^"]*md:grid-cols-2/)
   })
 
-  it('로딩 스켈레톤도 같은 목록 규약이다', () => {
+  it('로딩 스켈레톤도 같은 규약이다 — 첫 줄에는 선이 없고 둘째 줄부터 긋는다', () => {
     const markup = render({ loading: true })
+    const rows = [...markup.matchAll(/<li class="([^"]*)"/g)].map((match) => match[1]!)
 
-    expect(markup).toContain('[&amp;&gt;li+li]:border-t')
-    expect(markup).toContain('md:px-5')
+    expect(rows.some((row) => row.includes('border-t'))).toBe(true)
+    expect(rows[0]).not.toContain('border-t')
     expect(markup).not.toContain('md:px-10')
   })
 })
@@ -394,17 +383,6 @@ describe('여행 중 — 다가오는 일정과 지난 일정 사이의 셋째 �
     expect(markup.indexOf(messages.plan.sectionUpcoming)).toBeLessThan(
       markup.indexOf(messages.plan.sectionPast),
     )
-  })
-
-  it('여행 중이 앞에 있으면 다가오는 묶음이 위 선을 긋는다', () => {
-    const markup = render({ plans: [plan(), ongoing] })
-    const upcomingStart = markup.indexOf(messages.plan.sectionUpcoming)
-    const upcomingSection = markup.slice(
-      markup.lastIndexOf('<section', upcomingStart),
-      upcomingStart,
-    )
-
-    expect(upcomingSection).toContain('border-t')
   })
 
   /*
@@ -467,7 +445,7 @@ describe('지난 확정 일정의 완료 안내 (#1433)', () => {
 })
 
 describe('같은 제목 구분 (#1433)', () => {
-  const PERIOD_EMPHASIZED = 'tabular-nums text-body-2 text-fg"'
+  const PERIOD_EMPHASIZED = 'tabular-nums text-fg font-semibold"'
 
   it('제목이 겹치면 날짜 줄을 본문 무게로 올린다', () => {
     const markup = render({
@@ -488,8 +466,8 @@ describe('같은 제목 구분 (#1433)', () => {
     })
 
     expect(markup.split(PERIOD_EMPHASIZED).length - 1).toBe(2)
-    expect(markup).toContain('2026년 9월 12일 (토) – 9월 14일 (월)')
-    expect(markup).toContain('2026년 10월 13일 (화) – 10월 15일 (목)')
+    expect(markup).toContain('2026년 9월 12일(토) ~ 14일(월)')
+    expect(markup).toContain('2026년 10월 13일(화) ~ 15일(목)')
   })
 
   it('겹치지 않으면 날짜 줄은 캡션 그대로다', () => {
