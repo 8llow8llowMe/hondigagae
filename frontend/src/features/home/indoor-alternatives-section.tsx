@@ -55,10 +55,10 @@ function IndoorAlternativeRow({ alternative }: { alternative: IndoorAlternative 
     <li>
       <Link
         href={`/places/${alternative.placeId}`}
-        className="focus-visible:ring-brand-500 flex items-center gap-3 px-4 py-3 focus-visible:ring-2 focus-visible:-outline-offset-2 focus-visible:outline-none md:gap-5 md:px-5 md:py-4"
+        className="focus-visible:ring-brand-500 flex items-center gap-3 px-6 py-3 focus-visible:ring-2 focus-visible:-outline-offset-2 focus-visible:outline-none md:gap-5 md:px-0 md:py-4"
       >
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="text-body-1 text-fg md:text-title-2 font-semibold break-words">
+          <span className="text-title-2 text-fg font-semibold break-words">
             {alternative.title}
           </span>
           <span className="text-caption text-fg-muted mt-1 font-medium tabular-nums">
@@ -75,7 +75,7 @@ function IndoorAlternativeRow({ alternative }: { alternative: IndoorAlternative 
           <Badge tone="neutral">{alternative.allowedPetSize.name}</Badge>
         </span>
 
-        <ChevronRightIcon size={20} aria-hidden className="text-fg-subtle shrink-0 md:hidden" />
+        <ChevronRightIcon size={20} aria-hidden className="shrink-0" />
       </Link>
     </li>
   )

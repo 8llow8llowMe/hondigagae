@@ -6,16 +6,16 @@ import Link from 'next/link'
 import type { ReactNode } from 'react'
 
 import { ImageIcon } from '@/components/icons'
-import { METRIC_WORD_TONE, type MetricTone, MetricValue } from '@/components/metric'
+import { METRIC_WORD_TONE, type MetricTone } from '@/components/metric'
 import { ScrollRailArrows, useDragScroll, useScrollRail } from '@/components/scroll-rail'
 import { imageSrc } from '@/lib/image/remote-host'
 import { crowdedLabel, type PlaceCardPlace } from '@/lib/insight/place-cards'
-import { congestionTone, suitabilityTone } from '@/lib/insight/tone'
+import { suitabilityTone } from '@/lib/insight/tone'
 import { messages } from '@/lib/messages'
 import { shortAddress } from '@/lib/place/address'
 import { placeIllustration } from '@/lib/place/illustration'
 import { cn } from '@/lib/utils/cn'
-import type { PlaceSuitabilityResponse, SuitabilityReasonItem } from '@/types/insight'
+import type { PlaceSuitabilityResponse } from '@/types/insight'
 
 /**
  * 서버가 "판정하지 않았다" 를 말하는 코드. 동반 가능 여부도 이 값을 쓴다 — **낱말(`정보
@@ -69,7 +69,7 @@ export function PlaceInsightCardList({
         aria-busy={busy || undefined}
         className={cn(
           // 인셋과 스냅 기준을 같은 값으로 둔다 (첫 카드가 제목과 같은 세로선에 선다)
-          'flex snap-x snap-mandatory scroll-px-4 scrollbar-none gap-3 overflow-x-auto px-4 pt-1 pb-4 md:scroll-px-5 md:px-5 md:pb-5 lg:gap-4',
+          'flex snap-x snap-mandatory scroll-px-6 scrollbar-none gap-3 overflow-x-auto px-6 pt-1 pb-2 md:scroll-px-0 md:gap-4 md:px-0 lg:gap-5',
           /*
             잡을 수 있다는 커서 (#1404, `app/globals.css`). **끝 흐림(`rail.fadeClassName`)을 걸지 않는다** — 사진 카드
             위의 마스크는 넓혀도 좁혀도 이상하게 읽혔다(사용자 평가 2026-10-12). "옆에 더 있다" 는 비치는 다음 카드와
@@ -114,7 +114,6 @@ export function PlaceInsightCardList({
 export function PlaceInsightCard({
   data,
   place,
-  reason = null,
   preload = false,
 }: {
   data: PlaceSuitabilityResponse
@@ -123,11 +122,6 @@ export function PlaceInsightCard({
    * (`toRecommendationCards`). 예전에는 목록 응답에서 찾아 넘겨 없을 수 있었다(`undefined`).
    */
   place: PlaceCardPlace | undefined
-  /**
-   * 이 장소만의 근거 한 줄 (`pickCardReason`). **카드가 고르지 않는다** — 무엇이 공통인지는
-   * 다른 카드를 봐야 알 수 있고, 그것은 목록을 가진 쪽만 안다.
-   */
-  reason?: SuitabilityReasonItem | null
   /**
    * **사진을 미리 받는다** (`<link rel=preload>` + 높은 우선순위, #1358). 홈이 **첫 카드에만**
    * 넘긴다 — 장소 상세 갤러리 · 코스 히어로와 같은 `preload` 관례다. 나머지 카드도 지연 로딩은
@@ -149,41 +143,17 @@ export function PlaceInsightCard({
         href={`/places/${data.placeId}`}
         className="focus-visible:ring-brand-500 flex h-full flex-col rounded-md focus-visible:ring-2 focus-visible:outline-none"
       >
-        <Photo place={place} allowance={allowance} preload={preload} />
-
-        {/* `<a>` 는 flow content 를 담는다 — 판정 줄의 `div`(`MetricValue`)도 된다. 나머지는 `span` */}
-        <span className="text-title-2 text-fg mt-3 line-clamp-2 font-semibold break-keep">
+        <Photo place={place} preload={preload} />
+        <span className="text-title-2 text-fg mt-3 line-clamp-2 font-bold break-keep">
           {data.placeTitle}
         </span>
-
-        {meta !== '' && <span className="text-caption text-fg-muted mt-1 font-medium">{meta}</span>}
-
+        {meta !== '' && <span className="text-body-2 text-fg-muted">{meta}</span>}
         <Verdict
-          score={data.score}
+          allowance={allowance}
           tone={tone}
           level={data.suitabilityLevel.name}
           crowded={crowded}
-          crowdedTone={congestionTone(data.congestion?.level.code)}
         />
-
-        {/*
-          **그 장소만의 근거 한 줄 — `md` 이상.** 모바일은 세로 자리가 없어 상세에서 읽는다
-          (행 시절과 같은 선). 목록 위 공통 근거도 `md` 부터라 둘이 같은 폭에서 켜진다 —
-          갈리면 공통 문장을 걷어 낸 카드가 걷어 낸 문장 없이 서는 폭이 생긴다.
-
-          **서버 문장 그대로, 자르지 않는다.** 줄 수를 막으면 근거가 말하는 조건(`오전 10시
-          전에는`)이 잘려 나간다.
-        */}
-        {reason !== null && (
-          <span
-            className={cn(
-              'text-body-2 mt-2 hidden break-keep md:block',
-              reason.scoreDelta === 0 ? 'text-fg-muted' : 'text-fg',
-            )}
-          >
-            {reason.description}
-          </span>
-        )}
       </Link>
     </li>
   )
@@ -220,43 +190,33 @@ export function PlaceCardsEndCard() {
 }
 
 /**
- * 판정 줄 — `82/100` 숫자만 등급 색, 등급어는 **상자 없이 글자**, 혼잡할 때만 `· 혼잡`.
+ * 카드의 상태 한 줄 — 동반 여부 · 적합 등급 · 혼잡.
  *
- * - 숫자는 `MetricValue` `row`(22/900) — 등급 색을 숫자에 쓸 수 있는 하한이다(DESIGN.md §2-3).
- * - 등급어는 `-700` 층 글자(`METRIC_WORD_TONE`). 배지를 두면 한 줄에 상자와 숫자가 겹쳐 서
- *   무게가 둘로 갈린다 — 결론은 숫자이고 등급어는 그 숫자를 읽는 말이다. `MetricWord`(20/800)
- *   는 블록의 결론 크기라 쓰지 않는다: 숫자 옆에서 등급어가 숫자만큼 커진다.
- * - **서버 `name` 을 그대로 쓴다.** FE 가 등급 한국어를 다시 쓰지 않는다.
- * - 점수가 `null` 이면 숫자 자리를 비운다 — 0점이 아니라 "점수를 내지 않았다" 이고, 등급어
- *   (`판단 근거 부족`)가 같은 말을 한다.
- *
- * `flex-wrap` 이다 — 1024 의 그리드 칸(약 170)에서 `여행 적합 · 혼잡` 이 다음 줄로 내려가야
- * 가로로 넘치지 않는다.
+ * 사진 위에는 아무것도 얹지 않는다. 배지가 얹히면 사진마다 읽히는 정도가 달라진다.
  */
 function Verdict({
-  score,
+  allowance,
   tone,
   level,
   crowded,
-  crowdedTone,
 }: {
-  score: number | null
+  allowance: string | null
   tone: MetricTone
   level: string
   crowded: string | null
-  crowdedTone: MetricTone
 }) {
+  const text = [allowance, level, crowded].filter((part) => part !== null).join(', ')
+
   return (
-    <div className="mt-2 flex flex-wrap items-baseline gap-x-2">
-      {score !== null && <MetricValue value={score} unit="/100" tone={tone} size="row" />}
-      <span className={cn('text-body-2 font-semibold', METRIC_WORD_TONE[tone])}>{level}</span>
-      {crowded !== null && (
-        <span className={cn('text-body-2 font-semibold', METRIC_WORD_TONE[crowdedTone])}>
-          <span aria-hidden>· </span>
-          {crowded}
-        </span>
+    <span
+      className={cn(
+        'text-body-2 mt-1 flex items-start gap-1.5 font-semibold break-keep',
+        "before:mt-2 before:size-1.5 before:shrink-0 before:rounded-full before:bg-current before:content-['']",
+        METRIC_WORD_TONE[tone],
       )}
-    </div>
+    >
+      {text}
+    </span>
   )
 }
 
@@ -269,20 +229,12 @@ function Verdict({
  * `Badge` 를 쓰지 않는 이유: `neutral` 은 `--band` 채움이라 사진 위에서 회색 얼룩이 되고,
  * 외형을 `className` 으로 덮을 수는 없다(component-guide §3).
  */
-function Photo({
-  place,
-  allowance,
-  preload,
-}: {
-  place: PlaceCardPlace | undefined
-  allowance: string | null
-  preload: boolean
-}) {
+function Photo({ place, preload }: { place: PlaceCardPlace | undefined; preload: boolean }) {
   const url = imageSrc(place?.firstImage ?? null)
   const illustration = placeIllustration(place?.contentType.code ?? null)
 
   return (
-    <span className="bg-band relative flex aspect-16/10 w-full flex-col items-center justify-center gap-1 overflow-hidden rounded-md">
+    <span className="bg-band relative flex aspect-3/2 w-full flex-col items-center justify-center gap-1 overflow-hidden rounded-lg">
       {url !== null ? (
         <Image
           src={url}
@@ -309,12 +261,6 @@ function Photo({
           <span className="text-caption text-fg-muted font-medium">{messages.place.noImage}</span>
         </>
       )}
-
-      {allowance !== null && (
-        <span className="bg-bg text-caption text-fg absolute top-2 left-2 rounded-sm px-2 py-1 font-semibold shadow-md">
-          {allowance}
-        </span>
-      )}
     </span>
   )
 }
@@ -333,5 +279,5 @@ function metaLine(place: PlaceCardPlace | undefined): string {
 
   return [shortAddress(place.addr1), indoor]
     .filter((part): part is string => part !== null && part !== '')
-    .join(' · ')
+    .join(', ')
 }

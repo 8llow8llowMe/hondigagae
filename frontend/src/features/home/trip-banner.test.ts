@@ -72,43 +72,34 @@ describe('TripBannerCard — 갈래별 문구와 목적지', () => {
   /* 시간이 정한 진입점 — 상시 배너와 같은 무게로 서지 않는다 (DESIGN.md §0-3) */
   it('면은 tone="brand" 다', () => {
     const markup = render({ kind: 'TODAY', plan: PLAN, day: 1 })
+    const section = /<section[^>]*class="([^"]*)"/.exec(markup)?.[1] ?? ''
 
-    expect(markup).toContain('border-brand-500')
-    expect(markup).toContain('bg-row-selected')
+    expect(section).toContain('bg-band')
+    expect(section.split(' ')).not.toContain('bg-bg')
   })
 })
 
 const HOME = source('src/features/home/home-view.tsx')
 
-/** `<TripBannerCard …>` 열기 태그 둘 — 폭별 자리 */
+/** `<TripBannerCard …>` 열기 태그 */
 function bannerTags(): string[] {
   return openingTags(HOME, /<TripBannerCard\b/g)
 }
 
 describe('홈 → 여행 배너 자리 (#1113)', () => {
-  it('두 자리에 두고 폭별로 하나만 보인다', () => {
+  it('한 벌이고 어느 폭에서도 숨기지 않는다', () => {
     const tags = bannerTags()
 
-    expect(tags).toHaveLength(2)
-    expect(tags.filter((tag) => tag.includes('className="lg:hidden"'))).toHaveLength(1)
-    expect(tags.filter((tag) => tag.includes('className="hidden lg:block"'))).toHaveLength(1)
+    expect(tags).toHaveLength(1)
+    expect(tags[0]).not.toContain('hidden')
   })
 
-  /* 1024 미만 한 컬럼에서 우측 열은 좌측 레일 뒤라 첫 카드가 돼야 첫 화면에 닿는다 */
-  it('1024 미만 사본은 좌측 레일의 첫 카드다 — 프로필보다 앞이다', () => {
-    const mobile = HOME.indexOf(bannerTags().find((tag) => tag.includes('lg:hidden')) as string)
+  /* 첫 화면 바로 다음이다 — 추천 · 권역보다 뒤로 밀리면 여행 당일에 브리핑을 찾아 내려가야 한다 */
+  it('첫 화면 다음 · 추천 앞에 선다', () => {
+    const at = HOME.indexOf('<TripBannerCard')
 
-    expect(mobile).toBeGreaterThan(HOME.indexOf('lg:sticky lg:top-16'))
-    expect(mobile).toBeLessThan(HOME.indexOf('<ProfileCard'))
-  })
-
-  it('1024 이상 사본은 우측 열 머리다 — 권역보다 앞이다', () => {
-    const desktop = HOME.indexOf(
-      bannerTags().find((tag) => tag.includes('hidden lg:block')) as string,
-    )
-
-    expect(desktop).toBeGreaterThan(HOME.indexOf('<SurfaceStack className="lg:pl-3">'))
-    expect(desktop).toBeLessThan(HOME.indexOf('<RegionalWeatherSection'))
+    expect(at).toBeGreaterThan(HOME.indexOf('<HomeHero'))
+    expect(at).toBeLessThan(HOME.indexOf('titleId="suitability-heading"'))
   })
 
   it('판정은 pickHomePlans 에 맡긴다 — 홈이 날짜를 다시 비교하거나 목록을 다시 거르지 않는다', () => {

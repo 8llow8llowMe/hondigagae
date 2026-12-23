@@ -40,66 +40,49 @@ describe('대표 지점 캡션', () => {
     expect(render(walkSafety, false)).not.toContain(messages.home.basisDefaultNote)
   })
 
-  /*
-    **모바일 접힌 줄에도 선다.** 데스크톱 패널에만 두면 390 기본 상태(접힘)에서 캡션이
-    사라져, 정작 첫 방문자가 제일 많이 보는 화면에서만 설명이 없다 — 날짜 줄이 #530 에서
-    같은 이유로 양쪽에 섰다.
-  */
-  it('모바일 접힌 줄과 데스크톱 패널 양쪽에 한 번씩 선다', () => {
-    const markup = render(walkSafety, true)
-
+  it('폭마다 사본을 두지 않고 한 번만 선다', () => {
     // 문구에 `.` 이 있어 정규식으로 세지 않는다 — 리터럴로 쪼갠다
-    expect(markup.split(messages.home.basisDefaultNote)).toHaveLength(3)
-  })
-
-  it('모바일 캡션이 펼침 패널 밖(버튼 안)에 있다', () => {
-    const markup = render(walkSafety, true)
-
-    expect(markup.indexOf(messages.home.basisDefaultNote)).toBeLessThan(markup.indexOf('</button>'))
+    expect(render(walkSafety, true).split(messages.home.basisDefaultNote)).toHaveLength(2)
   })
 })
 
-describe('날짜 줄 — 이 카드가 겸한다 (#428 · #530)', () => {
-  it('체감온도 라벨과 같은 줄에 날짜가 선다', () => {
+describe('날짜 줄 — 이 블록이 겸한다 (#428 · #530)', () => {
+  it('기준 장소와 같은 줄에 날짜가 한 번 선다', () => {
     const markup = render(walkSafety)
 
-    expect(markup).toContain(TODAY_LABEL)
-    /*
-      **`items-baseline` 이어야 한다.** 양쪽이 caption + 값 두 줄이 되면서 값 줄 높이가
-      갈리는데(16 vs 28), `items-end` 로 두면 위 caption 두 개가 어긋난다.
-    */
-    expect(markup).toContain('items-baseline')
+    expect(markup.split(TODAY_LABEL)).toHaveLength(2)
+    expect(markup).toContain(
+      `${TODAY_LABEL} · ${walkSafety.placeTitle} ${messages.home.basisSuffix} · 몽실이 ${messages.home.basisSuffix}`,
+    )
+  })
+})
+
+/* 근거는 늘 펼쳐져 있다 (#840) — 접는 버튼이 없어 어느 폭에서도 숨는 줄이 없다 */
+describe('WalkVerdict — 접지 않는다', () => {
+  it('접힘 버튼도 숨긴 칸도 없다', () => {
+    const markup = render({ ...walkSafety, feelsLikeBasis: null })
+
+    expect(markup).not.toContain('<button')
+    expect(markup).not.toContain('aria-expanded')
+    expect(markup).not.toMatch(/(?<![\w-])(?:md:)?hidden(?![\w="-])/)
   })
 
-  /*
-    **모바일도 같은 자리다** (#530). #428 은 여기를 데스크톱 전용으로 두고 모바일은
-    `home-view` 가 카드 밖에 그리게 했는데, 3a 바닥 위의 그 자리는 어느 카드에도 붙지
-    않는다. 접힌 줄 위에도 caption 자리가 있었다.
-  */
-  it('모바일 접힌 줄에도 날짜가 선다', () => {
-    const markup = render(walkSafety)
+  it('위험 등급은 위험 색 글자이고 좋음 색이 아니다', () => {
+    const markup = render({
+      ...walkSafety,
+      walkSafetyLevel: { ...walkSafety.walkSafetyLevel, code: 'DANGER', name: '위험' },
+    })
 
-    // 모바일 버튼(`md:hidden`)과 데스크톱 패널(`md:flex`) 양쪽에 한 번씩
-    expect(markup.match(new RegExp(TODAY_LABEL.replace(/[().·]/g, '\\$&'), 'g'))).toHaveLength(2)
-  })
-
-  /*
-    **접힘과 무관하게 보인다.** 날짜를 펼침 패널 안에만 두면 기본 상태(접힘)에서 날짜가
-    사라진다 — 그 버튼은 `open` 과 상관없이 늘 렌더된다.
-  */
-  it('모바일 날짜가 펼침 패널 밖에 있다', () => {
-    const markup = render(walkSafety)
-    const button = markup.indexOf('<button')
-    const buttonEnd = markup.indexOf('</button>')
-
-    expect(markup.indexOf(TODAY_LABEL)).toBeGreaterThan(button)
-    expect(markup.indexOf(TODAY_LABEL)).toBeLessThan(buttonEnd)
+    expect(markup).toContain(
+      `<span class="text-metric-critical-700">${messages.home.walkTodayLabel} 위험</span>`,
+    )
+    expect(markup).not.toContain('text-metric-high')
   })
 })
 
 /*
   #349. 예전에는 이 섹션이 접힌 모바일 줄과 데스크톱 등급 줄 **양쪽에** 배지를 그렸다.
-  세 섹션이 각자 그리던 배지를 페이지 최상단 `WeatherWarningStrip` 하나로 모으면서 여기서
+  세 섹션이 각자 그리던 배지를 첫 화면 한 줄(`HomeHero`)로 모으면서 여기서
   걷었다 — 백엔드가 제주 전역 단일 지점에서 특보 하나를 골라 네 응답에 함께 싣기 때문에
   세 배지의 값은 갈릴 수 없었다.
 */
@@ -110,8 +93,7 @@ describe('WalkVerdict — 기상특보 (#349)', () => {
 
   /*
     **근거의 특보 줄도 홈에서는 뺀다** (#1065). #349 는 "배지가 사라져도 근거 문장이 정보를
-    남긴다" 고 두었는데, 홈은 최상단 스트립이 배지로 **종류까지** 말하고 이 카드가 바로
-    아래라 같은 사실이 한눈에 두 번 보였다. 서버 문장은 그대로이고 표시만 거른다 —
+    남긴다" 고 두었는데, 홈은 첫 화면이 특보 **종류까지** 말해 같은 사실이 한눈에 두 번 보였다. 서버 문장은 그대로이고 표시만 거른다 —
     장소 상세는 패널마다 자기 배지를 그리는 구조라 현행 유지다 (DESIGN.md §1).
   */
   it('특보가 있으면 근거의 특보 줄을 그리지 않고 나머지는 남긴다', () => {
@@ -136,7 +118,7 @@ describe('WalkVerdict — 기상특보 (#349)', () => {
     expect(markup).toContain('아스팔트 표면은 약 58도로 추정됩니다.')
   })
 
-  /* 띠가 비는 날(같은 응답의 특보가 없다)에는 걸러낼 전제가 없다 — 줄을 남긴다 */
+  /* 첫 화면 특보 줄이 비는 날(같은 응답의 특보가 없다)에는 걸러낼 전제가 없다 — 줄을 남긴다 */
   it('특보가 없는 응답이면 특보 줄도 그대로 둔다', () => {
     const markup = render({
       ...walkSafety,
@@ -203,34 +185,21 @@ describe('WalkVerdict — saferWindow 는 홈에서 말하지 않는다 (#349)',
   텍스트 노드로 서는지**를 본다.
 */
 describe('WalkVerdict — 체감온도 라벨 (#259)', () => {
-  it('모바일 접힌 줄과 데스크톱 hero 양쪽에 라벨이 붙는다', () => {
-    const markup = render(walkSafety)
-
-    /*
-      데스크톱 hero — `MetricValue` 의 라벨은 자기 span 이다. **낱말 뒤가 `</span>` 이 아니다**
-      (#313): 라벨 옆에 `InfoTip` 물음표가 서면서 낱말과 버튼을 한 줄로 묶는 span 이 하나
-      더 생겼다. 확인할 것은 낱말이 자기 요소의 **텍스트 시작**에 선다는 것이다.
-    */
-    expect(markup).toContain(`>${messages.home.feelsLikeLabel}`)
-    // 모바일 접힌 줄 — 라벨과 값이 한 문장으로 붙는다. 혼자 서는 값이라 `.0` 을 뗀다 (#1067)
-    expect(markup).toContain(`>${messages.home.feelsLikeLabel} 33℃`)
+  it('라벨과 값이 한 문장으로 붙는다', () => {
+    expect(render(walkSafety)).toContain(`${messages.home.feelsLikeLabel} 33℃`)
   })
 
   /*
-    #1067 — **혼자 서는 값은 정수면 `.0` 을 뗀다.** hero 와 접힌 줄 둘 다다. 시간대 표는
-    `formatCelsius` 로 소수 1자리를 유지한다(`walk-times-curve.test.ts` 가 지킨다).
+    #1067 — **혼자 서는 값은 정수면 `.0` 을 뗀다.** 시간대 표는 `formatCelsius` 로 소수
+    1자리를 유지한다.
   */
-  it('hero 와 접힌 줄에 `33.0` 이 아니라 `33` 을 그린다', () => {
-    const markup = render(walkSafety)
-
-    expect(markup).toContain('>33</span>')
-    expect(markup).not.toContain('33.0')
+  it('`33.0` 이 아니라 `33` 을 그린다', () => {
+    expect(render(walkSafety)).not.toContain('33.0')
   })
 
   it('소수가 의미 있는 값은 1자리를 그대로 둔다', () => {
     const markup = render({ ...walkSafety, feelsLikeCelsius: 27.5 })
 
-    expect(markup).toContain('>27.5</span>')
     expect(markup).toContain(`${messages.home.feelsLikeLabel} 27.5℃`)
   })
 
@@ -247,7 +216,7 @@ describe('WalkVerdict — 체감온도 라벨 (#259)', () => {
 
     expect(markup).not.toContain(`aria-label="${messages.home.feelsLikeBasisLabel}"`)
     // 값은 그대로 남는다 — 사라지는 것은 근거를 여는 버튼뿐이다
-    expect(markup).toContain('>33</span>')
+    expect(markup).toContain(`${messages.home.feelsLikeLabel} 33℃`)
   })
 
   /*
@@ -255,7 +224,7 @@ describe('WalkVerdict — 체감온도 라벨 (#259)', () => {
     (`최고 체감온도`)와는 `최고` 가 가른다.
   */
   it('장소 상세 산책 위험도와 같은 이름을 쓴다', () => {
-    expect(messages.home.feelsLikeLabel).toBe(messages.place.detailFeelsLike)
+    expect(messages.home.feelsLikeLabel).toBe('체감온도')
   })
 
   /*
@@ -265,12 +234,11 @@ describe('WalkVerdict — 체감온도 라벨 (#259)', () => {
   it('체감온도가 없으면 라벨도 렌더하지 않는다', () => {
     const markup = render({ ...walkSafety, feelsLikeCelsius: null })
 
-    // hero 라벨 자리가 사라진다
-    expect(markup).not.toContain(`>${messages.home.feelsLikeLabel}</span>`)
-    expect(markup).not.toContain('>33</span>')
+    // 라벨 뒤에 값이 붙은 모양이 어디에도 없다
+    expect(markup).not.toMatch(new RegExp(`${messages.home.feelsLikeLabel} [\\d.]*℃`))
     expect(markup).not.toContain('33℃')
-    // 접힌 요약줄은 온도를 빼고 기준 장소만 남긴다 — `·` 만 남아 떠 있지 않다
-    expect(markup).toContain(`>${walkSafety.placeTitle} ${messages.home.basisSuffix}<`)
+    // 기준 줄은 그대로다
+    expect(markup).toContain(`${walkSafety.placeTitle} ${messages.home.basisSuffix}`)
   })
 })
 
@@ -285,7 +253,7 @@ describe('WalkVerdict — 판정값은 체감온도다 (#292)', () => {
   it('`feelsLikeCelsius` 를 그리고 참고 열지수는 그리지 않는다', () => {
     const markup = render(walkSafety)
 
-    expect(markup).toContain('>33</span>')
+    expect(markup).toContain(`${messages.home.feelsLikeLabel} 33℃`)
     expect(markup).not.toContain('40.2')
   })
 
@@ -296,8 +264,7 @@ describe('WalkVerdict — 판정값은 체감온도다 (#292)', () => {
   it('열지수가 없어도 체감온도는 그대로 그린다', () => {
     const markup = render({ ...walkSafety, heatIndexCelsius: null, heatIndexBasis: null })
 
-    expect(markup).toContain('>33</span>')
-    expect(markup).toContain(messages.home.feelsLikeLabel)
+    expect(markup).toContain(`${messages.home.feelsLikeLabel} 33℃`)
   })
 })
 
@@ -326,7 +293,7 @@ describe('WalkVerdict — 등급이 권하는 행동', () => {
       walkSafetyLevel: { ...walkSafety.walkSafetyLevel, description: null },
     })
 
-    expect(markup).not.toContain('<p class="text-body-2 text-fg"></p>')
+    expect(markup).not.toMatch(/<p class="text-body-2 text-fg break-keep">/)
   })
 
   /* `reasons` 가 같은 요인을 낱낱이 세므로 같은 말을 두 번 하지 않는다 */
@@ -369,8 +336,8 @@ describe('WalkVerdict — 근거는 접지 않는다 (#840)', () => {
     }
 
     /*
-      **`markup` 전체에 `aria-expanded` 가 없다고 세지 않는다.** 이 화면에는 이 작업이
-      건드리지 않는 펼침이 둘 더 있다 — 모바일 접힘 토글과 체감온도 `InfoTip` 물음표.
+      **`markup` 전체에 `aria-expanded` 가 없다고 세지 않는다.** 체감온도 `InfoTip` 물음표가
+      있다.
       근거 목록은 패널의 마지막 블록이라, 첫 근거부터 끝까지를 잘라 그 안만 본다.
     */
     const reasonsAt = markup.indexOf(firstDescription)

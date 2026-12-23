@@ -135,15 +135,17 @@ describe('RegionalWeatherSection — 추천 없음 사유 (#905 R2)', () => {
     expect(markup).not.toContain(messages.home.regionNoneWarning)
   })
 
-  it('사유는 추천 없음 문장 바로 아래 보조 글줄이다', () => {
+  /* 추천이 없는 날은 `regionNone` 이 제목이고 사유가 그 아래 선다 */
+  it('사유는 추천 없음 제목 아래 보조 글줄이다', () => {
     const markup = render(BAD_DAY)
-    const none = markup.indexOf(messages.home.regionNone)
+    const headingEnd = markup.indexOf('</h2>')
     const reason = markup.indexOf(
-      `<p class="text-body-2 text-fg-muted">${messages.home.regionNoneWarning}`,
+      `<p class="text-body-2 text-fg-muted break-keep">${messages.home.regionNoneWarning}`,
     )
 
-    expect(none).toBeGreaterThan(-1)
-    expect(reason).toBeGreaterThan(none)
+    expect(markup.slice(0, headingEnd)).toContain(messages.home.regionNone)
+    expect(reason).toBeGreaterThan(headingEnd)
+    expect(reason).toBeLessThan(markup.indexOf('<ul'))
   })
 
   it('추천이 있는 날에는 사유를 내지 않는다', () => {
@@ -177,7 +179,7 @@ describe('RegionalWeatherSection — 비교표', () => {
   /*
     **#342 에서 하단 보조 문구를 걷었다.** 표 아래 한 줄은 배지를 다 읽은 뒤에야 닿아서,
     무엇의 100인지 모르는 채로 다섯 칸을 훑게 된다. 점수의 뜻은 이제 제목 옆 ⓘ 가,
-    만점은 배지가 말한다 (#638 → #1065).
+    만점도 ⓘ 가 말한다 (#638 → #1065).
   */
   it('보조 문구를 표 아래로 되돌리지 않는다', () => {
     const markup = render(GOOD_DAY)
@@ -194,57 +196,48 @@ describe('RegionalWeatherSection — 비교표', () => {
 */
 describe('RegionalWeatherSection — 점수 라벨 (#638 → #1065)', () => {
   /*
-    #1065. 제목 아래 상시 캡션(`반려견 활동 적합도 · 100점 만점`)을 걷고 제목 옆 ⓘ 로 옮겼다.
-    `InfoTip` 은 열렸을 때만 내용을 그리므로 첫 렌더에는 **트리거만** 선다.
+    #1065. 점수의 뜻과 만점은 제목 옆 ⓘ 가 말한다. `InfoTip` 은 열렸을 때만 내용을 그리므로
+    첫 렌더에는 **트리거만** 선다.
   */
   it('제목 아래 상시 캡션을 두지 않고 제목 옆에 ⓘ 를 둔다', () => {
     const markup = render(GOOD_DAY)
-    const heading = markup.indexOf('id="region-heading"')
-    const headingEnd = markup.indexOf('</h2>', heading)
+    const headingEnd = markup.indexOf('</h2>', markup.indexOf('id="region-heading"'))
     const tip = markup.indexOf(`aria-label="${messages.home.regionScoreInfoLabel}"`)
 
     expect(markup).not.toContain('100점 만점')
+    expect(messages.home.regionScoreInfo).toContain('100점 만점')
     expect(tip).toBeGreaterThan(headingEnd)
-    expect(tip).toBeLessThan(markup.indexOf('w-44'))
+    expect(tip).toBeLessThan(markup.indexOf('<ul'))
   })
 
-  /*
-    **ⓘ 는 `h2` 밖이다.** 섹션이 `aria-labelledby` 로 이 `h2` 를 가리키므로, 버튼이 안에
-    들어가면 버튼 이름이 섹션 이름에 섞인다.
-  */
   it('ⓘ 버튼 이름이 제목(섹션 이름)에 섞이지 않는다', () => {
     const markup = render(GOOD_DAY)
     const start = markup.indexOf('id="region-heading"')
     const heading = markup.slice(start, markup.indexOf('</h2>', start))
 
-    expect(heading).toContain(messages.home.regionHeading)
+    // 제목은 서버가 고른 답이다 — `…이 가장 나아요`
+    expect(heading).toContain(messages.home.regionRecommended.replace('{name}', '서귀포권'))
     expect(heading).not.toContain('<button')
+    expect(markup).toContain(`<ul aria-label="${messages.home.regionHeading}"`)
   })
 
-  /*
-    만점을 칸마다 말한다 — 캡션이 ⓘ 로 들어가면서(#1065). #1068 부터 숫자와 단위가 갈려
-    `MetricValue` 의 단위 자리에 `/100` 이 선다 (장소 적합도와 같은 모양).
-  */
-  it('점수 옆에 만점 단위가 선다', () => {
+  it('점수 옆에 단위가 선다', () => {
     const markup = render(GOOD_DAY)
-    const score = GOOD_DAY.regions.find((r) => r.weatherScore !== null)?.weatherScore as number
 
-    expect(messages.home.regionScoreUnit).toBe('/100')
-    expect(markup).toContain(`>${score}</span>`)
-    expect(markup).toContain(`>${messages.home.regionScoreUnit}</span>`)
-    expect(markup).not.toContain(`${score}점`)
+    expect(cellOf(markup, '서귀포권')).toContain(
+      `>${messages.home.regionScorePoint.replace('{score}', '86')}</span>`,
+    )
   })
 
   /*
     예보를 못 받은 권역은 `0/100` 이 아니라 `예보 없음` 이다 — 모르는 것과 나쁜 것은 다르다.
     그 권역의 칸만 본다.
   */
-  it('예보 없는 권역에 만점 표기를 붙이지 않는다', () => {
-    const markup = render(GOOD_DAY)
-    const cell = markup.slice(markup.indexOf('한라산권'))
+  it('예보 없는 권역에 점수를 붙이지 않는다', () => {
+    const cell = cellOf(render(GOOD_DAY), '한라산권')
 
     expect(cell).toContain(messages.home.regionScoreUnavailable)
-    expect(cell).not.toContain('/100')
+    expect(cell).not.toMatch(/\d점/)
   })
 
   /* 스켈레톤은 제목도 ⓘ 도 없는 표면이다 — 로딩 중에 물음표만 먼저 뜨면 안 된다 */
@@ -364,62 +357,50 @@ describe('RegionalWeatherSection — 날씨 아이콘 (#342)', () => {
     expect(markup).toContain('맑음')
   })
 
-  /*
-    값이 다 없는 권역(`한라산권`)에 빈 flex 항목을 남기면 칸의 `gap-2` 가 그 자리에도 붙는다.
-    #1068 에서 날씨 값이 `아이콘 + 기온` · `강수` 두 줄로 묶이면서 감싼 `<span>` 이 생겼다.
-  */
-  /* 클래스 문자열이 실제 마크업과 같아야 한다 — 갈리면 이 단언이 헛되이 통과한다 */
-  it('값이 없는 권역에 빈 날씨 자리를 남기지 않는다', () => {
-    const markup = render(GOOD_DAY)
-    const weather = '<span class="flex flex-col gap-1">'
+  /* 값이 없는 권역(`한라산권`)에 아이콘 · 기온 · 강수를 지어내지 않는다 */
+  it('값이 없는 권역에 날씨 값을 만들지 않는다', () => {
+    const cell = cellOf(render(GOOD_DAY), '한라산권')
 
-    expect(markup).toContain(weather)
-    expect(markup).not.toContain(`${weather}</span>`)
+    expect(cell).not.toContain('<svg')
+    expect(cell).not.toContain('℃')
+    expect(cell).not.toContain('강수')
   })
 })
 
 /*
-  #530 — 권역 표가 1024 미만에서 세로 목록으로 풀렸다. **권역은 서로 견주라고 있는
-  표인데** 세로로 세우면 한 번에 한 권역만 보여 비교가 안 되고, 좁은 폭일수록 칸 한 장이
-  화면의 5분의 1을 먹는다.
+  권역은 서로 견주라고 있는 표다. 모든 폭에서 한 권역이 한 줄이고 다섯 줄이 한눈에 선다 —
+  가로로 넘기거나 접지 않는다. 넓은 화면에서는 `왜 이렇게 봤나요` 와 반씩 선다.
 */
-describe('RegionalWeatherSection — 모든 폭에서 가로 레일 (#530)', () => {
-  const markup = render(GOOD_DAY)
+describe('RegionalWeatherSection — 모든 폭에서 한 권역 한 줄', () => {
+  it('점수 높은 순으로 다섯 줄이 선다', () => {
+    const markup = render(GOOD_DAY)
+    const names = ['서귀포권', '서부권', '제주시권', '동부권', '한라산권']
+    const at = names.map((name) => markup.indexOf(`>${name}<`))
 
-  it('좁은 폭에서도 세로 목록으로 풀지 않는다', () => {
-    expect(markup).not.toContain('flex-col lg:flex-row')
-    expect(markup).not.toContain('lg:overflow-x-auto')
+    expect(markup.split('<li').length - 1).toBe(5)
+    expect(at.every((index) => index > -1)).toBe(true)
+    expect([...at].sort((a, b) => a - b)).toEqual(at)
   })
 
-  /* 스냅·넘침이 `lg:` 뒤에 남으면 좁은 폭에서 칸이 중간에 잘린 채 멈춘다 */
-  it('스냅과 가로 넘침이 폭 분기 없이 걸린다', () => {
-    expect(markup).toContain('overflow-x-auto')
-    expect(markup).toContain('snap-x snap-mandatory')
-    expect(markup).not.toContain('lg:snap-x')
+  it('동점 날에도 접거나 숨기지 않는다', () => {
+    const markup = render(TIED_DAY)
+
+    expect(markup.split('<li').length - 1).toBe(5)
+    expect(markup).not.toContain('hidden md:block')
+    expect(markup).not.toContain('aria-controls')
   })
 
-  /*
-    **칸 폭은 좁은 폭에서 한 단 낮다** — 375 의 가용폭 343 에서 184 로 두면 둘째 칸이
-    159px 만 보인다. 숫자 자리도 함께 내려간다 (`styles/overlay-and-region-cell.test.ts`
-    가 그 관계를 산식으로 잡는다).
-  */
-  it('칸 폭이 좁은 폭과 lg 로 갈린다', () => {
-    expect(markup).toContain('w-44')
-    expect(markup).toContain('lg:w-46')
+  it('가로로 넘기는 레일이 아니다', () => {
+    expect(render(GOOD_DAY)).not.toContain('overflow-x-auto')
   })
 
-  /*
-    **표 위에 1px 선을 넣는다.** 추천 문장과 비교표는 같은 인셋의 본문 글줄이라 선이
-    없으면 한 덩어리로 읽혔다 — 위는 서버가 고른 답이고 아래는 그 답을 견주는 근거다.
-  */
-  it('추천 문장과 표 사이에 1px 선이 있다', () => {
-    const recommendation = markup.indexOf('서귀포권이')
-    const divider = markup.indexOf('border-t')
-    const firstCell = markup.indexOf('w-44')
+  /* 위는 서버가 고른 답과 이유이고 아래는 그 답을 견주는 근거다 */
+  it('서버 근거 문장이 표보다 앞이다', () => {
+    const markup = render(GOOD_DAY)
+    const reason = markup.indexOf(GOOD_DAY.recommendationReasons[0] as string)
 
-    expect(recommendation).toBeGreaterThan(-1)
-    expect(divider).toBeGreaterThan(recommendation)
-    expect(divider).toBeLessThan(firstCell)
+    expect(reason).toBeGreaterThan(-1)
+    expect(reason).toBeLessThan(markup.indexOf('<ul'))
   })
 })
 
@@ -510,83 +491,59 @@ describe('RegionalWeatherSection — 기온 한 줄 (#206 · #352 → #1068)', (
       })),
     })
 
-    expect(markup).not.toContain('<span class="flex flex-col gap-1">')
+    expect(markup).not.toContain('<svg aria-hidden="true" class="text-weather')
+    expect(markup).not.toContain('℃')
     expect(markup).not.toContain('강수 ')
   })
 })
 
-/** 칸 하나의 마크업 — `<li` 부터 `</li>` 까지 */
+/** 줄 하나의 마크업 — `<li` 부터 `</li>` 까지 */
 function cellOf(markup: string, name: string): string {
-  const at = markup.indexOf(`>${name}</span>`)
+  const at = markup.search(new RegExp(`>${name}(<)`))
   const start = markup.lastIndexOf('<li', at)
 
   return markup.slice(start, markup.indexOf('</li>', at))
 }
 
 /*
-  **#1068 — 점수를 주인공으로.** 점수가 작은 회색 배지(`56/100`)라 날씨 값 세 줄보다 약하게
-  읽혔다. 이 섹션이 답하는 "오늘 어디로" 의 답이 점수인데 위계가 뒤집혀 있었다.
+  점수는 숫자(`86점`)와 막대(길이 = 점수, 색 = 등급) 두 갈래로 선다 (#1068).
 */
 describe('RegionalWeatherSection — 점수 시각화 (#1068)', () => {
   /* GOOD_DAY: 서귀포권 86(높음) · 서부권 78 · 제주시권 72 · 동부권 64(보통) */
-  it('점수가 22/900 숫자다', () => {
+  it('막대 길이가 점수다', () => {
     const cell = cellOf(render(GOOD_DAY), '서귀포권')
 
-    expect(cell).toContain('text-title-1')
-    expect(cell).toContain('font-black')
-    expect(cell).toContain('>86</span>')
-  })
-
-  /* `SuitabilityLevel.from` 경계와 같다 — 80 이상 높음 · 60 이상 보통 · 그 아래 낮음 */
-  it('등급 색은 -500 층이고 80 / 60 에서 갈린다', () => {
-    const markup = render(GOOD_DAY)
-
-    expect(cellOf(markup, '서귀포권')).toContain('text-metric-high-500')
-    expect(cellOf(markup, '동부권')).toContain('text-metric-mid-500')
-    // 경보 날 mock 은 전부 60 미만이다
-    expect(cellOf(render(BAD_DAY), '서귀포권')).toContain('text-metric-low-500')
-  })
-
-  /* 등급 색을 12px 글자에 쓰지 않는다 — `/100` 단위는 `--fg-muted` 다 (§2-3) */
-  it('단위는 등급 색이 아니다', () => {
-    const cell = cellOf(render(GOOD_DAY), '서귀포권')
-    const end = cell.indexOf('>/100<')
-    const unit = cell.slice(cell.lastIndexOf('<span', end), end)
-
-    expect(unit).toContain('text-fg-muted')
-    expect(unit).not.toContain('metric')
-  })
-
-  it('3px 막대의 길이가 점수이고 색이 등급 면이다', () => {
-    const cell = cellOf(render(GOOD_DAY), '서귀포권')
-
-    expect(cell).toContain('h-0.75')
-    expect(cell).toContain('bg-metric-high-500')
+    expect(cell).toContain('86점')
     expect(cell).toContain('width:86%')
   })
 
-  /* 막대는 바로 위 숫자의 그림이다 — 보조기기에 점수가 두 번 읽히지 않는다 */
-  it('막대는 보조기기에 읽히지 않는다', () => {
-    const cell = cellOf(render(GOOD_DAY), '서귀포권')
-    const bar = cell.slice(cell.lastIndexOf('<span', cell.indexOf('h-0.75')))
+  /* `SuitabilityLevel.from` 경계와 같다 — 80 이상 높음 · 60 이상 보통 · 그 아래 낮음 */
+  it('막대 색은 등급 면이고 80 / 60 에서 갈린다', () => {
+    const markup = render(GOOD_DAY)
 
-    expect(bar).toMatch(/^<span aria-hidden="true"/)
+    expect(cellOf(markup, '서귀포권')).toContain('bg-metric-high-500')
+    expect(cellOf(markup, '동부권')).toContain('bg-metric-mid-500')
+    // 경보 날 mock 은 전부 60 미만이다
+    expect(cellOf(render(BAD_DAY), '서귀포권')).toContain('bg-metric-low-500')
   })
 
-  /*
-    모르는 것과 나쁜 것은 다르다 — 0점은 빈 트랙(실선 면), 예보 없음은 점선이다. 숫자 자리에
-    `0` 을 쓰지 않고 낱말을 적는다 (§2-3 `UNKNOWN`).
-  */
-  it('예보 없는 권역은 점선 막대 + 예보 없음이다', () => {
+  /* 막대는 옆 숫자의 그림이다 — 보조기기에 점수가 두 번 읽히지 않는다 */
+  it('막대는 보조기기에 읽히지 않는다', () => {
+    const cell = cellOf(render(GOOD_DAY), '서귀포권')
+
+    expect(cell).toMatch(/<span aria-hidden="true" class="bg-border[^"]*"><span/)
+  })
+
+  /* 모르는 것과 나쁜 것은 다르다 — 0점은 빈 막대가 서고, 예보 없음은 막대 대신 낱말이 선다 */
+  it('예보 없는 권역은 막대 없이 예보 없음이다', () => {
     const cell = cellOf(render(GOOD_DAY), '한라산권')
 
     expect(cell).toContain(messages.home.regionScoreUnavailable)
-    expect(cell).toContain('border-dashed')
-    expect(cell).not.toContain('bg-band')
-    expect(cell).not.toContain('font-black')
+    expect(cell).not.toContain('width:')
+    expect(cell).not.toContain('bg-metric-')
   })
 
-  it('0점은 점선이 아니라 빈 트랙이다', () => {
+  it('0점은 예보 없음이 아니라 빈 막대다', () => {
     const markup = render({
       ...GOOD_DAY,
       regions: GOOD_DAY.regions.map((region) =>
@@ -595,21 +552,16 @@ describe('RegionalWeatherSection — 점수 시각화 (#1068)', () => {
     })
     const cell = cellOf(markup, '동부권')
 
-    expect(cell).toContain('bg-band')
+    expect(cell).toContain('0점')
     expect(cell).toContain('width:0%')
-    expect(cell).not.toContain('border-dashed')
+    expect(cell).not.toContain(messages.home.regionScoreUnavailable)
   })
 
-  /* 강수는 우산 아이콘 + 낱말 한 줄이다 — 아이콘이 `강수` 를 대신하지 않는다 (§9-1) */
-  it('강수는 우산 아이콘과 낱말을 함께 쓴다', () => {
-    const cell = cellOf(render(GOOD_DAY), '서귀포권')
-    const rain = cell.slice(cell.lastIndexOf('<span', cell.indexOf('강수 10%')))
-
-    expect(rain).toMatch(/^<span class="text-caption text-fg-muted[^"]*"><svg/)
-    expect(rain).toContain('width="16"')
+  it('강수는 낱말과 함께 적는다', () => {
+    expect(cellOf(render(GOOD_DAY), '서귀포권')).toContain('강수 10%')
   })
 
-  /* 날씨 아이콘 24 는 그대로다 — 기온 줄 머리로 옮겼을 뿐이다 */
+  /* 날씨 아이콘이 기온 앞에 선다 */
   it('날씨 아이콘이 기온 줄 머리에 24px 로 선다', () => {
     const cell = cellOf(render(GOOD_DAY), '서귀포권')
     const icon = cell.indexOf('width="24"')
@@ -620,128 +572,38 @@ describe('RegionalWeatherSection — 점수 시각화 (#1068)', () => {
 })
 
 /*
-  **#1068 — 추천 표시.** 서버가 추천을 낸 날 그 권역 칸에만 붙는다. 헤드라인(`가장 나아요`)과
-  같은 날에만 서야 문장과 표가 같은 곳을 가리킨다.
-*/
+ **#1068 — 추천 표시.** 서버가 추천을 낸 날 제목이 그 권역을 말하고, 낭독기에는 그 줄에도 표시가 선다.
+ */
 describe('RegionalWeatherSection — 추천 표시 (#1068)', () => {
-  const mark = `>${messages.home.regionRecommendedMark}</span>`
+  const mark = ` ${messages.home.regionRecommendedMark}</span>`
 
-  it('서버 추천 권역 칸에만 붙는다', () => {
+  it('서버 추천 권역 줄에만 붙는다', () => {
     const markup = render(GOOD_DAY)
 
+    expect(cellOf(markup, '서귀포권')).toContain(`<span class="sr-only">`)
     expect(cellOf(markup, '서귀포권')).toContain(mark)
     for (const name of ['제주시권', '동부권', '서부권', '한라산권']) {
       expect(cellOf(markup, name)).not.toContain(mark)
     }
   })
 
-  /* 경보 날 — 서버가 막아 둔 문을 칸 표시가 다시 열지 않는다 */
-  it('추천이 없는 날에는 어느 칸에도 없다', () => {
+  /* 경보 날 — 서버가 막아 둔 문을 줄 표시가 다시 열지 않는다 */
+  it('추천이 없는 날에는 어느 줄에도 없다', () => {
     expect(render(BAD_DAY)).not.toContain(mark)
   })
 
-  /* 동점 날 헤드라인은 한 곳을 단정하지 않는다 (#638) — 칸도 고르지 않는다 */
-  it('최고점이 동점인 날에는 어느 칸에도 없다', () => {
+  /* 동점 날 제목은 한 곳을 단정하지 않는다 (#638) — 줄도 고르지 않는다 */
+  it('최고점이 동점인 날에는 어느 줄에도 없다', () => {
     expect(render(TIED_DAY)).not.toContain(mark)
     expect(render(TWO_TIED_DAY)).not.toContain(mark)
-  })
-
-  /* 등급 배지가 아니다 — "서버가 고른 곳" 표시라 `Badge` 의 brand 톤이다 */
-  it('등급 배지가 아니라 추천 표시 배지다', () => {
-    const cell = cellOf(render(GOOD_DAY), '서귀포권')
-    const end = cell.indexOf(mark)
-    const badge = cell.slice(cell.lastIndexOf('<span', end), end)
-
-    expect(badge).toContain('bg-metric-high-100')
-    expect(badge).toContain('ml-auto')
-    expect(badge).not.toContain('border-transparent')
   })
 })
 
 describe('RegionalWeatherSkeleton — 높이 (#963 → #1068)', () => {
-  it('마지막 칸이 h-42 다 — 1024 이상에서 바로 아래 소개 카드가 데이터 도착 때 밀리지 않게', () => {
-    /*
-      실측(2026-10-01, #1068): 실화면 280(768+) · 268(390). `h-40` 골격 270 · 262 는 768 이상에서
-      카드를 10px 밀었다 — `h-42` 로 278 · 270 (밀림 2 · −2).
-    */
+  it('다섯 줄 자리를 h-72 로 잡아 둔다', () => {
     const markup = renderToStaticMarkup(createElement(RegionalWeatherSkeleton))
-    expect(markup).toContain('h-42 w-full')
-    expect(markup).not.toContain('h-40')
-  })
-})
 
-/*
-  #1356 — 전 권역 동점인 날 모바일에서 칸 레일을 접는다. 머리 문장이 이미 `권역별 차이가
-  없어요`(#1380) 라고 말하고 칸은 같은 숫자를 늘어놓을 뿐이다. 견줄 거리가 있는 날은 접지 않는다.
-*/
-describe('RegionalWeatherSection — 동점 날 모바일 접기 (#1356)', () => {
-  /** 칸 레일 컨테이너의 여는 태그 — `scroll-rail` 클래스로 집는다 */
-  function railTag(markup: string): string {
-    const at = markup.indexOf('scroll-rail ')
-    return markup.slice(markup.lastIndexOf('<div', at), markup.indexOf('>', at) + 1)
-  }
-
-  /** 펼침 버튼의 여는 태그 — 제목 줄 ⓘ 도 `aria-expanded` 를 내므로 범위를 좁힌다 */
-  function toggleTag(markup: string): string {
-    const at = markup.lastIndexOf('<button', markup.indexOf(messages.home.regionRailToggle))
-    return at < 0 ? '' : markup.slice(at, markup.indexOf('>', at) + 1)
-  }
-
-  it('전부 동점이면 펼침 버튼을 세우고 레일을 md 미만에서 숨긴다', () => {
-    const markup = render(TIED_DAY)
-
-    expect(toggleTag(markup)).toContain('aria-expanded="false"')
-    expect(railTag(markup)).toContain('hidden md:block')
-  })
-
-  /*
-    점수 있는 권역이 하나뿐이면 `findTiedTop().isAll` 이 참이지만 머리 문장은 `○○이 가장 나아요` 다.
-    칸은 나머지가 왜 비었는지(예보 없음)를 보여 주므로 접지 않는다.
-  */
-  it('점수 있는 권역이 하나뿐이면 접지 않는다', () => {
-    const [first] = GOOD_DAY.regions
-    const solo: RegionalWeatherResponse = {
-      ...GOOD_DAY,
-      recommendedRegion: first!.region,
-      regions: GOOD_DAY.regions.map((region, index) =>
-        index === 0 ? { ...region, weatherScore: 80 } : { ...region, weatherScore: null },
-      ),
-    }
-    const markup = render(solo)
-
-    expect(markup).toContain(messages.home.regionRecommended.replace('{name}', first!.region.name))
-    expect(markup).not.toContain(messages.home.regionRailToggle)
-  })
-
-  it('펼침 버튼이 레일을 가리킨다', () => {
-    const markup = render(TIED_DAY)
-    const controls = /aria-controls="([^"]+)"/.exec(markup)?.[1]
-
-    expect(controls).toBeDefined()
-    expect(railTag(markup)).toContain(`id="${controls}"`)
-  })
-
-  it('펼침 버튼은 md 미만에만 선다', () => {
-    const markup = render(TIED_DAY)
-    const button = markup.indexOf(messages.home.regionRailToggle)
-    const row = markup.lastIndexOf('<div', markup.lastIndexOf('<button', button))
-
-    expect(markup.slice(row, markup.indexOf('>', row))).toContain('md:hidden')
-  })
-
-  /* 권역은 서로 견주라고 있는 표다 (D1 · #530) — 차이가 있는 날 접으면 비교가 숨는다 */
-  it('단독 1위인 날은 접지 않는다', () => {
-    const markup = render(GOOD_DAY)
-
-    expect(markup).not.toContain(messages.home.regionRailToggle)
-    expect(railTag(markup)).not.toContain('hidden')
-  })
-
-  it('두 곳만 동점인 날도 접지 않는다', () => {
-    expect(render(TWO_TIED_DAY)).not.toContain(messages.home.regionRailToggle)
-  })
-
-  it('추천이 없는 날은 접지 않는다 — 칸이 이유를 보여 준다', () => {
-    expect(render(BAD_DAY)).not.toContain(messages.home.regionRailToggle)
+    expect(markup).toContain('h-72 w-full')
+    expect(markup).toContain('animate-pulse')
   })
 })

@@ -13,19 +13,21 @@ import { messages } from '@/lib/messages'
 import { recommendations, suitability, suitabilityInsufficient } from '@/test/fixtures/insight'
 import { placeSummary } from '@/test/fixtures/place'
 import { readSourceWithoutComments } from '@/test/source'
-import type {
-  CongestionItem,
-  PlaceSuitabilityResponse,
-  SuitabilityReasonItem,
-} from '@/types/insight'
+import type { CongestionItem, PlaceSuitabilityResponse } from '@/types/insight'
 import type { PlaceSummary } from '@/types/place'
 
 function card(
   data: PlaceSuitabilityResponse = suitability,
   place: PlaceSummary | undefined = placeSummary,
-  reason: SuitabilityReasonItem | null = null,
 ) {
-  return renderToStaticMarkup(createElement(PlaceInsightCard, { data, place, reason }))
+  return renderToStaticMarkup(createElement(PlaceInsightCard, { data, place }))
+}
+
+/** 상태 한 줄 — 점 + `동반 여부, 등급, 혼잡` */
+function statusOf(markup: string): { classes: string; text: string } {
+  const match = /<span class="(text-body-2 mt-1 [^"]*)">([^<]*)<\/span>/.exec(markup)
+
+  return { classes: match?.[1] ?? '', text: match?.[2] ?? '' }
 }
 
 const CROWDED: CongestionItem = {
@@ -37,30 +39,20 @@ const CROWDED: CongestionItem = {
   concentrationRate: 72.4,
 }
 
-const HEAT: SuitabilityReasonItem = {
-  code: 'HEAT_RISK',
-  name: '고온 주의',
-  description: '최고기온 31도 로, 더위에 약한 아이에게는 부담이 큽니다.',
-  scoreDelta: -12,
-}
-
 /*
-  #1069 — 전제(사진 위 동반 칩) → 정체(제목 · 지역) → 판정(점수 · 등급어 · 혼잡).
-  행 시절 모바일은 오른쪽 칸에 칩 3개 + 배지 + 점수가 몰려 제목이 세 줄로 꺾였다.
+  사진 → 제목 → `지역, 실내외` → 상태 한 줄. 사진 위에는 아무것도 얹지 않는다 (DESIGN.md §0).
 */
 describe('PlaceInsightCard — 순서', () => {
-  it('동반 칩 → 제목 → 메타 → 판정 순서로 선다', () => {
+  it('제목 → 메타 → 상태 줄 순서로 선다', () => {
     const markup = card()
 
-    const chip = markup.indexOf(placeSummary.petAllowanceType.name)
     const title = markup.indexOf(suitability.placeTitle)
-    const meta = markup.indexOf('제주시 한림읍 · 실내')
-    const score = markup.indexOf(`>${suitability.score}<`)
+    const meta = markup.indexOf('제주시 한림읍, 실내')
+    const status = markup.indexOf(placeSummary.petAllowanceType.name)
 
-    expect(chip).toBeGreaterThan(-1)
-    expect(chip).toBeLessThan(title)
+    expect(title).toBeGreaterThan(-1)
     expect(title).toBeLessThan(meta)
-    expect(meta).toBeLessThan(score)
+    expect(meta).toBeLessThan(status)
   })
 
   /* 제목 옆에 아무것도 두지 않는다 — 제목 줄이 자기 요소 하나로 끝난다 */
@@ -78,28 +70,31 @@ describe('PlaceInsightCard — 순서', () => {
   it('메타 줄은 짧은 주소와 실내외다', () => {
     const markup = card()
 
-    expect(markup).toContain('제주시 한림읍 · 실내')
+    expect(markup).toContain('제주시 한림읍, 실내')
     expect(markup).not.toContain('용금로')
   })
 })
 
-describe('PlaceInsightCard — 동반 칩', () => {
-  /* 사진 위에 떠 있는 칩이라 흰 바탕 + 그림자 — 밝은 사진 위에서 경계를 잃지 않는다 */
-  it('사진 위에 흰 바탕 · 그림자로 뜬다', () => {
-    expect(card()).toMatch(
-      new RegExp(`class="bg-bg[^"]*absolute[^"]*shadow-md">${placeSummary.petAllowanceType.name}<`),
-    )
+describe('PlaceInsightCard — 동반 여부', () => {
+  it('사진 위가 아니라 상태 줄 맨 앞에 점과 글자로 선다', () => {
+    const markup = card()
+    const status = statusOf(markup)
+
+    expect(status.text.startsWith(placeSummary.petAllowanceType.name)).toBe(true)
+    expect(status.classes).toContain('before:rounded-full')
+    expect(markup).not.toContain('shadow-md')
+    expect(markup).not.toMatch(/class="[^"]*\babsolute\b[^"]*">[^<]+</)
   })
 
   /* 서버 `name` 이 `정보 없음` 이라 그대로 두면 무엇의 정보가 없는지 말하지 않는다 (#530) */
-  it('UNKNOWN 이면 칩을 그리지 않는다', () => {
+  it('UNKNOWN 이면 동반 여부를 적지 않는다', () => {
     const markup = card(suitability, {
       ...placeSummary,
       petAllowanceType: { code: 'UNKNOWN', name: '정보 없음', description: null },
     })
 
     expect(markup).not.toContain('정보 없음')
-    expect(markup).not.toContain('shadow-md')
+    expect(statusOf(markup).text).toBe(suitability.suitabilityLevel.name)
   })
 
   /* 문구가 아니라 code 로 거른다 */
@@ -112,22 +107,22 @@ describe('PlaceInsightCard — 동반 칩', () => {
     ).toContain('정보 없음')
   })
 
-  /* 목록 응답이 비어도 카드는 선다 — 칩과 메타만 빠진다 */
-  it('place 가 없으면 칩과 메타 없이 제목 · 판정만 선다', () => {
+  /* 목록 응답이 비어도 카드는 선다 — 동반 여부와 메타만 빠진다 */
+  it('place 가 없으면 제목과 등급만 선다', () => {
     // `card(…, undefined)` 는 기본 인자로 떨어지므로 직접 렌더한다
     const markup = renderToStaticMarkup(
       createElement(PlaceInsightCard, { data: suitability, place: undefined }),
     )
 
     expect(markup).toContain(suitability.placeTitle)
-    expect(markup).not.toContain('shadow-md')
-    expect(markup).toContain(`>${suitability.score}<`)
+    expect(markup).not.toContain('제주시')
+    expect(statusOf(markup).text).toBe(suitability.suitabilityLevel.name)
   })
 })
 
 describe('PlaceInsightCard — 사진', () => {
-  it('16:10 면을 사진이 없어도 남긴다', () => {
-    expect(card()).toContain('aspect-16/10')
+  it('3:2 면을 사진이 없어도 남긴다', () => {
+    expect(card()).toContain('aspect-3/2')
   })
 
   /* `firstImage` 가 null 이면 카테고리 일러스트 — 장식이라 alt="" */
@@ -167,28 +162,34 @@ describe('PlaceInsightCard — 사진', () => {
 })
 
 /*
-  판정 줄 — `82/100` 숫자만 등급 색, 등급어는 상자 없이 글자, 혼잡할 때만 `· 혼잡`.
+  판정은 상태 한 줄이다. 색은 적합 등급을 따라가고 글자가 같은 말을 한다.
 */
 describe('PlaceInsightCard — 판정 줄', () => {
-  it('숫자는 등급 -500 색의 22/900 이고 단위가 붙는다', () => {
-    const markup = card()
+  it('등급어는 서버 문구 그대로 · 상자 없는 등급 색 글자다', () => {
+    const status = statusOf(card())
 
-    expect(markup).toMatch(/text-title-1 text-metric-high-500">82</)
-    expect(markup).toContain('>/100<')
+    expect(status.text).toContain(suitability.suitabilityLevel.name)
+    expect(status.classes).toContain('text-metric-high-700')
+    expect(card()).not.toContain('bg-metric-')
   })
 
-  /* 등급어가 배지(tint 면)로 서지 않는다 — `-700` 글자다 */
-  it('등급어는 서버 문구 그대로 · 상자 없는 글자다', () => {
-    const markup = card()
+  it('낮은 등급은 좋음 색으로 서지 않는다', () => {
+    const status = statusOf(
+      card({
+        ...suitability,
+        suitabilityLevel: { ...suitability.suitabilityLevel, code: 'LOW', name: '주의 필요' },
+      }),
+    )
 
-    expect(markup).toContain(`text-metric-high-700">${suitability.suitabilityLevel.name}<`)
-    expect(markup).not.toContain('bg-metric-high-100')
+    expect(status.text).toContain('주의 필요')
+    expect(status.classes).toContain('text-metric-low-700')
+    expect(status.classes).not.toContain('text-metric-high')
   })
 
-  it('혼잡할 때만 `· 혼잡` 을 붙인다', () => {
-    expect(card({ ...suitability, congestion: CROWDED })).toMatch(/· <\/span>혼잡</)
+  it('혼잡할 때만 `혼잡` 을 붙인다', () => {
+    expect(statusOf(card({ ...suitability, congestion: CROWDED })).text).toMatch(/, 혼잡$/)
     // fixture 의 혼잡도는 UNKNOWN 이다 — 카드는 말하지 않는다
-    expect(card()).not.toContain('· </span>')
+    expect(statusOf(card()).text).not.toContain('혼잡')
   })
 
   /* 행 시절의 `혼잡도 정보 없음` 배지가 카드에는 없다 */
@@ -196,36 +197,18 @@ describe('PlaceInsightCard — 판정 줄', () => {
     expect(card()).not.toContain(`${messages.common.metricAxisCongestion} </span>`)
   })
 
-  /* null 은 0점이 아니다 — 숫자 자리를 비우고 등급어가 같은 말을 한다 */
+  /* 카드는 등급어까지만 말하고 점수는 장소 상세가 말한다 (2026-12-23 시안) */
+  it('점수 숫자를 그리지 않고 등급어로 말한다', () => {
+    expect(statusOf(card()).text).toContain(suitability.suitabilityLevel.name)
+    expect(statusOf(card()).text).not.toContain(String(suitability.score))
+  })
+
   it('점수가 없으면 숫자 없이 등급어만 선다', () => {
     const markup = card(suitabilityInsufficient)
 
     expect(markup).not.toContain('>/100<')
-    expect(markup).toContain(suitabilityInsufficient.suitabilityLevel.name)
-  })
-})
-
-/*
-  그 장소만의 근거 한 줄 — 호출부가 고른 것만 그린다(`pickCardReason`). 공통인지는 목록을
-  가진 쪽만 안다.
-*/
-describe('PlaceInsightCard — 근거 한 줄', () => {
-  it('받은 근거를 서버 문장 그대로 그린다', () => {
-    expect(card(suitability, placeSummary, HEAT)).toContain(HEAT.description)
-  })
-
-  /* 모바일은 세로 자리가 없어 상세에서 읽는다 — 목록 위 공통 근거와 같은 md 에서 켜진다 */
-  it('md 이상에서만 선다', () => {
-    expect(card(suitability, placeSummary, HEAT)).toMatch(
-      new RegExp(`hidden[^"]*md:block[^"]*">${HEAT.description}<`),
-    )
-  })
-
-  /* 경보 날은 근거가 전부 공통이라 카드에 줄이 없다 — 응답 `reasons` 로 되돌아가지 않는다 */
-  it('근거를 주지 않으면 응답의 reasons 를 그리지 않는다', () => {
-    const markup = card()
-
-    for (const reason of suitability.reasons) expect(markup).not.toContain(reason.description)
+    expect(markup).not.toMatch(/>0(<|점)/)
+    expect(statusOf(markup).text).toContain(suitabilityInsufficient.suitabilityLevel.name)
   })
 })
 
@@ -246,7 +229,7 @@ describe('PlaceInsightCard — 추천 항목에서 온 카드 (#1380)', () => {
     expect(markup).toContain('href="/places/212481712381923401"')
   })
 
-  it('사진 · 동반 칩 · 실내외가 선다', () => {
+  it('사진 · 동반 여부 · 실내외가 선다', () => {
     expect(markup).toContain('<img')
     expect(markup).toContain('동반 가능')
     expect(markup).toContain(messages.home.outdoor)
@@ -257,8 +240,8 @@ describe('PlaceInsightCard — 추천 항목에서 온 카드 (#1380)', () => {
     const unknown = renderToStaticMarkup(createElement(PlaceInsightCard, second))
 
     expect(unknown).toContain('부분 동반 가능')
-    expect(unknown).not.toContain(` · ${messages.home.indoor}<`)
-    expect(unknown).not.toContain(` · ${messages.home.outdoor}<`)
+    expect(unknown).not.toContain(`, ${messages.home.indoor}<`)
+    expect(unknown).not.toContain(`, ${messages.home.outdoor}<`)
   })
 })
 
@@ -307,7 +290,7 @@ describe('PlaceCardsEndCard — 끝 카드', () => {
 })
 
 /*
-  담는 틀만 폭으로 가른다 — 1024 미만 캐러셀, 이상 3열 그리드. 카드는 한 벌이다.
+  모든 폭에서 가로 레일이다. 카드는 한 벌이다.
 */
 describe('PlaceInsightCardList — 틀', () => {
   const markup = renderToStaticMarkup(

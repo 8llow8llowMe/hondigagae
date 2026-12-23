@@ -53,12 +53,12 @@ describe('petListDescription — 반려견 수에 따라 안내가 다르다', (
   })
 
   it('1~4마리면 등록을 처음부터 권하지 않는다', () => {
-    expect(petListDescription(1)).toBe(messages.pet.listDescriptionSome)
-    expect(petListDescription(4)).toBe(messages.pet.listDescriptionSome)
+    expect(petListDescription(1)).toBe('1마리 등록했어요. 5마리까지 등록할 수 있어요.')
+    expect(petListDescription(4)).toBe('4마리 등록했어요. 5마리까지 등록할 수 있어요.')
     expect(petListDescription(3)).not.toBe(messages.pet.listDescription)
   })
 
   it('상한(5마리)이면 더 등록하라고 말하지 않는다', () => {
-    expect(petListDescription(5)).toBe(messages.pet.listDescriptionFull)
+    expect(petListDescription(5)).toBe('5마리 등록했어요. 반려견을 누르면 정보를 고칠 수 있어요.')
   })
 })
