@@ -483,15 +483,35 @@ export function todayHoursLabel(today: TodayHours): string | null {
     case 'open24':
       return null
     case 'openUntil':
-      return messages.emergency.hoursOpenUntil.replace('{time}', today.until)
+      return messages.emergency.hoursOpenUntil.replace('{time}', spokenTime(today.until))
     case 'opensAt':
       return messages.emergency.hoursOpensAt
         .replace('{day}', openDayLabel(today.dayOffset, today.weekday))
-        .replace('{time}', today.at)
+        .replace('{time}', spokenTime(today.at))
     case 'closedToday':
       return messages.emergency.hoursClosedToday
   }
 }
+
+/** `21:00` → `21시`, `20:30` → `20시 30분`. 읽는 말로 적는다 */
+function spokenTime(time: string): string {
+  const [hour = '', minute = ''] = time.split(':')
+  const spokenHour = `${String(Number(hour))}시`
+  return minute === '00' ? spokenHour : `${spokenHour} ${String(Number(minute))}분`
+}
+
+/** 오늘 닫는 시각(분). 자정을 넘긴 마감은 하루를 더한다. 읽을 수 없으면 `null` */
+export function closingMinutes(today: TodayHours): number | null {
+  if (today.kind === 'open24') return Number.POSITIVE_INFINITY
+  if (today.kind !== 'openUntil') return null
+
+  const minutes = toMinutes(today.until)
+  if (minutes === null) return null
+  return minutes <= SMALL_HOURS ? minutes + 24 * 60 : minutes
+}
+
+/** 새벽 6시까지의 마감은 전날 밤에서 이어진 것으로 본다 */
+const SMALL_HOURS = 6 * 60
 
 /**
  * `오늘` · `내일` · `{요일}요일`.

@@ -76,11 +76,14 @@ function read(params: RawParams, key: string): string | null {
   return value ?? null
 }
 
+/** 전체 보기. 기본이 병원이라 `null` 을 주소에 실을 말이 따로 있어야 한다 */
+const ALL_TYPES = 'ALL'
+
 function readFacilityType(value: string | null): FacilityTypeCode | null {
-  if (value === null) return null
+  if (value === ALL_TYPES) return null
   return FACILITY_TYPE_CODES.includes(value as FacilityTypeCode)
     ? (value as FacilityTypeCode)
-    : null
+    : DEFAULT_FACILITY_FILTERS.type
 }
 
 /**
@@ -143,7 +146,7 @@ export function toEmergencyBoardQuery({
 }: EmergencyBoardParams): string {
   const params = new URLSearchParams()
 
-  if (filters.type !== null) params.set('type', filters.type)
+  if (filters.type !== DEFAULT_FACILITY_FILTERS.type) params.set('type', filters.type ?? ALL_TYPES)
   /*
     **기본값과 다를 때만 싣는다 — 켜짐이 아니라.** `openNowOnly` 는 기본 ON 이라
     (#654 E-3) 꺼진 상태가 `?openNowOnly=false` 로 실린다. `if (filters.openNowOnly)` 로

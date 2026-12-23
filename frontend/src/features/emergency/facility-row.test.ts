@@ -3,9 +3,19 @@ import { renderToStaticMarkup } from 'react-dom/server'
 
 import { describe, expect, it } from 'vitest'
 
-import { DirectionsLink, FacilityRow, FacilityRowContent } from '@/features/emergency/facility-row'
+import {
+  DirectionsLink,
+  FacilityFeature,
+  FacilityRow,
+  FacilityRowContent,
+} from '@/features/emergency/facility-row'
 import { messages } from '@/lib/messages'
 import { facility, pharmacy } from '@/test/fixtures/emergency'
+
+/** 오늘 줄의 문구 — 메시지 틀에 말로 읽는 시각(`19시`)을 끼운다 */
+const openUntil = (time: string) => messages.emergency.hoursOpenUntil.replace('{time}', time)
+const opensAt = (day: string, time: string) =>
+  messages.emergency.hoursOpensAt.replace('{day}', day).replace('{time}', time)
 
 describe('FacilityRowContent', () => {
   /** 2026-09-16 은 수요일. 로컬 성분으로 만든다 (TZ 무관) */
@@ -44,7 +54,7 @@ describe('FacilityRowContent', () => {
       }),
     )
 
-    expect(markup).toContain('오늘 19:00까지')
+    expect(markup).toContain(openUntil('19시'))
     expect(markup).not.toContain('월~금 09:00~19:00')
     expect(markup).not.toContain('<details')
     expect(markup).not.toContain('<summary')
@@ -158,12 +168,12 @@ describe('FacilityRow', () => {
   양쪽에서 쓰여 인셋이 하나로 고정될 수 없다 — `PlaceRow` 와 같은 규칙이다.
 */
 describe('FacilityRow — 3층 표면 (#460)', () => {
-  it('기본 인셋은 card(16/20) 다', () => {
+  it('기본 인셋은 card(모바일 24 · 768 이상 0) 다', () => {
     const markup = renderToStaticMarkup(
       createElement(FacilityRow, { facility: facility(), showDistance: true }),
     )
 
-    expect(markup).toMatch(/^<li class="px-4 md:px-5"/)
+    expect(markup).toMatch(/^<li data-facility="[^"]+" class="px-6 md:px-0"/)
   })
 
   it('inset="main" 이면 페이지 값 40 이다 — 폴백은 카드가 아니다', () => {
@@ -171,7 +181,7 @@ describe('FacilityRow — 3층 표면 (#460)', () => {
       createElement(FacilityRow, { facility: facility(), showDistance: true, inset: 'main' }),
     )
 
-    expect(markup).toMatch(/^<li class="px-4 md:px-10"/)
+    expect(markup).toMatch(/^<li data-facility="[^"]+" class="px-6 md:px-10"/)
   })
 
   /*
@@ -227,10 +237,11 @@ describe('FacilityHours — 오늘 한 줄과 원문 갈래 (#654 E-4)', () => {
     it('오늘 마감 시각을 말한다 — 상태는 되풀이하지 않는다', () => {
       const markup = row(OPEN_WED)
 
-      expect(markup).toContain('오늘 19:00까지')
-      // `진료중` 은 머리 배지의 몫이다 — 시간 줄이 같은 말을 두 번 하지 않는다.
-      // 머리(첫 `<p ` 앞)를 잘라낸 나머지에는 상태 문구가 없어야 한다
-      expect(markup.slice(markup.indexOf('<p '))).not.toContain(messages.emergency.statusOpen)
+      expect(markup).toContain(openUntil('19시'))
+      // `진료중` 은 머리 배지의 몫이다 — 시간 줄부터 뒤에는 상태 문구가 없어야 한다
+      expect(markup.slice(markup.indexOf(openUntil('19시')))).not.toContain(
+        messages.emergency.statusOpen,
+      )
     })
 
     /*
@@ -262,7 +273,7 @@ describe('FacilityHours — 오늘 한 줄과 원문 갈래 (#654 E-4)', () => {
         new Date(2026, 8, 16, 21),
       )
 
-      expect(markup).toContain('내일 10:00부터')
+      expect(markup).toContain(opensAt('내일', '10시'))
     })
 
     /*
@@ -281,7 +292,7 @@ describe('FacilityHours — 오늘 한 줄과 원문 갈래 (#654 E-4)', () => {
         new Date(2026, 8, 19, 21),
       )
 
-      expect(markup).toContain('월요일 10:00부터')
+      expect(markup).toContain(opensAt('월요일', '10시'))
     })
 
     /*
@@ -475,7 +486,8 @@ describe('FacilityHours — 오늘 한 줄과 원문 갈래 (#654 E-4)', () => {
     const hoursLine = markup.slice(markup.indexOf(LONG))
 
     // 운영시간 줄이 끝난 **뒤**에 온다
-    expect(hoursLine.slice(0, hoursLine.indexOf('</p>'))).not.toContain('매주 수요일')
+    expect(hoursLine.indexOf('</span>')).toBeGreaterThan(-1)
+    expect(hoursLine.slice(0, hoursLine.indexOf('</span>'))).not.toContain('매주 수요일')
     expect(markup).toContain(`매주 수요일 ${messages.emergency.restPrefix}`)
   })
 
@@ -488,7 +500,8 @@ describe('FacilityHours — 오늘 한 줄과 원문 갈래 (#654 E-4)', () => {
       restDate: '매주 수요일',
     })
     const restStart = markup.indexOf('매주 수요일')
-    const restLine = markup.slice(markup.lastIndexOf('<p', restStart), restStart)
+    const restLine = markup.slice(markup.lastIndexOf('<span', restStart), restStart)
+    expect(restLine).toContain('<span')
 
     expect(restLine).not.toContain('line-clamp')
   })
@@ -502,31 +515,32 @@ describe('FacilityHours — 오늘 한 줄과 원문 갈래 (#654 E-4)', () => {
 })
 
 /*
-  **#603 — 머리 한 줄에 `이름 [유형] [24시간] [상태]` 가 전부 왼쪽으로 붙는다.**
-
-  #598 은 이 줄을 `이름 [유형] ···(공백)··· [상태]` 로 갈라 두 기둥으로 읽게 했는데, 그
-  전제는 **제목 줄이 219px 밖에 안 될 때**의 것이었다 — 버튼 칸이 같은 층에서 폭을 먹고
-  있었다. 버튼이 아래 층으로 내려가 머리가 전폭 343px 을 쓰는 지금은 넷이 한 덩어리로
-  들어가고, 공백을 밀어 넣으면 상태 배지만 본문 열 바깥에 혼자 뜬다.
+  **머리는 두 줄이다** — 이름 한 줄, 그 아래 `24시간 · 상태 · 유형` 배지 한 줄. 배지는 면 없이
+  점 + 글자다 (`components/badge.tsx`).
 */
-describe('FacilityRowHeader — 머리 한 줄 (#603)', () => {
+describe('FacilityRowContent — 머리 (이름 · 배지)', () => {
   function content(overrides: Parameters<typeof facility>[0] = {}) {
     return renderToStaticMarkup(
       createElement(FacilityRowContent, { facility: facility(overrides), showDistance: true }),
     )
   }
 
-  /** 머리는 본문 첫 `<p>` 앞까지다 — 진료시간 줄이 본문의 시작이다 */
+  /** 머리는 첫 시간·주소 줄(`<span class="text-body-2`) 앞까지다 */
   function header(markup: string) {
-    return markup.slice(0, markup.indexOf('<p '))
+    const at = markup.indexOf('<span class="text-body-2 text-')
+    expect(at).toBeGreaterThan(-1)
+    return markup.slice(0, at)
   }
 
-  /*
-    이름과 상태가 **같은 flex 행**에 있어야 한다. 둘이 갈리면 상태가 자기 줄로 되돌아간
-    것이라, 그때 색 결정(아래)의 근거도 함께 사라진다.
-  */
-  it('이름과 배지가 한 줄에 있다 — 유형·24시간·상태까지', () => {
-    const row = header(
+  /** 주어진 글자를 담은 배지의 여는 태그 */
+  function badgeTag(markup: string, label: string) {
+    const at = markup.indexOf(`>${label}</span>`)
+    expect(at).toBeGreaterThan(-1)
+    return markup.slice(markup.lastIndexOf('<span', at), at + 1)
+  }
+
+  it('이름과 배지가 시간·주소보다 앞에 선다 — 유형·24시간·상태까지', () => {
+    const head = header(
       renderToStaticMarkup(
         createElement(FacilityRowContent, {
           facility: pharmacy({ open24: true }),
@@ -535,59 +549,36 @@ describe('FacilityRowHeader — 머리 한 줄 (#603)', () => {
       ),
     )
 
-    expect(row).toContain('한라동물약국')
-    expect(row).toContain('동물약국')
-    expect(row).toContain(messages.emergency.open24)
-    expect(row).toContain(messages.emergency.statusClosed)
+    expect(head).toContain('한라동물약국')
+    expect(head).toContain('동물약국')
+    expect(head).toContain(messages.emergency.open24)
+    expect(head).toContain(messages.emergency.statusClosed)
   })
 
-  /*
-    **공백으로 밀지 않는다.** `ml-auto` 가 살아 있으면 상태 배지가 다시 오른쪽 끝으로 가고,
-    머리를 전폭으로 넓힌 이 변경의 결과가 화면에서 사라진다.
-  */
   it('상태 배지를 오른쪽 끝으로 밀지 않는다', () => {
     expect(content()).not.toContain('ml-auto')
   })
 
-  /*
-    지도 패널에서는 이 줄이 `items-start` 인 세로 flex 안이라, `w-full` 이 없으면 내용
-    너비로 오그라들어 목록 행과 머리 폭이 갈린다.
-  */
-  it('머리가 전폭이다 — 지도 패널의 세로 flex 안에서도', () => {
-    expect(content()).toMatch(/<div class="flex w-full flex-wrap/)
+  /* 지도 패널은 세로 flex 안이라 `w-full` 이 없으면 목록 행과 폭이 갈린다 */
+  it('내용이 전폭이다 — 지도 패널의 세로 flex 안에서도', () => {
+    expect(content()).toMatch(/^<span class="flex w-full min-w-0 flex-col"/)
   })
 
-  /*
-    **`items-center` 다** — #598 의 `items-start` 를 되돌린 것이다. 그때 근거는 "이름이 두
-    줄로 감기면 배지가 가운데로 내려가 첫 줄과 어긋난다" 였는데, 그 일은 배지가 `shrink-0`
-    으로 같은 줄에 붙박여 이름만 줄어들 때 생긴다. 지금은 배지가 `flex-wrap` 으로 아랫줄로
-    비켜나므로 **배지와 같은 줄에 선 이름은 언제나 한 줄**이다.
-  */
-  it('세 요소를 같은 높이에 세운다 — items-center', () => {
-    expect(content()).toMatch(/<div class="flex w-full flex-wrap items-center/)
+  it('배지들이 같은 줄 같은 높이에 선다 — items-center', () => {
+    expect(header(content())).toMatch(/<span class="flex flex-wrap items-center/)
   })
 
-  /*
-    **유형 배지가 `sm`(h-5, 20px) 이면 혼자 낮다.** 이름은 `text-title-2`(18/26)이고
-    `Badge` 의 `md` 는 `text-caption`(12/18) + `py-1` 이라 정확히 26px 이다 — 셋을 같은
-    26px 에 세우려면 유형 배지도 `md` 여야 한다. 배지가 나란히 설 때 크기를 맞추는 것은
-    `place-row.tsx` 가 이미 쓰는 규칙이다.
-  */
-  it('유형 배지가 상태 배지와 같은 높이다 — sm 을 쓰지 않는다', () => {
-    const row = header(
-      renderToStaticMarkup(
-        createElement(FacilityRowContent, { facility: pharmacy(), showDistance: true }),
-      ),
+  it('유형 배지가 상태 배지와 같은 크기다', () => {
+    const markup = renderToStaticMarkup(
+      createElement(FacilityRowContent, { facility: pharmacy(), showDistance: true }),
     )
 
-    expect(row).toContain('동물약국')
-    expect(row).not.toContain('h-5')
+    expect(badgeTag(markup, '동물약국')).toContain('text-body-2')
+    expect(badgeTag(markup, messages.emergency.statusClosed)).toContain('text-body-2')
   })
 
   /*
-    **유형 배지는 약국에만 붙인다.** 목록 대부분이 병원이라 전부 붙이면 신호가 죽는다.
-    이름에 `동물병원` 이 들어가는 시설이 많아(`제주24시동물병원`) 문자열만으로는 가려낼 수
-    없어, **배지의 텍스트 노드**(`>동물병원<`)로 본다.
+    이름에 `동물병원` 이 들어가는 시설이 많아 **배지의 텍스트 노드**(`>동물병원<`)로 본다.
   */
   it('유형 배지는 약국에만 붙는다', () => {
     expect(content()).not.toContain('>동물병원<')
@@ -598,35 +589,22 @@ describe('FacilityRowHeader — 머리 한 줄 (#603)', () => {
     ).toContain('>동물약국<')
   })
 
-  /*
-    배지가 줄어들면 글자가 반으로 접힌다. 좁은 줄에서 줄어드는 쪽은 이름이어야 하고,
-    이름은 `break-keep` 으로 **어절 단위**로 감는다 (DESIGN.md §3-3).
-  */
-  it('배지는 줄어들지 않고 이름만 줄어든다', () => {
-    const row = header(content())
-    const badge = row.slice(row.indexOf(messages.emergency.statusOpen))
+  it('배지 글자는 접히지 않고 이름은 어절 단위로 감는다', () => {
+    const head = header(content())
 
-    expect(row).toContain('break-keep')
-    expect(
-      row.slice(row.lastIndexOf('<span', row.indexOf(messages.emergency.statusOpen))),
-    ).toContain('shrink-0')
-    expect(badge).not.toContain('ml-auto')
+    expect(head).toContain('break-keep')
+    expect(badgeTag(head, messages.emergency.statusOpen)).toContain('whitespace-nowrap')
   })
 
-  /*
-    **색이 아니라 무게로 가르던 규칙 "위에" 색을 얹은 것이다** (`OpenStatus` 머리주석).
-    이름 옆에 회색 배지 둘(`동물약국` · `24시간`)과 나란히 서면 모양으로는 구별되지 않는다.
-  */
   it('진료중은 status-open, 영업 시간 아님은 status-closed 톤이다', () => {
-    expect(content({ openNow: true })).toContain('bg-status-open-100')
-    expect(content({ openNow: false })).toContain('bg-status-closed-100')
+    expect(badgeTag(content({ openNow: true }), messages.emergency.statusOpen)).toContain(
+      'text-status-open-700',
+    )
+    expect(badgeTag(content({ openNow: false }), messages.emergency.statusClosed)).toContain(
+      'text-status-closed-700',
+    )
   })
 
-  /*
-    **등급 토큰도 장애 토큰도 빌리지 않는다** (DESIGN.md §2-9). 값이 같아도 이름을
-    분리하는 자리라, 이 단언이 깨지면 토큰의 뜻이 화면마다 갈리기 시작한 것이다 —
-    `metric-high` 초록은 홈의 `여행 적합` 과 픽셀 단위로 같고, `danger` 는 5xx 전용이다.
-  */
   it('등급·장애 토큰을 빌려 쓰지 않는다', () => {
     for (const openNow of [true, false]) {
       const markup = content({ openNow })
@@ -636,63 +614,98 @@ describe('FacilityRowHeader — 머리 한 줄 (#603)', () => {
     }
   })
 
-  /*
-    **색이 유일한 채널이면 안 된다.** 두 tint 의 명도 대비가 1.02:1 이라 적록색약에게는
-    밝기가 같다 — 진료중만 무게를 올려 두 번째 채널을 남긴다.
-
-    배지 태그를 **여는 `<` 까지 되짚어** 잘라낸다. 고정 길이로 되짚으면 앞 배지(`24시간`)의
-    태그까지 먹어 엉뚱한 클래스를 보게 된다.
-  */
+  /* 색이 유일한 채널이면 안 된다 — 진료중만 무게를 올린다 */
   it('진료중은 무게를 함께 올린다 — 영업 시간 아님은 기본 무게다', () => {
-    function statusTag(markup: string, tone: string) {
-      const at = markup.indexOf(tone)
-      const open = markup.lastIndexOf('<', at)
-
-      return markup.slice(open, markup.indexOf('>', at))
-    }
-
-    expect(statusTag(content({ openNow: true }), 'bg-status-open-100')).toContain('font-semibold')
-    expect(statusTag(content({ openNow: false }), 'bg-status-closed-100')).not.toContain(
+    expect(badgeTag(content({ openNow: true }), messages.emergency.statusOpen)).toContain(
+      'font-semibold',
+    )
+    expect(badgeTag(content({ openNow: false }), messages.emergency.statusClosed)).not.toContain(
       'font-semibold',
     )
   })
 
-  /*
-    `null` 은 "닫힘" 이 아니라 **판정할 수 없음**이다. 세 번째 색을 주면 초록·빨강의 대비가
-    묽어지고 "확인 필요" 가 "주의" 로 읽힌다 — 점선 중립을 그대로 둔다.
-  */
-  it('영업 여부를 모르면 색을 주지 않는다 — 점선 중립이다', () => {
-    const markup = content({ openNow: null })
+  it('영업 여부를 모르면 색을 주지 않는다 — 중립이다', () => {
+    const tag = badgeTag(content({ openNow: null }), messages.emergency.statusUnknown)
 
-    expect(markup).toContain(messages.emergency.statusUnknown)
-    expect(markup).toContain('border-dashed')
-    expect(markup).not.toContain('bg-metric-high-100')
-    expect(markup).not.toContain('bg-danger-100')
+    expect(tag).toContain('text-fg-muted')
+    expect(tag).not.toMatch(/status-(open|closed)|metric-|danger-/)
   })
 
-  /*
-    **주소를 자르지 않는다.** 예전에는 `shortAddress()` 로 `제주시` 까지만 보여 같은 시·군의
-    두 병원이 메타 줄에서 구별되지 않았다 — 이 화면에서 주소는 "어디쯤인지" 가 아니라
-    찾아갈 곳이다. `/places` 는 축약을 계속 쓴다.
-  */
-  it('주소를 전체로 보여준다 — 시·군까지 자르지 않는다', () => {
-    expect(content()).toContain('제주특별자치도 제주시 연북로 100')
+  /* 모든 곳이 제주라 도 이름만 덜어 낸다. 시·군 뒤 도로명까지는 자르지 않는다 */
+  it('주소를 도로명까지 보여준다 — 시·군에서 자르지 않는다', () => {
+    expect(content()).toContain('제주시 연북로 100')
   })
 })
 
-/*
-  **#603 — 행이 2단이 아니라 2층이다.**
-
-  예전에는 `[내용 | 버튼]` 한 층이라 버튼 칸이 제목 줄의 폭까지 먹었다 (375 에서 제목 줄
-  219px). 이제 머리가 전폭을 쓰고 그 **아래 층**만 `[시간·주소 | 버튼 둘]` 로 갈린다.
-*/
-describe('FacilityRow — 2층 배치 (#603)', () => {
+describe('FacilityRow — 내용 왼쪽, 원 버튼 오른쪽', () => {
   /** 2026-09-16(수) 12:00 — 오늘 줄이 시각에 따라 갈리므로 고정한다 (#654) */
   const WED_NOON = new Date(2026, 8, 16, 12)
 
-  function row(overrides: Parameters<typeof facility>[0] = {}) {
+  function row(overrides: Parameters<typeof facility>[0] = {}, showDistance = true) {
     return renderToStaticMarkup(
-      createElement(FacilityRow, {
+      createElement(FacilityRow, { facility: facility(overrides), showDistance, now: WED_NOON }),
+    )
+  }
+
+  it('이름 · 시간 · 주소가 버튼보다 앞에 온다', () => {
+    const markup = row({
+      open24: false,
+      openNow: true,
+      restDate: null,
+      operatingHours: '월~금 09:00~19:00',
+    })
+    const action = markup.indexOf('href="https://map.kakao.com')
+
+    expect(action).toBeGreaterThan(-1)
+    for (const text of ['제주24시동물병원', openUntil('19시'), '제주시 연북로 100']) {
+      expect(markup.indexOf(text)).toBeGreaterThan(-1)
+      expect(markup.indexOf(text)).toBeLessThan(action)
+    }
+  })
+
+  /* 급할 때 누르는 자리다 — 46px (44px 하한 이상). 접거나 선택 뒤로 숨기지 않는다 */
+  it('버튼 둘 다 46px 원이다', () => {
+    const markup = row()
+
+    expect(markup.match(/<a [^>]*class="[^"]*size-11\.5[^"]*rounded-full/g)).toHaveLength(2)
+  })
+
+  it('전화 버튼의 접근성 이름에 시설 이름이 들어간다', () => {
+    expect(row()).toContain(
+      `aria-label="${messages.emergency.callLabel.replace('{name}', '제주24시동물병원')}"`,
+    )
+  })
+
+  it('거리가 주소 앞에 굵게 선다', () => {
+    const markup = row()
+    const distance = markup.indexOf('data-facility-distance')
+
+    expect(distance).toBeGreaterThan(-1)
+    expect(distance).toBeLessThan(markup.indexOf('제주시 연북로 100'))
+    expect(markup).toMatch(/data-facility-distance[^>]*class="[^"]*font-semibold/)
+  })
+
+  it('위치를 못 받은 날(showDistance=false)은 거리가 없다', () => {
+    const markup = row({}, false)
+
+    expect(markup).not.toContain('data-facility-distance')
+    expect(markup).not.toContain('480m')
+  })
+
+  it('지도 패널 행(FacilityRowContent)에도 거리가 선다', () => {
+    const markup = renderToStaticMarkup(
+      createElement(FacilityRowContent, { facility: facility(), showDistance: true }),
+    )
+    expect(markup).toContain('data-facility-distance')
+  })
+})
+
+describe('FacilityFeature — 맨 앞 한 곳', () => {
+  const WED_NOON = new Date(2026, 8, 16, 12)
+
+  function feature(overrides: Parameters<typeof facility>[0] = {}) {
+    return renderToStaticMarkup(
+      createElement(FacilityFeature, {
         facility: facility(overrides),
         showDistance: true,
         now: WED_NOON,
@@ -700,109 +713,26 @@ describe('FacilityRow — 2층 배치 (#603)', () => {
     )
   }
 
-  /** 버튼이 든 아래 층 — 머리 다음에 오는 좌우 2단 */
-  function actionLayer(markup: string) {
-    return markup.slice(markup.indexOf('<div class="flex items-center gap-3">'))
-  }
+  it('전화와 길찾기 이름에 시설 이름이 들어간다', () => {
+    const markup = feature()
 
-  /*
-    **이름이 버튼 층에 없어야 한다.** 있으면 머리가 여전히 버튼과 같은 줄이라는 뜻이고,
-    제목 줄이 버튼 폭만큼 좁아진다 — 이 변경이 되돌려진 상태다.
-  */
-  it('버튼 층에 이름이 없다 — 머리가 그 위에서 전폭을 쓴다', () => {
-    const layer = actionLayer(row())
-
-    // 이름은 `aria-label` 로도 들어가므로 **제목 스타일**이 있는지로 본다
-    expect(layer).toContain('href="tel:')
-    expect(layer).not.toContain('text-title-2')
+    for (const label of [messages.emergency.callLabel, messages.emergency.directionsLabel]) {
+      expect(markup).toContain(`aria-label="${label.replace('{name}', '제주24시동물병원')}"`)
+    }
+    expect(markup).toContain('href="tel:0640000000"')
   })
 
-  /* 진료시간·주소는 버튼과 같은 층의 왼쪽이다 */
-  it('시간과 주소가 버튼과 같은 층의 왼쪽이다', () => {
-    /*
-      기본 fixture 는 24시간이라 **진료시간 줄이 아예 없다** (#654) — 이 층이 재는 것은
-      "글자 덩어리가 버튼 왼쪽에 있는가" 이므로 오늘 줄이 서는 갈래로 잰다.
-    */
-    const layer = actionLayer(
-      row({
-        open24: false,
-        openNow: true,
-        restDate: null,
-        operatingHours: '월~금 09:00~19:00',
-      }),
-    )
+  it('번호가 없으면 전화 링크 대신 이유를 말한다', () => {
+    const markup = feature({ tel: null })
 
-    expect(layer).toContain('오늘 19:00까지')
-    expect(layer).toContain('제주특별자치도 제주시 연북로 100')
+    expect(markup).not.toContain('href="tel:')
+    expect(markup).toContain(messages.emergency.telMissing)
   })
 
-  /*
-    **52px 이다** (#1406, #603 의 40 을 바꿨다). 아이콘 아래 글자(`전화` · `길찾기`)가 들어가며 커졌다 — 종이비행기가
-    "보내기" 로 읽혀 급한 순간에 뜻을 추측하게 했다. 머리가 전폭이라 이름 줄은 줄지 않는다.
-  */
-  it('버튼 둘 다 52px 이다', () => {
-    const markup = row()
+  /* 큰 칸에 선 곳은 목록에서 빠진다 — 여기서 원문을 잃으면 화면 어디에도 없다 (#654 E-4) */
+  it('진료시간을 요약하지 못하면 원문을 그대로 보여준다', () => {
+    const raw = '월~화, 목~금,토 09:30~20:00, 일 09:30~14:00'
 
-    expect(markup).not.toContain('size-10')
-    expect(markup.match(/size-13/g)?.length).toBe(2)
-  })
-
-  /* 골격도 같은 2층이어야 데이터가 오는 순간 행이 튀지 않는다 (#443) */
-  it('머리가 버튼 층보다 앞에 온다', () => {
-    const markup = row()
-
-    expect(markup.indexOf('제주24시동물병원')).toBeLessThan(markup.indexOf('href="tel:'))
-  })
-})
-
-/*
-  #1406 — "얼마나 가까운가" 가 행에서 가장 약했다(맨 아래 회색 글자, 긴 주소 앞). 거리를 이름 줄 오른쪽으로 올리고,
-  아이콘뿐이던 전화 · 길찾기에 글자를 붙인다(종이비행기가 "보내기" 로 읽혔다).
-*/
-describe('FacilityRow — 거리는 이름 줄 · 버튼은 글자 (#1406)', () => {
-  const row = (showDistance: boolean) =>
-    renderToStaticMarkup(createElement(FacilityRow, { facility: facility(), showDistance }))
-
-  it('거리가 이름 줄에 굵게 서고 주소 줄에는 주소만 남는다', () => {
-    const markup = row(true)
-    const distance = markup.indexOf('data-facility-distance')
-    const address = markup.indexOf(facility().addr)
-
-    expect(distance).toBeGreaterThan(-1)
-    expect(distance).toBeLessThan(address)
-    expect(markup).not.toContain(`480m · ${facility().addr}`)
-    expect(markup).toMatch(/data-facility-distance[^>]*class="[^"]*font-bold/)
-  })
-
-  it('위치를 못 받은 날(showDistance=false)은 이름 줄에도 거리가 없다', () => {
-    expect(row(false)).not.toContain('data-facility-distance')
-    expect(row(false)).not.toContain('480m')
-  })
-
-  it('지도 패널 행(FacilityRowContent)도 같은 머리를 쓴다', () => {
-    const markup = renderToStaticMarkup(
-      createElement(FacilityRowContent, { facility: facility(), showDistance: true }),
-    )
-    expect(markup).toContain('data-facility-distance')
-  })
-
-  /* 보이는 글자가 접근 이름 안에 든다 — `○○ 전화하기` ⊃ `전화`, `○○ 길찾기` ⊃ `길찾기` (WCAG 2.5.3) */
-  it('전화 · 길찾기 버튼에 보이는 글자가 붙는다', () => {
-    const markup = row(true)
-    expect(markup).toContain(`>${messages.emergency.callShort}</span>`)
-    expect(markup).toContain(`>${messages.emergency.directionsShort}</span>`)
-    expect(messages.emergency.callLabel.replace('{name}', 'x')).toContain(
-      messages.emergency.callShort,
-    )
-    expect(messages.emergency.directionsLabel.replace('{name}', 'x')).toContain(
-      messages.emergency.directionsShort,
-    )
-  })
-
-  it('번호가 없어 비활성인 전화 자리에도 글자가 있다 — 자리 모양이 행마다 같다', () => {
-    const markup = renderToStaticMarkup(
-      createElement(FacilityRow, { facility: facility({ tel: null }), showDistance: true }),
-    )
-    expect(markup).toContain(`>${messages.emergency.callShort}</span>`)
+    expect(feature({ open24: false, openNow: true, operatingHours: raw })).toContain(raw)
   })
 })

@@ -24,24 +24,23 @@ import { leftMapView, mapFailedToList } from './helpers/map-fallback'
 const SEARCH = messages.emergency.searchLabel
 
 /**
- * **골격의 행을 세지 않는다** — e2e 플레이크의 근본원인 둘 중 하나.
+ * 지금 보이는 시설 전부. 맨 앞 한 곳은 큰 칸(`FacilityFeature`)에, 나머지는 목록 행에 선다.
  *
- * `#emergency-list li` 로 세면 로딩 골격(`emergency-skeleton.tsx`)의 자리표시 행
- * **세 개**가 함께 걸린다. 골격은 `<div aria-hidden>` 안이지만 CSS 선택자는 그것을
- * 가리지 않고, `toBeVisible()` 도 참이다. 그래서 "목록이 찼다" 는 대기가 **아직 조회
- * 중일 때** 풀렸고, 그 뒤 채우고 제출한 것이 하이드레이션 전이라 아무 일도 일어나지
- * 않거나(URL 그대로) `useSearchParams()` 가 아직 빈 값이라 **다른 조건을 덮어썼다**
- * (`type=ANIMAL_PHARMACY` 가 떨어져 0건 대신 1건).
- *
- * 실패 로그가 그 숫자를 그대로 보여줬다 — `5 × resolved to 3 elements`(골격 행 수
- * `ROW_COUNT = 3`) → `7 × resolved to 1 element`.
- *
- * **역할 로케이터는 접근성 트리를 본다.** `aria-hidden` 안은 애초에 매칭되지 않으므로
- * 골격이 걸릴 수 없다 — 실데이터가 온 뒤에야 풀린다.
+ * `data-facility` 로 센다. 로딩 골격에는 이 표식이 없어 아직 조회 중일 때 "목록이 찼다" 로
+ * 풀리지 않는다. `li` 로 세면 골격의 자리표시 행이 걸려 하이드레이션 전에 제출하게 된다.
  */
 function rows(page: Page) {
-  return page.locator('#emergency-list').getByRole('listitem')
+  return page.locator('#emergency-list [data-facility]')
 }
+
+/** 지역 칩으로 시트를 열어 고르고 적용한다. `current` 는 칩에 지금 적힌 말이다 */
+async function pickRegion(page: Page, current: string, next: string) {
+  await page.getByRole('button', { name: current, exact: true }).click()
+  await page.getByRole('radio', { name: next, exact: true }).click()
+  await page.getByRole('button', { name: messages.place.filterApply, exact: true }).click()
+}
+
+const SEOGWIPO = messages.emergency.regionLabel.SEOGWIPO
 
 /** 이름에만 있는 말 — 한라동물병원 한 곳 */
 const BY_NAME = '한라'
@@ -60,7 +59,7 @@ const NO_MATCH = '존재하지않는시설ZZZ'
  * 테스트가 깨지면, 고치는 사람이 "검색이 깨졌나" 를 먼저 의심하느라 시간을 버린다.
  * 그래서 표본이 필요한 케이스는 **필터를 명시적으로 열고** 센다.
  *
- * **기본값 자체는 아래 `기본 «지금 진료중» ON` describe 가 따로 잠근다** — 그쪽을 두지
+ * **기본값 자체는 아래 `기본 «지금 진료 중» ON` describe 가 따로 잠근다** — 그쪽을 두지
  * 않고 이 파라미터만 더하면, 기본값이 통째로 되돌아가도 e2e 는 초록이다.
  *
  * 표본을 세지 않는 케이스(입력 값 되돌리기 · 0건 안내 · 모바일 노출)에는 붙이지 않는다 —
@@ -160,7 +159,7 @@ test.describe('병원·약국 검색 (#584)', () => {
   test('지도로 넘어가도 keyword 가 남는다', async ({ page }) => {
     await page.goto(`/emergency?view=list&keyword=${encodeURIComponent(BY_NAME)}`)
 
-    await page.getByRole('link', { name: messages.map.showMap }).click()
+    await page.getByRole('link', { name: messages.emergency.viewMap }).click()
 
     await expect(page).toHaveURL(new RegExp(`keyword=${encodeURIComponent(BY_NAME)}`))
   })
@@ -253,7 +252,7 @@ test.describe('지도 갈래 검색 (#584)', () => {
 })
 
 /**
- * 기본 «지금 진료중» ON — 이슈 #654 (UI/UX 감사 E-3).
+ * 기본 «지금 진료 중» ON — 이슈 #654 (UI/UX 감사 E-3).
  *
  * ### 왜 e2e 인가
  *
@@ -272,11 +271,11 @@ test.describe('지도 갈래 검색 (#584)', () => {
  * | `가까운약국` | `false` | 지금 닫혀 있다 |
  * | `서귀포동물병원` | `null` | **판정할 수 없다** — 진료시간이 등록돼 있지 않다 |
  *
- * `null` 까지 감추는 것은 설계된 대가다 (세부명세 D11-4) — "지금 진료중" 은 **확인된 곳만**
+ * `null` 까지 감추는 것은 설계된 대가다 (세부명세 D11-4) — "지금 진료 중" 은 **확인된 곳만**
  * 보겠다는 뜻이라, 판정 못 한 곳을 넣으면 그 토글이 약속을 지키지 못한다. 둘을 함께 재는
  * 것은 그 판단이 조용히 뒤집히지 않게 하려는 것이다.
  */
-test.describe('기본 «지금 진료중» ON (#654 E-3)', () => {
+test.describe('기본 «지금 진료 중» ON (#654 E-3)', () => {
   /** 서버가 진료중이라고 한 곳 */
   const OPEN = ['제주24시동물병원', '한라동물병원']
   /** `openNow` 가 `false`(닫힘) · `null`(판정 불가)인 곳 */
@@ -295,7 +294,8 @@ test.describe('기본 «지금 진료중» ON (#654 E-3)', () => {
 
   /* 끄면 돌아온다 — 감추는 것이지 버리는 것이 아니다 */
   test('openNowOnly=false 를 실으면 감춰졌던 곳이 나타난다', async ({ page }) => {
-    await page.goto(`/emergency?view=list&${OPEN_FILTER}`)
+    // 유형 기본값이 동물병원이라 약국까지 보려면 전체로 연다
+    await page.goto(`/emergency?view=list&${OPEN_FILTER}&type=ALL`)
 
     const list = page.locator('#emergency-list')
     await expect(rows(page).first()).toBeVisible()
@@ -318,16 +318,17 @@ test.describe('기본 «지금 진료중» ON (#654 E-3)', () => {
     await expect(rows(page).first()).toBeVisible()
     await expect(page).not.toHaveURL(/openNowOnly/)
 
-    /* 데스크톱 기본 뷰포트라 레일의 `role="checkbox"` 다 (모바일 칩은 `lg:hidden`) */
-    const toggle = page.getByRole('checkbox', { name: new RegExp(messages.emergency.openNow) })
-    await expect(toggle).toBeChecked()
+    const toggle = page
+      .getByRole('group', { name: messages.emergency.narrowGroupLabel })
+      .getByRole('button', { name: new RegExp(messages.emergency.openNow) })
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true')
 
     await toggle.click()
     await expect(page).toHaveURL(/openNowOnly=false/)
 
     await toggle.click()
     await expect(page).not.toHaveURL(/openNowOnly/)
-    await expect(toggle).toBeChecked()
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true')
   })
 })
 
@@ -359,7 +360,8 @@ test.describe('긴급 시설 목록 우선 (#639)', () => {
   test('첫 화면에 지도 캔버스가 없고 카드 제목이 보인다', async ({ page }) => {
     await page.goto('/emergency')
 
-    await expect(page.locator('#emergency-list-heading')).toHaveText(messages.emergency.pageTitle)
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await expect(rows(page).first()).toBeVisible()
     await expect(page.locator('.map-canvas-height')).toHaveCount(0)
   })
 
@@ -392,7 +394,7 @@ test.describe('긴급 시설 목록 우선 (#639)', () => {
     const main = page.getByRole('main')
     await expect(main).toContainText(messages.emergency.basisJeju)
 
-    await page.getByRole('button', { name: messages.emergency.regionLabel.SEOGWIPO }).click()
+    await pickRegion(page, messages.emergency.regionNone, SEOGWIPO)
 
     await expect(main).toContainText('서귀포 기준')
     await expect(rows(page).first()).toContainText(/\d+(\.\d+)?km|\d+m/)
@@ -447,9 +449,7 @@ test.describe('권역의 URL 직렬화 (#674)', () => {
     await page.goto('/emergency?region=SEOGWIPO')
 
     await expect(page.getByRole('main')).toContainText('서귀포 기준')
-    await expect(
-      page.getByRole('button', { name: messages.emergency.regionLabel.SEOGWIPO }),
-    ).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByRole('button', { name: SEOGWIPO, exact: true })).toBeVisible()
   })
 
   /** 화이트리스트 폴백 — 잘못된 값은 미선택으로 떨어진다. 첫 권역으로 떨어지지 않는다 */
@@ -459,14 +459,14 @@ test.describe('권역의 URL 직렬화 (#674)', () => {
     const main = page.getByRole('main')
     await expect(main).toContainText(messages.emergency.basisJeju)
     await expect(
-      page.getByRole('button', { name: messages.emergency.regionLabel.SEOGWIPO }),
-    ).toHaveAttribute('aria-pressed', 'false')
+      page.getByRole('button', { name: messages.emergency.regionNone, exact: true }),
+    ).toBeVisible()
   })
 
   test('권역 칩을 누르면 URL 에 `region` 이 실린다', async ({ page }) => {
     await page.goto('/emergency')
 
-    await page.getByRole('button', { name: messages.emergency.regionLabel.SEOGWIPO }).click()
+    await pickRegion(page, messages.emergency.regionNone, SEOGWIPO)
 
     await expect(page).toHaveURL(/region=SEOGWIPO/)
   })
@@ -478,22 +478,22 @@ test.describe('권역의 URL 직렬화 (#674)', () => {
   test('권역을 고르고 새로고침해도 기준 줄이 그대로다', async ({ page }) => {
     await page.goto('/emergency')
 
-    await page.getByRole('button', { name: messages.emergency.regionLabel.SEOGWIPO }).click()
+    await pickRegion(page, messages.emergency.regionNone, SEOGWIPO)
     await expect(page).toHaveURL(/region=SEOGWIPO/)
 
     await page.reload()
 
     await expect(page.getByRole('main')).toContainText('서귀포 기준')
-    await expect(
-      page.getByRole('button', { name: messages.emergency.regionLabel.SEOGWIPO }),
-    ).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByRole('button', { name: SEOGWIPO, exact: true })).toBeVisible()
   })
 
-  /** 같은 칩을 다시 누르면 해제다 (D4) — 되돌리는 길은 이것 하나뿐이다 (`replace` 확정) */
-  test('같은 칩을 다시 누르면 해제되고 URL 에서 `region` 이 빠진다', async ({ page }) => {
+  /** 되돌리는 길은 시트의 첫 칸이다 */
+  test('지역 시트에서 제주 중심을 고르면 해제되고 URL 에서 `region` 이 빠진다', async ({
+    page,
+  }) => {
     await page.goto('/emergency?region=SEOGWIPO')
 
-    await page.getByRole('button', { name: messages.emergency.regionLabel.SEOGWIPO }).click()
+    await pickRegion(page, SEOGWIPO, messages.emergency.regionNone)
 
     await expect(page).not.toHaveURL(/region=/)
     await expect(page.getByRole('main')).toContainText(messages.emergency.basisJeju)

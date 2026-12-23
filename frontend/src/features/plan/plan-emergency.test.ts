@@ -1,13 +1,18 @@
-import { createElement } from 'react'
+import { createElement, type ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import { PlanEmergencyHeader, PlanEmergencySection } from '@/features/plan/plan-emergency-section'
+import { PlanEmergencySection } from '@/features/plan/plan-emergency-section'
+import { PlanEmergencyView } from '@/features/plan/plan-emergency-view'
+import { planKeys } from '@/features/plan/queries'
 import { resolveMock } from '@/lib/api/mock'
 import { mockPlanEmergency } from '@/lib/api/mock/emergency-data'
 import { resetMockStore } from '@/lib/api/mock/store'
+import { mapSearchUrl } from '@/lib/geo/map-link'
 import { messages } from '@/lib/messages'
+import { fillTemplate } from '@/lib/text/template'
 import type { PlanEmergencyResponse } from '@/types/emergency'
 
 const TOKEN = 'mock-access-900000000000000001'
@@ -18,6 +23,19 @@ const DATA = mockPlanEmergency(PLAN)
 
 function render(data: PlanEmergencyResponse = DATA) {
   return renderToStaticMarkup(createElement(PlanEmergencySection, { data }))
+}
+
+/** 응답을 캐시에 넣고(또는 비우고) 화면 전체를 그린다 — 머리(`h1` · 반경 안내)는 뷰가 그린다 */
+function renderView(data?: PlanEmergencyResponse) {
+  const client = new QueryClient()
+  if (data !== undefined) client.setQueryData(planKeys.emergency(PLAN), data)
+  const view: ReactElement = createElement(PlanEmergencyView, { planId: PLAN })
+  return renderToStaticMarkup(createElement(QueryClientProvider, { client }, view))
+}
+
+/** 머리만 — 본문 시작(`mt-6` 묶음) 앞까지 */
+function headOf(markup: string): string {
+  return markup.slice(0, markup.indexOf('class="mt-6"'))
 }
 
 describe('PlanEmergencySection — 목록', () => {
@@ -34,34 +52,36 @@ describe('PlanEmergencySection — 목록', () => {
     사용자가 찾아 헤맨다 — 사실만 적는다.
   */
   it('반경을 사실로만 알리고 조절 컨트롤을 두지 않는다 — 안내는 페이지 머리에 있다 (#460)', () => {
-    const header = renderToStaticMarkup(
-      createElement(PlanEmergencyHeader, { planId: PLAN, radiusMeters: DATA.radiusMeters }),
-    )
+    const markup = renderView(DATA)
 
-    expect(header).toContain('10km')
-    for (const markup of [header, render()]) {
-      expect(markup).not.toContain('<input')
-      expect(markup).not.toContain('<select')
-    }
+    expect(headOf(markup)).toContain('10km')
+    expect(markup).not.toContain('<input')
+    expect(markup).not.toContain('<select')
   })
 
   /* 반경은 응답에서 온다 — 응답 전에는 그 줄만 비운다. 제목과 돌아가기는 그대로 선다 */
   it('반경을 아직 모르면 안내 줄을 비우고 머리는 남긴다', () => {
-    const header = renderToStaticMarkup(
-      createElement(PlanEmergencyHeader, { planId: PLAN, radiusMeters: null }),
-    )
+    const markup = renderView()
 
-    expect(header).not.toContain('km')
-    expect(header).toContain(messages.plan.emergencyHeading)
-    expect(header).toContain(`href="/plans/${PLAN}"`)
+    expect(headOf(markup)).not.toContain('km')
+    expect(headOf(markup)).toContain(`>${messages.plan.emergencyHeading}</h1>`)
+    expect(headOf(markup)).toContain(`href="/plans/${PLAN}"`)
+    expect(markup).toContain('aria-busy="true"')
   })
 
   /*
-    이 응답에는 좌표가 없어 `directionsUrl` 이 링크를 만들 수 없다. 눌러도 아무 데도
-    못 가는 "길찾기" 는 없는 것만 못하다 (`lib/geo/map-link.ts`).
+    이 응답에는 좌표가 없어 도착지 길찾기 링크(`/link/to/`)를 만들 수 없다. 이름과 주소로
+    찾는 지도 검색으로 보낸다 (`lib/geo/map-link.ts`).
   */
-  it('길찾기 링크를 만들지 않는다 — 계약에 좌표가 없다', () => {
-    expect(render()).not.toContain('map.kakao.com')
+  it('길찾기는 좌표 링크가 아니라 이름 · 주소 검색 링크다 — 계약에 좌표가 없다', () => {
+    const markup = render()
+    const facility = DATA.days[0]!.spots[0]!.facilities[0]!
+
+    expect(markup).not.toContain('map.kakao.com/link/to')
+    expect(markup).toContain(`href="${mapSearchUrl(facility.name, facility.addr)}"`)
+    expect(markup).toContain(
+      `aria-label="${fillTemplate(messages.emergency.directionsLabel, { name: facility.name })}"`,
+    )
   })
 
   it('전화 링크는 숫자만 남겨 건다', () => {
@@ -94,70 +114,38 @@ describe('PlanEmergencySection — 빈 경우', () => {
 })
 
 /*
-  **3층 표면** (`DESIGN.md §0`, #460 — 로드맵 #455 의 7번). 일정 상세(#447)와 같은 판정 —
-  일자마다 카드 하나, 장소 묶음은 카드 안 L2. 머리는 #1117 부터 머리 카드다 (여행 브리핑 #1115 와 같다).
+  **방문 장소가 절 하나다.** 절 제목(`h2`)에 일차와 장소를 같이 적고, 화면의 `h1` 은 머리가
+  갖는다.
 */
-describe('PlanEmergencySection — 3층 표면 (#460)', () => {
-  const daysWithSpots = DATA.days.filter((day) => day.spots.length > 0).length
+describe('PlanEmergencySection — 절과 제목', () => {
+  const spots = DATA.days.flatMap((day) => day.spots.map((spot) => ({ day: day.day, spot })))
+  const titleOf = (day: number, spot: string) =>
+    fillTemplate(messages.plan.emergencySpotTitle, { day: String(day), spot })
 
-  it('장소가 있는 일차마다 Surface 카드 하나다 — 제목이 카드 안에 있다', () => {
+  it('장소마다 절 하나이고 h2 가 일차와 장소를 말하며 절의 이름이 된다', () => {
     const markup = render()
 
-    expect(markup.match(/<section /g)?.length).toBe(daysWithSpots)
-    expect(markup).toMatch(
-      /<section [^>]*class="bg-bg border-border border-y md:rounded-lg md:border"[\s\S]*?<h2[^>]*>1일차<\/h2>/,
-    )
+    expect(markup.match(/<section /g)).toHaveLength(spots.length)
+    for (const { day, spot } of spots) {
+      const id = `emergency-${spot.planItemId}`
+
+      expect(markup).toContain(`aria-labelledby="${id}"`)
+      expect(markup).toMatch(
+        new RegExp(`<h2 id="${id}" class="[^"]*">${titleOf(day, spot.title)}</h2>`),
+      )
+    }
   })
 
-  it('섹션은 h1 을 그리지 않는다 — h1 은 머리 카드가 갖는다', () => {
+  it('화면의 h1 은 머리 하나뿐이다 — 절은 h1 을 그리지 않는다', () => {
     expect(render()).not.toContain('<h1')
+    expect(renderView(DATA).match(/<h1\b/g)).toHaveLength(1)
   })
 
-  it('장소 묶음 제목은 h3 캡션이고 시설 행은 카드 인셋에 선다', () => {
-    const markup = render()
+  it('빈 상태는 제목을 h2 로 세운다 — h1 아래 한 단계다', () => {
+    const markup = renderView({ ...DATA, days: [{ day: 1, spots: [] }] })
 
-    expect(markup).toMatch(/<h3 class="[^"]*px-4 md:px-5"[^>]*>협재해수욕장<\/h3>/)
-    expect(markup).not.toContain('md:px-10')
-  })
-
-  /* 구분선은 목록이 항목 사이에만 긋는다 — 행이 스스로 `border-border/60` 을 걸지 않는다 */
-  it('묶음 사이와 시설 사이 선은 SurfaceList 가 긋고 행은 border-b 를 갖지 않는다', () => {
-    const markup = render()
-
-    expect(markup).toContain('[&amp;&gt;li+li]:border-t')
-    expect(markup).not.toContain('border-border/60')
-    expect(markup).not.toMatch(/<li[^>]*border-b/)
-  })
-
-  it('빈 상태도 카드 안이다 — 상태에 따라 카드가 생겼다 사라지지 않는다', () => {
-    const markup = render({ ...DATA, days: [{ day: 1, spots: [] }] })
-
-    expect(markup).toMatch(/<section [^>]*aria-label="[^"]*"[^>]*class="bg-bg border-border/)
-    expect(markup).toContain('px-4 md:px-5')
-  })
-
-  /*
-    **머리는 카드다** (#1117 · DESIGN.md §0 머리 카드). 회색 바닥 위 글줄이던 것을 여행 브리핑
-    (#1115)과 같이 L1 면에 담았다. 여는 태그 순서로 본다 — 카드(`<section`)가 `<header` 를 감싼다.
-  */
-  it('머리는 카드 면에 담기고 글줄은 카드 인셋에 선다', () => {
-    const header = renderToStaticMarkup(
-      createElement(PlanEmergencyHeader, { planId: PLAN, radiusMeters: DATA.radiusMeters }),
-    )
-
-    expect(header).toMatch(
-      /^<section [^>]*class="bg-bg border-border border-y md:rounded-lg md:border"[^>]*><header class="[^"]*px-4 md:px-5"/,
-    )
-    expect(header.match(/<section /g)).toHaveLength(1)
-  })
-
-  it('응답 전(반경 없음)에도 머리는 카드다 — 상태마다 모양이 갈리지 않는다', () => {
-    const header = renderToStaticMarkup(
-      createElement(PlanEmergencyHeader, { planId: PLAN, radiusMeters: null }),
-    )
-
-    expect(header.startsWith('<section ')).toBe(true)
-    expect(header).toContain('<h1')
+    expect(markup).toContain(`>${messages.plan.emergencyEmptyTitle}</h2>`)
+    expect(markup.match(/<h1\b/g)).toHaveLength(1)
   })
 })
 

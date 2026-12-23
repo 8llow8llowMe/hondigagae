@@ -2,43 +2,51 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
-import Link from 'next/link'
 
-import { Button } from '@/components/button'
+import { ButtonLink } from '@/components/button'
 import { EmptyState } from '@/components/empty-state'
 import { ErrorState } from '@/components/error-state'
-import { ChevronLeftIcon, ChevronRightIcon } from '@/components/icons'
-import { MAP_ISLAND_INSET_VAR, MapSheet, type SheetStop } from '@/components/map-sheet'
-import { ViewToggle } from '@/components/view-toggle'
-import { EmergencyFilterBar } from '@/features/emergency/emergency-filter-bar'
+import { ChevronLeftIcon, ChevronRightIcon, ListIcon } from '@/components/icons'
+import { EmergencyFilterChips } from '@/features/emergency/emergency-filter-chips'
 import { EmergencyMapPanel } from '@/features/emergency/emergency-map-panel'
 import { EmergencyMapSkeleton } from '@/features/emergency/emergency-map-skeleton'
 import { EmergencySearchField } from '@/features/emergency/emergency-search-field'
-import { emergencyBasisLabel } from '@/features/emergency/emergency-summary-line'
+import {
+  arrangeFacilities,
+  EmergencySource,
+  EmptyResult,
+  WidenButton,
+} from '@/features/emergency/emergency-section'
+import { FeatureSkeleton } from '@/features/emergency/emergency-skeleton'
+import {
+  emergencyBasisLabel,
+  emergencyBasisPlace,
+  emergencyTitle,
+} from '@/features/emergency/emergency-summary-line'
 import {
   applyFilters,
   countsAreComplete,
+  facilityCounts,
   narrowByKeyword,
-  reliefLabel,
-  reliefs,
+  open24Note,
 } from '@/features/emergency/facility-filters'
+import { FacilityFeature } from '@/features/emergency/facility-row'
+import { PositionFallbackHead } from '@/features/emergency/position-fallback-head'
 import { useEmergencyBoard } from '@/features/emergency/use-emergency-board'
 import type { MapPin } from '@/features/map/map-canvas'
 import { MapLocateButton } from '@/features/map/map-locate-button'
-import { MapToolCard } from '@/features/map/map-tool-card'
 import { ResearchHereButton } from '@/features/map/research-here-button'
 import { useMapFailureFallback } from '@/features/map/use-map-failure-fallback'
+import { PageHead } from '@/features/plan/page-shell'
 import { toFacilityPin } from '@/lib/emergency/facility-pin'
 import { formatDistance } from '@/lib/format/distance'
 import { type LatLng, SELECTED_FACILITY_MAP_LEVEL, toLatLng } from '@/lib/geo/coord'
 import type { PositionResult } from '@/lib/geo/current-position'
-import type { MapOffset } from '@/lib/map/offset-center'
 import { shouldOfferResearch } from '@/lib/map/research-offer'
 import type { MapSdkFailure } from '@/lib/map/sdk'
 import { boundsCenter, isWithinBounds, type MapBounds } from '@/lib/map/viewport'
 import { visibleCountLabel } from '@/lib/map/visible-count'
 import { messages } from '@/lib/messages'
-import { fillTemplate } from '@/lib/text/template'
 import { cn } from '@/lib/utils/cn'
 import type { NearbyFacilityItem } from '@/types/emergency'
 
@@ -52,19 +60,22 @@ const MapCanvas = dynamic(
 )
 
 /**
- * 병원 · 약국 — 지도 보기. **`/places` 지도 보기와 같은 구조다**
- * (`features/place/place-map-view.tsx`).
+ * 병원·약국 지도 보기. 지도는 하나이고 자리만 폭마다 다르다.
  *
- * **`useMediaQuery` 로 갈라 그리지 않는다.** 이전 구현은 감춰진 쪽도 mount 되면
- * `MapCanvas` 가 두 벌 만들어지는 것을 피하려고 브레이크포인트를 값으로 읽었다.
- * 여기는 **지도가 하나**고 패널·시트는 목록 껍데기일 뿐이라 CSS 로 감춰도 비용이 없다 —
- * `/places` 가 같은 이유로 `hidden lg:block` / `lg:hidden` 을 쓴다.
+ * - 모바일: 머리(제목·탭·칩) → 남은 높이를 채우는 지도 → 한 곳의 전화 카드. 목록은 `목록` 버튼으로 간다.
+ * - 태블릿: 머리 → 지도 460 → 그 아래 목록.
+ * - 1024 이상: 왼쪽 480 칸에 머리와 목록, 오른쪽에 화면 높이만큼 붙어 있는 지도.
  *
  * **지도를 옮겨도 재조회하지 않는다.** 재조회하면 `distanceMeters` 가 지도 중심 기준이
- * 되어 "가까운 순 · 480m" 이 거짓이 된다. 이동은 이미 받은 배열을 **거를 뿐**이고,
- * 반경 밖으로 나가면 그 자리에서 반경을 넓히도록 한다.
+ * 되어 거리가 거짓이 된다. 이동은 이미 받은 배열을 거를 뿐이고, 반경 밖으로 나가면
+ * `이 지역에서 찾기` 를 권한다.
  */
-export function EmergencyMapView({ listHref, mapHref }: { listHref: string; mapHref: string }) {
+// 높이는 `globals.css` 가 정한다 — 화면을 채우는 것은 모바일, 붙어 있는 지도는 1024 이상이다
+const MAP_PAGE_CLASS = 'map-page-height flex flex-col'
+const MAP_AREA_CLASS =
+  'map-side-height order-2 flex min-h-0 flex-1 flex-col md:relative md:mt-5 md:block md:h-115 md:flex-none lg:sticky lg:top-(--header-h) lg:mt-0'
+
+export function EmergencyMapView({ listHref }: { listHref: string }) {
   const board = useEmergencyBoard()
 
   const [bounds, setBounds] = useState<MapBounds | null>(null)
@@ -118,22 +129,9 @@ export function EmergencyMapView({ listHref, mapHref }: { listHref: string; mapH
     선택하는 순간 켜고(`handleSelect`), 진짜 `idle` 이 올 때만 끈다(`handleBounds`).
   */
   const [boundsStale, setBoundsStale] = useState(false)
-  const [sheetStop, setSheetStop] = useState<SheetStop>('mid')
   const [panelOpen, setPanelOpen] = useState(true)
-  /** 손잡이의 `aria-controls` — 접는 대상인 데스크톱 패널 (#1232 D3) */
+  /** 손잡이의 `aria-controls` — 접는 대상인 1024 이상의 왼쪽 칸 */
   const stackId = useId()
-  const stackRef = useRef<HTMLDivElement>(null)
-  /*
-    **고른 시설을 패널에 덮이지 않는 자리로 옮긴다** (#1232 D10). 도킹 패널(400)이 왼쪽을 덮어 정중앙이
-    패널 쪽으로 치우친다 — `/places` 의 `selectedOffset` 과 같은 식이다. 접혀 있으면 덮인 것이 없다.
-
-    **배치 상자(`offsetWidth`)로 잰다** — 패널은 `transform` 으로 여닫혀 그 도중에 rect 를 재면 중간
-    프레임이 나온다. 모바일은 패널이 `display: none` 이라 0 이고, 시트 쪽 보정은 이 이슈 범위 밖이다.
-  */
-  const selectedOffset = useCallback((): MapOffset | null => {
-    const width = stackRef.current?.offsetWidth ?? 0
-    return panelOpen && width > 0 ? { x: width / 2, y: 0 } : null
-  }, [panelOpen])
   const [failure, setFailure] = useState<MapSdkFailure | null>(null)
   // 실패하면 목록 보기로 옮긴다 — 안내 화면을 그리지 않는다 (#1289)
   useMapFailureFallback(failure, listHref)
@@ -245,10 +243,9 @@ export function EmergencyMapView({ listHref, mapHref }: { listHref: string; mapH
     같으면 아무것도 안 한다). 새로 고르면 `handleSelect` 가 anchor 를 다시 채우므로
     같은 판정이 그 새 선택에 대해 처음부터 다시 시작된다.
 
-    **지도·시트를 움직이지 않는다.** 여기서 하는 일은 상태를 하나 지우는 것뿐이다
+    **지도를 움직이지 않는다.** 여기서 하는 일은 상태를 하나 지우는 것뿐이다
     — `MapCanvas` 는 `selectedId` 가 `null` 이 되어도 카메라를 되돌리지 않고
-    (아래 `handleSelect` doc-comment 참고), 시트 단계도 이 effect 는 건드리지
-    않는다. 수동 재클릭 해제와 동일한 보장이다.
+    (아래 `handleSelect` doc-comment 참고). 수동 재클릭 해제와 동일한 보장이다.
   */
   useEffect(() => {
     // 선택도 얼림도 없으면 검사할 전제가 없다 — 루프 방지
@@ -345,14 +342,10 @@ export function EmergencyMapView({ listHref, mapHref }: { listHref: string; mapH
     "옮겼다" 를 가를 수 없는 것은, 그 값이 선택-확대가 낸 idle 을 포함해 **첫 idle 이후
     전부** `true` 이기 때문이다 — 그래서 입력 쪽 신호(`onUserMove`)를 따로 받는다.
 
-    **해제는 어디로도 가지 않는다.** 시트를 올리거나 `frozenBounds` 를 다시 얼리는
+    **해제는 어디로도 가지 않는다.** `frozenBounds` 를 다시 얼리는
     것은 **새로 고를 때**만이다 — 해제는 "그만 볼게" 라는 뜻이지 "다른 곳을 보여줘"
-    가 아니다. 시트나 지도가 그 순간 움직이면 사용자가 두 번째 탭에서 화면이
+    가 아니다. 지도가 그 순간 움직이면 사용자가 두 번째 탭에서 화면이
     다시 튀는 것으로 느낀다.
-
-    **시트가 최소 단계면 올린다(새 선택에 한해).** 안 올리면 고른 행이 화면 밖이라
-    "눌렀는데 아무 일도 안 일어난다" 로 보인다. 이미 중간·최대면 사용자가 맞춰 둔
-    것을 건드리지 않는다.
 
     **`bounds` 를 이 순간 그대로 얼린다(새 선택에 한해).** 이후 지도가 확대되며
     `bounds` 가 바뀌어도(또는 안 바뀌어도) 목록은 지금 이 영역 기준으로 남는다.
@@ -390,12 +383,8 @@ export function EmergencyMapView({ listHref, mapHref }: { listHref: string; mapH
       frameMovedRef.current = false
       setBoundsStale(true)
       selectionAnchorRef.current = { radius: board.radius, position: board.position }
-      setSheetStop((stop) => (stop === 'min' ? 'mid' : stop))
-      /*
-        **데스크톱은 접힌 패널을 편다** (#1232 D10) — 시트를 `mid` 로 올리는 것과 같은 판단이다. 이 화면은
-        **고른 행에만 전화 · 길찾기가 붙는다**(`EmergencyMapPanel`). 접힌 채 두면 핀 이름표만 보이고 이 화면의
-        핵심 행동에 닿을 길이 손잡이 한 번 뒤로 숨는다. `/places` 가 미리보기를 열며 펴는 것과 같다.
-      */
+      // 접어 둔 왼쪽 칸을 편다 — 고른 곳의 전화·길찾기와 앞뒤 목록이 거기 있다
+
       setPanelOpen(true)
     },
     [selectedId, bounds, board.radius, board.position],
@@ -408,513 +397,249 @@ export function EmergencyMapView({ listHref, mapHref }: { listHref: string; mapH
   */
   if (failure !== null) return null
 
-  /*
-    "지도에 보이는" 이라는 주장을 감출 두 상태를 하나로 합친다 — 선택 중이거나,
-    선택은 풀렸어도 `bounds` 가 아직 그 선택-확대를 반영하지 못한 상태(`boundsStale`).
-    후자를 빼면 해제 직후 캡션이 이미 확대된 지도 앞에서 "지도에 보이는 136곳" 으로
-    돌아가 버린다 — `boundsStale` 위 doc-comment 가 설명하는 바로 그 결함이다.
-  */
-  // 얼린 동안은 목록이 지금 프레임이 아니다 — 선택을 풀어도 얼림이 남는다 (위 `userMovingRef`)
+  const result = board.query.data ?? null
+  const now = new Date()
+  const waiting = board.position === null || board.query.isPending
+  const { featured, rest } = arrangeFacilities(inBounds, board.filters, board.basis, now)
+  const picked = visible.find((entry) => entry.facilityId === selectedId) ?? null
+  /** 카드에 세울 한 곳 — 고른 곳이 먼저고, 고르기 전에는 지금 전화할 만한 곳이다 */
+  const carded = picked ?? featured ?? visible[0] ?? null
+
+  // 화면에 보이는 영역을 못 믿는 동안에는 "지도에 보이는" 이라고 말하지 않는다
   const hideViewportClaim = selectedId !== null || frozenBounds !== null || boundsStale
-  const countLine = `${visibleCountLabel(visible.length, hideViewportClaim)} · ${messages.emergency.radiusLabel.replace('{radius}', formatDistance(board.radius))}`
-  /*
-    거리·정렬의 기준을 말한다 — 네 갈래다 (#396 · #639). 재검색·권역으로 기준점을 옮기면
-    거리는 여전히 진짜 거리지만 **내 위치에서가 아니다.** 감추지 않고 기준을 바꿔 말한다:
-    사용자가 직접 밀어 놓고 누른 자리라 그 자리에서 480m 인 것은 알고 싶은 사실이다.
+  const counts = facilityCounts(narrowByKeyword(inBounds, board.filters.keyword))
+  const showCounts = result !== null && countsAreComplete(result)
 
-    **문구 갈래는 목록 갈래와 같은 함수가 갖는다** (`emergencyBasisLabel`) — 인라인으로
-    두면 한쪽만 고쳐져 같은 화면의 두 보기가 다른 기준을 주장한다.
-  */
-  const basisLine = emergencyBasisLabel(board.basis, board.regionCode)
-
-  /*
-    조회한 자리에서 충분히 벗어났을 때만 재검색을 권한다 (#396). 판정은
-    `shouldOfferResearch` 순수 함수가 갖는다 — 임계값이 반경에 비례한다.
-
-    **고른 동안에는 기준점이 "그 핀" 이다.** 예전에는 `selected: selectedId !== null`
-    로 아예 막았고, 그래서 시설을 고른 뒤에는 **사용자가 지도를 직접 끌어도** 버튼이
-    뜨지 않았다 — 한 곳을 보다가 옆 동네를 확인하려면 선택부터 풀어야 했다.
-
-    그렇다고 `cameraCenter` 로만 재면 반대로 **고르자마자** 버튼이 뜬다: 선택은 지도를
-    `SELECTED_FACILITY_MAP_LEVEL` 까지 확대하며 그 핀으로 옮기는데, 그 이동은 사용자가
-    "다른 지역을 보겠다" 고 한 것이 아니라 우리가 한 일이다 (브라우저 실측 — 카카오는
-    이 애니메이션 이동에서도 `idle` 을 내므로 `bounds` 가 실제로 그 좁은 프레임으로
-    갱신된다. 위 `frozenBounds`·`boundsStale` doc-comment 가 "쓸 만한 `idle` 을 내지
-    않는다" 고 적어 둔 관찰은 **더 이상 기대면 안 되는 것**이 됐다).
-
-    **우리가 옮겨 놓은 자리를 기준으로 삼으면 두 요구가 동시에 만족된다** — 고른 직후에는
-    지도 중심이 곧 그 핀이라 이동량이 0 이라 뜨지 않고, 거기서 사용자가 반경의 30% 를
-    넘게 끌면 고른 상태 그대로 뜬다. `/places` 는 반대로 선택에도 버튼을 띄우는데
-    (사용자 결정), 그 화면은 선택이 목록을 흔들지 않아 "여기를 다시 찾자" 가 늘 참이다.
-
-    `suppressed` 는 그대로 `boundsStale` 이다 — 선택 직후 아직 `idle` 이 오지 않아
-    `bounds` 가 옛 프레임인 구간을 막는다. 위 관찰이 다시 뒤집혀 `idle` 이 아예 오지
-    않게 되어도 이 조합은 그대로 맞는다.
-
-    **확대·축소 갈래(`originScreenRadius`)는 켜지 않는다.** 이 화면의 반경은 URL 이
-    소유하는 칩 값이고 재검색은 그것을 그대로 두므로, 줌으로 뜬 버튼을 눌러도 조회
-    범위가 안 바뀐다 — `/places` 만 그 갈래를 쓴다 (`research-offer.ts`).
-  */
   const offerResearch = shouldOfferResearch({
     bounds,
+    // 고른 동안에는 고른 시설이 기준이다 — 확대가 옮긴 자리를 사용자의 이동으로 읽지 않는다
     origin: selectedCoord ?? cameraCenter,
     radius: board.radius,
     suppressed: boundsStale,
   })
 
-  const body = (
-    <PanelBody
-      board={board}
-      inBounds={inBounds}
-      visible={visible}
-      selectedId={selectedId}
-      onSelect={handleSelect}
-    />
-  )
-
-  const toolbar = (
-    <EmergencyFilterBar
-      /* 검색어까지 좁힌 뒤 세게 한다 (#584) — 검색어는 축이 아니라 범위다 */
-      facilities={narrowByKeyword(inBounds, board.filters.keyword)}
-      filters={board.filters}
-      onFiltersChange={board.setFilters}
-      radius={board.radius}
-      onRadiusChange={board.setRadius}
-      showCounts={board.query.data === undefined ? false : countsAreComplete(board.query.data)}
-    />
-  )
-
-  const caption = (
-    <div className="flex items-baseline justify-between gap-3">
-      <p className="text-caption text-fg-muted font-medium tabular-nums">{countLine}</p>
-      <p className="text-caption text-fg-muted shrink-0 font-medium">{basisLine}</p>
-    </div>
-  )
+  const problem =
+    waiting || visible.length > 0 ? null : (
+      <PanelProblem board={board} inBounds={inBounds} radius={board.radius} />
+    )
 
   return (
-    /*
-      **지도 아일랜드다** (#1397) — `/places` 지도 보기와 같은 장치. 루트의 `map-island` 를 셸의 `body:has(.map-island)`
-      규칙이 읽어 흰 띠 헤더를 걷고 알약(`IslandHeader`)을 세운다 · 지도를 y 0 부터 깐다(`app/globals.css`).
-      `data-dock` 은 알약 허용 상자 왼쪽(400)과 로고 알약(패널 접힘)이 읽는다. 미리보기가 없어 `data-preview` 는 없다.
-      **높이를 루트가 진다** — `.map-canvas-height.map-island` 가 같은 요소에 있어야 헤더 몫을 빼지 않는 규칙이 이긴다.
-    */
     <div
-      className="map-canvas-height map-island relative"
-      data-dock={panelOpen ? 'open' : 'closed'}
+      className={cn(MAP_PAGE_CLASS, panelOpen && 'lg:grid lg:grid-cols-[480px_1fr] lg:items-start')}
     >
-      {/* 지도가 바탕이다. 데스크톱은 좌측 패널이 그 위에 얹힌다 */}
-      <MapCanvas
-        pins={pins}
-        selectedId={selectedId}
-        onSelect={handleSelect}
-        onBoundsChange={handleBounds}
-        onUserMove={handleUserMove}
-        onCameraApplied={setCameraCenter}
-        camera={board.camera}
-        /* 고르면 도로가 읽히는 단계까지 확대한다 — `/places` 보다 한 단계 깊다 */
-        selectedLevel={SELECTED_FACILITY_MAP_LEVEL}
-        selectedOffset={selectedOffset}
-        /* 시설뿐인 지도라 묶음도 사각이다 (#1286 D8-2) — 무엇을 세는지 이름이 말한다 */
-        squareClusterLabel={messages.map.facilityClusterCount}
-        /* 왼쪽은 도킹 패널이 덮는다 — 카카오 로고 · 축척을 우하단으로 비킨다 (#1232 D5) */
-        copyrightPosition="right"
-        onFailure={setFailure}
-        className="h-full w-full"
-      />
-
-      {/*
-        **"이 지역에서 재검색" — 데스크톱은 지도 하단 중앙, `lg` 미만은 검색 줄 바로 아래** (#396 · #1278). 네이버·구글 지도가 쓰는 자리이고
-        형태다. `/places` 처럼 자동으로 재조회하지 않는 이유는 PR #373 에 있다 — 거리 기준이
-        모르는 사이에 바뀌면 안 된다. 재조회 시점을 사용자가 쥐면 그 우려가 "모르는 사이에"
-        에서 "누른 뒤에" 로 내려온다.
-
-        **`rounded-full` 은 `ScrollRailArrows` 가 이미 낸 예외를 따른다** — DESIGN.md §5 의
-        원형은 사진·아바타 몫이지만, 이것은 **면 위에 떠 있는 오버레이**라 아래 지도의
-        사각 격자와 같은 모양이면 지도의 일부로 읽힌다.
-
-        세로 자리는 `.map-research-offset`(globals.css)이 갖는다 — 모바일은 시트에 가려지지 않게
-        위에 둔다(#1278).
-      */}
-      {offerResearch && bounds !== null && (
-        <div
-          className={cn(
-            // 데스크톱만 — `lg` 미만은 상단 컨트롤 묶음 맨 아래(위치 안내 아래)에 선다 (#1278)
-            'map-research-offset absolute inset-x-0 z-30 hidden justify-center px-4 lg:flex',
-            // 남은 지도의 가운데 — 도킹 패널(400)이 왼쪽을 덮는다. 접히면 0 (#1232 D10)
-            panelOpen && 'lg:left-100',
-          )}
-        >
-          <ResearchHereButton onClick={() => board.researchAt(boundsCenter(bounds))} />
-        </div>
-      )}
-
-      {/*
-        여백이 `/places` 지도 보기와 정확히 같다 — 같은 컨트롤이면 같은 자리에 있어야 한다.
-        **아일랜드라 뷰포트 오른쪽 끝 16 이다** (#1397) — 알약(`.island-bar`)과 같은 x, 왼쪽 로고와 대칭. 예전의
-        콘텐츠 열 정렬(#412)은 목록 보기 띠 헤더와 맞추려던 것인데 이제 이 화면에 띠가 없다.
-        세로는 1024 이상 알약(위 8 · 높이 48) 아래 12 = y 68, 그 아래는 y 8 이다(#1300 D2-1 → #1409 — 768–1023 은 흰 띠가
-        서고 지도가 그 아래부터다). **1024 미만은 검색 묶음 왼쪽 · 버튼 오른쪽**, 1024 이상은 검색이 패널에 있어 오른쪽 정렬이다
-        (`/places` 와 같은 갈림, 근거는 `place-map-view.tsx` 같은 자리).
-      */}
-      <div className="pointer-events-none absolute inset-x-0 top-2 z-30 lg:top-17">
-        {/* 768–1023 은 띠 헤더와 같은 40(로고 x 40), 그 밖은 16 (#1409) */}
-        <div className="flex items-start justify-between gap-2 px-4 md:px-10 lg:justify-end lg:px-4">
-          {/*
-            **검색은 토글 **왼쪽**, 1024 미만에서만** (#584). 그 위는 좌측 패널 머리가
-            같은 일을 하고(아래), 둘 다 그리면 데스크톱 지도에 검색창이 둘이 된다.
-
-            **`flex-1 min-w-0` 이라 남는 폭을 전부 먹는다** — 토글·내 위치 버튼은
-            `shrink-0` 로 자기 크기를 지키므로, 375 에서 245 / 768 에서 590 이 검색 몫이다.
-            `items-start` 는 검색(44)과 토글 묶음(토글 44 + 내 위치 44)의 **윗변**을 맞춘다:
-            `items-end` 면 검색이 내 위치 버튼 옆까지 내려간다.
-          */}
-          {/*
-            **`max-w-md` 로 상한을 둔다.** 768 실측에서 상한이 없으면 입력이 538px 로
-            벌어져, 짧은 placeholder 하나를 담고 지도를 가로로 길게 가린다. 375 에서는
-            `flex-1` 이 준 245 가 상한보다 작아 그대로다 — 좁은 쪽은 손대지 않는다.
-
-            **재검색 알약은 검색창 바로 아래다** (#1313) — `/places` 와 같은 자리(#396). 상단 행 아래에 두면
-            오른쪽 기둥(보기 전환 + 내 위치) 높이만큼 검색창 아래가 비었다.
-          */}
-          <div className="flex max-w-md min-w-0 flex-1 flex-col items-center gap-2 lg:hidden">
-            <EmergencySearchField
-              filters={board.filters}
-              onFiltersChange={board.setFilters}
-              compact
-              id="emergency-keyword-map"
-              className="pointer-events-auto w-full"
-            />
-            {offerResearch && bounds !== null && (
-              <ResearchHereButton onClick={() => board.researchAt(boundsCenter(bounds))} />
-            )}
-          </div>
-
-          <div className="pointer-events-auto flex shrink-0 flex-col items-end gap-2">
-            {/*
-              **패널이 열린 1024 이상은 두지 않는다** (#1397) — `/places` 아일랜드와 같다(#1300 D1-2). 목록이 옆에
-              보이고, 패널 개수 줄의 `크게 보기` 가 같은 주소로 간다. 패널을 접으면 그 링크도 접혀(inert) 다시 선다.
-            */}
-            <ViewToggle
-              current="map"
-              listHref={listHref}
-              mapHref={mapHref}
-              className={panelOpen ? 'lg:hidden' : ''}
-            />
-
-            {/*
-              **아이콘 묶음 카드다** (#1397) — `/places` 의 우측 조작(#1300 D1-2)과 같은 표면 · 같은 자리. 이 화면은 층
-              토글이 없어 `내 위치` 칸 하나다.
-
-              **다시 찾기도 이 칸이 맡는다** (#1413). 예전에는 위치를 못 받으면 이 칸을 숨기고 지도 위에 안내 카드(`위치
-              권한이 없어 …` + `현재 위치로 다시 찾기`)를 따로 세워, 지도 위 모양이 `/places` 와 갈렸다. 누르면 하는 일이 같다
-              (`board.locate`). 다시 시도해도 답이 같은 갈래(제주 밖 · 미지원)는 그리지 않는다 — `PositionNotice` 가 링크를
-              빼는 규칙과 같다. 기준이 제주 중심이라는 사실은 시트 · 패널 개수 줄의 기준 문구가 말한다.
-            */}
-            {(board.inJeju || board.fallback === 'denied' || board.fallback === 'timeout') && (
-              <MapToolCard>
-                <MapLocateButton onLocate={board.locate} variant="cell" />
-              </MapToolCard>
-            )}
-          </div>
+      {/* 1024 미만에서는 상자가 사라져 머리 → 지도 → 목록 순으로 한 줄로 선다 */}
+      <div id={stackId} className={cn('contents lg:pb-10', panelOpen ? 'lg:block' : 'lg:hidden')}>
+        <div className="order-1 pt-1 pb-3 md:px-10 md:pb-0 lg:pe-6">
+          <PageHead
+            back={{ href: '/', label: messages.emergency.backHome }}
+            titleId="emergency-heading"
+            title={emergencyTitle(board.filters)}
+            trailing={
+              <ButtonLink href={listHref} variant="secondary" leading={<ListIcon size={20} />}>
+                {messages.emergency.viewList}
+              </ButtonLink>
+            }
+          />
+          <EmergencyFilterChips
+            className="mt-2"
+            filters={board.filters}
+            onFiltersChange={board.setFilters}
+            radius={board.radius}
+            onRadiusChange={board.setRadius}
+            regionCode={board.regionCode}
+            onRegionChange={board.researchAtRegion}
+            basisLabel={emergencyBasisPlace(board.basis, board.regionCode)}
+            regionNoneLabel={
+              board.inJeju ? messages.emergency.regionNoneCurrent : messages.emergency.regionNone
+            }
+            counts={counts}
+            showCounts={showCounts}
+          />
         </div>
 
-        {/*
-          **지도 위 위치 안내 카드를 걷었다** (#1413, #883 이 지도 위로 올렸던 것). 다시 찾기는 위 `내 위치` 칸이 맡고, 제주
-          중심 기준이라는 사실은 시트 개수 줄이 말한다 — 그 줄은 시트 머리라 어느 단계에서도 보여 #883 의 "시트를 올리지
-          않아도 보인다" 가 그대로 선다. 1024 이상 패널은 안내 문장을 그대로 둔다(아래).
-        */}
-      </div>
-
-      {/* ── 데스크톱: 왼쪽에 붙은 목록 패널 (#1232 D10) ──────────────────── */}
-      {/*
-        `/places` 와 **같은 패널 · 같은 손잡이 · 같은 움직임**이다 — 근거와 실측은 `place-map-view.tsx` 의 같은
-        자리와 `지도패널-도킹-세부명세.md` 에 있다. 이 화면은 미리보기가 없어 스택이 목록 하나다.
-
-        **갈아끼우지 않고 슬라이드한다** (#531 이 `/places` 에서 바꾼 것). 예전에는 `panelOpen ? <패널> :
-        <펼치기 버튼>` 으로 DOM 이 교체돼 400px 패널이 한 프레임에 나타나고 사라졌다. 이제 패널은 항상
-        마운트된 채 래퍼째 밀려나고, 닫힌 동안은 `inert` 라 Tab 이 보이지 않는 행을 지나지 않는다.
-        손잡이는 래퍼 오른쪽 끝(`left-full`) 세로 중앙이라 열림 400 · 접힘 0 에 선다.
-      */}
-      <div
-        className={cn(
-          'absolute inset-y-0 left-0 z-30 hidden transition-transform lg:block',
-          !panelOpen && '-translate-x-full',
-        )}
-      >
-        <div
-          ref={stackRef}
-          id={stackId}
-          inert={!panelOpen}
-          className={cn(
-            'map-panel-width bg-bg border-border flex h-full flex-col overflow-hidden border-r',
-            // 그림자는 지도와의 경계 하나 — 접혀 있으면 x=0 에 회색 띠로 비친다 (#1123)
-            panelOpen && 'map-dock-shadow',
+        <div className="order-3 hidden md:block md:px-10 md:pt-5 md:pb-12 lg:pe-6">
+          {waiting ? (
+            <>
+              <FeatureSkeleton />
+              <EmergencyMapSkeleton />
+            </>
+          ) : (
+            (problem ?? (
+              <>
+                {featured !== null && (
+                  <FacilityFeature
+                    facility={featured}
+                    showDistance={board.showDistance}
+                    now={now}
+                  />
+                )}
+                <p className="text-body-2 text-fg-muted mt-5 flex flex-wrap gap-x-3 tabular-nums">
+                  <span>{visibleCountLabel(visible.length, hideViewportClaim)}</span>
+                  <span>{emergencyBasisLabel(board.basis, board.regionCode)}</span>
+                </p>
+                <EmergencyMapPanel
+                  facilities={rest}
+                  selectedId={selectedId}
+                  onSelect={handleSelect}
+                  showDistance={board.showDistance}
+                  openImplied={board.filters.openNowOnly}
+                  typeImplied={board.filters.type !== null}
+                  className="mt-1"
+                />
+              </>
+            ))
           )}
-        >
-          {/*
-            **검색이 패널 맨 위다** (#584) — 목록 갈래가 검색을 칩 위에 두는 것과 같은
-            순서다. 검색어는 축이 아니라 **범위**이고 칩은 그 안을 좁힌다
-            (`facility-filters.ts` 의 `narrowByKeyword`).
-
-            **`compact` 가 아니다.** 이 패널 툴바 안쪽은 374px 로 목록 갈래의 모바일
-            검색(343px)보다 넓다 — 글자 버튼이 들어가는 자리에서 아이콘으로 줄이면
-            같은 컨트롤이 화면마다 다른 이유 없이 갈린다. 오버레이만 자리가 없다.
-          */}
-          {/*
-            **로고 띠** (#1397) — 맨 위 64. 로고는 셸의 `IslandHeader` 가 `fixed` 로 이 위에 세운다. `/places` 목록 칸의
-            띠와 같은 것이다(`place-map-view.tsx`).
-          */}
-          <div aria-hidden className="border-border h-16 shrink-0 border-b" />
-
-          <div className="border-border border-b px-3 py-2">
+          <div className="mt-6 flex flex-col gap-5">
             <EmergencySearchField
               filters={board.filters}
               onFiltersChange={board.setFilters}
               id="emergency-keyword-panel"
             />
+            <PositionFallbackHead
+              reason={board.fallback}
+              regionCode={board.regionCode}
+              onLocate={board.locate}
+            />
+            {result !== null && (
+              <EmergencySource
+                providerName={result.providerName}
+                open24Note={open24Note(counts.open24, showCounts)}
+              />
+            )}
           </div>
-
-          <div className="border-border border-b px-3 py-2">{toolbar}</div>
-
-          {board.fallback !== null && (
-            <div className="border-border border-b px-4 py-3">
-              <PositionNotice reason={board.fallback} onRetry={board.locate} />
-            </div>
-          )}
-
-          {/*
-            **개수 줄 오른쪽에 `크게 보기`** (#1397) — 지도 위 `목록 보기` 를 대신해 같은 주소(`listHref`)로 간다. `/places`
-            아일랜드의 개수 줄(#1300 D1-2)과 같은 모양 · 같은 접근 이름(`목록 크게 보기`)이다. 기준 줄(`내 위치 기준`)은
-            개수 뒤에 이어 붙인다 — 400 칸에 셋을 따로 세우면 개수가 잘린다.
-          */}
-          <div className="text-caption text-fg-muted border-border bg-bg-sunken flex min-h-11 items-center justify-between gap-2 border-b ps-4 pe-2 font-medium">
-            <p className="min-w-0 truncate tabular-nums">{`${countLine} · ${basisLine}`}</p>
-            <Link
-              href={listHref}
-              className="text-link hover:text-link-hover focus-visible:ring-brand-500 inline-flex min-h-11 shrink-0 items-center gap-1 rounded-sm px-2 font-semibold focus-visible:ring-2 focus-visible:outline-none"
-            >
-              <span className="sr-only">{`${messages.map.expandListPrefix} `}</span>
-              {messages.map.expandList}
-              <ChevronRightIcon size={16} />
-            </Link>
-          </div>
-
-          <div className="min-h-0 flex-1 overflow-y-auto">{body}</div>
         </div>
-
-        {/* 손잡이 하나 — 보이는 탭 24×48, 누르는 자리는 `::before` 로 44 (DESIGN.md 44px 하한) */}
-        <button
-          type="button"
-          onClick={() => setPanelOpen((open) => !open)}
-          aria-expanded={panelOpen}
-          aria-controls={stackId}
-          aria-label={panelOpen ? messages.map.collapsePanel : messages.map.expandPanel}
-          title={panelOpen ? messages.map.collapsePanel : messages.map.expandPanel}
-          className="bg-bg border-border text-fg-muted hover:text-fg focus-visible:ring-brand-500 absolute top-1/2 left-full flex h-12 w-6 -translate-y-1/2 items-center justify-center rounded-r-md border border-l-0 shadow-md before:absolute before:inset-y-0 before:left-0 before:w-11 before:content-[''] focus-visible:ring-2 focus-visible:-outline-offset-2 focus-visible:outline-none"
-        >
-          {panelOpen ? <ChevronLeftIcon size={16} /> : <ChevronRightIcon size={16} />}
-        </button>
       </div>
 
-      {/* ── 모바일: 하단 시트 3단 ────────────────────────────────────────── */}
-      {/*
-        **시트 본문은 목록만 갖는다** (#883). 위치 안내는 지도 위로 올라갔다(위) — 여기
-        맨 위에 있던 동안에는 한 번 읽고 마는 설명이 목록 자리를 먹었고, 그 안의
-        `현재 위치로 다시 찾기` 는 시트를 올려야 보였다.
+      <div className={MAP_AREA_CLASS}>
+        {/* 지도가 있는 화면에서 푸터를 걷는 훅이다 (`app/globals.css` 의 `.map-canvas-height`) */}
+        <span hidden className="map-canvas-height" />
+        <div className="relative min-h-40 flex-1 md:absolute md:inset-0">
+          <MapCanvas
+            pins={pins}
+            selectedId={selectedId}
+            onSelect={handleSelect}
+            onBoundsChange={handleBounds}
+            onUserMove={handleUserMove}
+            onCameraApplied={setCameraCenter}
+            camera={board.camera}
+            selectedLevel={SELECTED_FACILITY_MAP_LEVEL}
+            squareClusterLabel={messages.map.facilityClusterCount}
+            copyrightPosition="right"
+            onFailure={setFailure}
+            className="h-full w-full"
+          />
 
-        개수 줄(`caption`)은 `header` 슬롯이라 **스크롤 영역 밖**이고 최소 단계에서도 남는다
-        (`map-sheet.tsx`) — 본문을 차지하지 않는다.
-      */}
-      <MapSheet
-        label={messages.emergency.sheetLabel}
-        stop={sheetStop}
-        onStopChange={setSheetStop}
-        /*
-          **최대 단계가 지도 위 검색·보기 전환을 덮지 않게 한다** (#901 D2). 비율(85dvh)로
-          두면 윗변이 기기 높이를 따라가 **짧은 기기일수록 더 덮는다** — 640 실측에서 24px
-          덮었다. 아일랜드라 폭으로 갈리는 CSS 변수(60 / 120)다 — 유도는 `.map-island` 규칙(`app/globals.css`).
-        */
-        maxTopInset={MAP_ISLAND_INSET_VAR}
-        toolbar={toolbar}
-        header={caption}
-      >
-        {body}
-      </MapSheet>
+          <div className="pointer-events-none absolute inset-x-0 top-3 z-30 flex flex-col items-center gap-2 px-4">
+            <div className="flex w-full items-start gap-2">
+              <EmergencySearchField
+                filters={board.filters}
+                onFiltersChange={board.setFilters}
+                floating
+                id="emergency-keyword-map"
+                className="pointer-events-auto min-w-0 flex-1 md:hidden"
+              />
+              {/* 미지원·제주 밖은 눌러도 답이 같아 버튼을 두지 않는다 */}
+              {(board.inJeju || board.fallback === 'denied' || board.fallback === 'timeout') && (
+                <MapLocateButton onLocate={board.locate} className="pointer-events-auto ms-auto" />
+              )}
+            </div>
+            {offerResearch && bounds !== null && (
+              <ResearchHereButton onClick={() => board.researchAt(boundsCenter(bounds))} />
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setPanelOpen((open) => !open)}
+            aria-expanded={panelOpen}
+            aria-controls={stackId}
+            aria-label={panelOpen ? messages.map.collapsePanel : messages.map.expandPanel}
+            title={panelOpen ? messages.map.collapsePanel : messages.map.expandPanel}
+            className="bg-bg border-border text-fg-muted hover:text-fg focus-visible:ring-brand-500 absolute top-1/2 left-0 z-30 hidden h-12 w-6 -translate-y-1/2 items-center justify-center rounded-r-md border border-l-0 before:absolute before:inset-y-0 before:left-0 before:w-11 before:content-[''] focus-visible:ring-2 focus-visible:outline-none lg:flex"
+          >
+            {panelOpen ? <ChevronLeftIcon size={16} /> : <ChevronRightIcon size={16} />}
+          </button>
+        </div>
+
+        {/* 한 곳의 전화 카드 — 모바일은 지도 아래에 붙고 768 부터 지도 왼쪽 아래에 뜬다 */}
+        {(waiting || problem !== null || carded !== null) && (
+          <div
+            className={cn(
+              'bg-bg max-h-[45dvh] shrink-0 overflow-y-auto px-5 pt-4 pb-5 md:absolute md:bottom-10 md:left-10 md:z-30 md:max-h-none md:w-100 md:rounded-xl',
+              // 768 부터는 로딩·빈 화면을 목록 칸이 말한다
+              carded === null && 'md:hidden',
+            )}
+          >
+            {waiting ? (
+              <FeatureSkeleton />
+            ) : carded === null ? (
+              problem
+            ) : (
+              <FacilityFeature
+                facility={carded}
+                showDistance={board.showDistance}
+                compact
+                now={now}
+              />
+            )}
+          </div>
+        )}
+      </div>
     </div>
   )
 }
 
 /**
- * 패널·시트 안의 본문 — 로딩 / 오류 / 0건 두 갈래 / 목록.
- *
- * **패널과 시트가 같은 함수를 쓴다.** 두 곳에 같은 분기를 쓰면 한쪽만 고쳐진다.
+ * 목록을 그릴 수 없는 네 갈래: 조회 실패 · 지도 안에 없음 · 조건에 걸려 없음.
+ * 셋을 가르는 까닭은 할 일이 다르기 때문이다 — 다시 시도, 넓히기, 조건 풀기.
  */
-function PanelBody({
+function PanelProblem({
   board,
   inBounds,
-  visible,
-  selectedId,
-  onSelect,
+  radius,
 }: {
   board: ReturnType<typeof useEmergencyBoard>
   inBounds: NearbyFacilityItem[]
-  visible: NearbyFacilityItem[]
-  selectedId: string | null
-  onSelect: (id: string) => void
+  radius: number
 }) {
-  // 좌표를 기다리는 동안에도 로딩이다 — 조회는 아직 시작도 못 했다
-  if (board.position === null || board.query.isPending) return <EmergencyMapSkeleton />
-
   if (board.query.error !== null || board.query.data === undefined) {
     return (
       <ErrorState
         title={messages.emergency.errorTitle}
         description={messages.common.temporaryErrorDescription}
         onRetry={() => void board.query.refetch()}
-        inset="panel"
+        flush
       />
     )
   }
 
-  /*
-    **0건을 두 갈래로 가른다.**
-     - 영역 안이 비었다 → 지도를 조회 범위 밖으로 옮긴 것이다. 반경이 답이다
-     - 영역 안은 있는데 필터로 0 이 됐다 → 무엇을 끄면 몇 개인지 세어 준다
-  */
   if (inBounds.length === 0) {
     return (
       <EmptyState
         title={messages.map.emptyInView}
         description={messages.emergency.emptyInViewDescription}
         action={
-          board.canWiden ? (
-            <Button variant="secondary" onClick={board.widenRadius}>
-              {messages.emergency.widenRadius}
-            </Button>
-          ) : undefined
+          board.canWiden ? <WidenButton radius={radius} onClick={board.widenRadius} /> : undefined
         }
-        inset="panel"
+        flush
       />
     )
   }
 
-  if (visible.length === 0) {
-    const options = reliefs(inBounds, board.filters)
-
-    /* 무엇으로 찾았는지 되돌려 준다 (#584) — `EmergencySection` 의 0건과 같은 규칙이다 */
-    const title =
-      board.filters.keyword === null
-        ? messages.emergency.narrowedTitle
-        : fillTemplate(messages.emergency.searchNarrowedTitle, { keyword: board.filters.keyword })
-
-    /* 잘린 목록에서 "없어요" 를 확언하지 않는다 — `EmergencySection` 과 같은 규칙 (#584) */
-    const truncated = board.query.data !== undefined && !countsAreComplete(board.query.data)
-
-    return (
-      <div className="flex flex-col items-start gap-2 px-4 py-6">
-        <h3 className="text-title-2 text-fg font-semibold">{title}</h3>
-
-        {truncated && board.filters.keyword !== null && (
-          <p className="text-body-2 text-fg-muted break-keep">
-            {messages.emergency.searchTruncatedNote}
-          </p>
-        )}
-
-        <div className="mt-1 flex flex-wrap gap-2">
-          {options.map((option) => (
-            <Button
-              key={option.kind}
-              variant="secondary"
-              onClick={() => board.setFilters(option.next)}
-            >
-              {reliefLabel(option)}
-            </Button>
-          ))}
-        </div>
-      </div>
-    )
-  }
-
   return (
-    <EmergencyMapPanel
-      facilities={visible}
-      selectedId={selectedId}
-      onSelect={onSelect}
-      showDistance={board.showDistance}
-    />
-  )
-}
-
-/**
- * 위치를 못 얻었을 때. **목록을 지우지 않고 그 위에 얹는다.**
- *
- * **이 블록의 높이는 모바일 시트에서 load-bearing 이다.** 375px 시트 `mid` 단계는
- * 스크롤 영역이 204px 뿐이고, 첫 시설 행(183px, 52px 전화 버튼이 117px 지점에서
- * 끝난다)이 첫 화면에 보이려면 이 블록이 109px 을 넘으면 안 된다. **한 줄로 줄여도
- * (B2) 부족했다** — 문구 한 줄(~22px) 아래에 다시 시도 링크가 `h-11` 블록으로 자기
- * 줄을 새로 차지해 안내문 전체가 70px(문구 22 + 링크 44 + 사이 여백)이 됐고, 바깥
- * `py-3` 테두리(24+1)를 더하면 95px — 부족분 8px 이 바로 저 전화 버튼을 시트
- * 스크롤 영역 밖으로 8px 밀어낸다. **그래서 지금은 링크를 별도 줄이 아니라 문장
- * 안의 인라인 단어로 넣는다** — `<p>` 하나에 안내문과 링크를 같은 텍스트 흐름으로
- * 넣어 두 줄(문구가 길면)로만 접히게 한다(줄당 `text-body-2` 라인하이트 22px, 총
- * ~44px). **다음에 이 블록에 줄을 하나라도 더 얹으면(문구를 늘리거나 링크를 다시
- * 별도 줄로 뺴면) 저 전화 버튼이 다시 화면 밖으로 밀려난다** — 이 doc-comment 를
- * 먼저 갱신할 것.
- *
- * **네 갈래를 여전히 가른다.** `unsupported` · `outside` 는 다시 시도해도 답이 같아
- * 링크 자체를 두지 않는다 — 버튼을 눈에 덜 띄게 줄인 것이 아니라 아예 없다.
- *
- * **링크가 문장 줄 안에 있어도 누르는 자리를 44 로 지킨다** (§7 하한이 아니라 이 자리의 선택이다 · #883).
- * 글자 크기를 줄이거나 링크를 별도 블록으로 빼서 맞추지 않는다 — `py-3`(상하 각
- * 12px)로 히트 영역을 키우고, 그만큼을 `-my-3` 음수 마진으로 되돌려 문단의 줄
- * 높이(레이아웃)에는 반영되지 않게 한다. `text-body-2` 라인하이트가 22px이므로
- * 히트 박스는 22 + 24 = **46px** — 링크가 문장 한가운데 있어도 44 를 넘는다. 패딩(히트 영역)과 마진(줄 높이 상쇄)은 서로 다른 역할이라 하나가 없으면
- * 이 트릭이 성립하지 않는다.
- */
-export function PositionNotice({
-  reason,
-  onRetry,
-}: {
-  reason: NonNullable<ReturnType<typeof useEmergencyBoard>['fallback']>
-  onRetry: () => void
-}) {
-  const text =
-    reason === 'denied'
-      ? messages.emergency.positionDenied
-      : reason === 'unsupported'
-        ? messages.emergency.positionUnsupported
-        : reason === 'outside'
-          ? messages.emergency.positionOutside
-          : messages.emergency.positionTimeout
-
-  // **다시 시도할 것이 없는 두 갈래에는 링크를 두지 않는다.** 미지원 브라우저는
-  // 눌러도 같은 답이고, 제주 밖은 좌표를 이미 정확히 받은 상태다.
-  const canRetry = reason !== 'unsupported' && reason !== 'outside'
-
-  return (
-    <p className="text-body-2 text-fg break-keep">
-      {text}
-      {canRetry && (
-        <>
-          {' '}
-          <button
-            type="button"
-            onClick={onRetry}
-            className={cn(
-              // `text-link` 는 DESIGN.md 가 "링크 · 인라인 액션" 으로 정의한 토큰이다 —
-              // 이 자리(문장 안의 인라인 다시 시도)가 정확히 그 용도다
-              'text-link hover:text-link-hover rounded-md font-semibold',
-              'focus-visible:ring-brand-500 focus-visible:ring-2 focus-visible:outline-none',
-              // 누르는 자리 44 를 만들되(py-3 = 상하 12px) 줄 높이에는 남기지 않는다
-              // (-my-3 로 그만큼 되돌린다) — 위 doc-comment 의 46px 계산 참고
-              '-my-3 px-1 py-3',
-            )}
-          >
-            {messages.emergency.retryPosition}
-          </button>
-        </>
-      )}
-    </p>
+    <div className="-mx-6 md:mx-0">
+      <EmptyResult
+        all={inBounds}
+        filters={board.filters}
+        radius={radius}
+        truncated={!countsAreComplete(board.query.data)}
+        onFiltersChange={board.setFilters}
+        onWidenRadius={board.widenRadius}
+        canWiden={board.canWiden}
+        inset="card"
+        headingLevel={2}
+      />
+    </div>
   )
 }
 

@@ -4,28 +4,56 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 
 import {
+  arrangeFacilities,
   EmergencySection,
   type EmergencySectionProps,
+  EmergencySource,
+  narrowedTitle,
 } from '@/features/emergency/emergency-section'
+import { formatDistance } from '@/lib/format/distance'
 import { messages } from '@/lib/messages'
+import { widen } from '@/lib/url/emergency-filters'
 import { facility } from '@/test/fixtures/emergency'
 import { DEFAULT_FACILITY_FILTERS, type FacilityFilters } from '@/types/emergency'
 
 /**
  * **아무 축도 걸지 않은 상태** — `DEFAULT_FACILITY_FILTERS` 가 아니다 (#654 E-3).
  *
- * 기본값은 이제 `openNowOnly: true` 라 `openNow !== true` 인 곳이 목록에서 빠진다.
+ * 기본값은 `type: 'ANIMAL_HOSPITAL'` · `openNowOnly: true` 라 `openNow !== true` 인 곳이 목록에서 빠진다.
  * 이 파일이 재는 것은 **행이 무엇을 그리는가**(상태 배지 3상태 · 운영시간 · 전화)이고,
  * 그 단언에 기본 필터를 걸면 재려는 행이 아예 렌더되지 않는다. 거르기 자체는
  * `facility-filters.test.ts` 가 잰다. 기본값이 거른다는 사실만 아래에서 따로 잰다.
  */
-const SHOW_ALL: FacilityFilters = { ...DEFAULT_FACILITY_FILTERS, openNowOnly: false }
+const SHOW_ALL: FacilityFilters = {
+  ...DEFAULT_FACILITY_FILTERS,
+  type: null,
+  openNowOnly: false,
+}
+
+/**
+ * 문 연 첫 곳은 큰 칸(`FacilityFeature`)이 가져가 이 섹션에 서지 않는다. 행을 재려면
+ * 그 자리를 채울 곳을 맨 앞에 하나 둔다.
+ */
+const LEAD = facility({ facilityId: 'lead', name: '맨앞병원' })
+
+const widenLabel = (radius: number) =>
+  messages.emergency.widenRadius.replace('{radius}', formatDistance(widen(radius)))
+
+function listOf(...facilities: ReturnType<typeof facility>[]) {
+  return {
+    facilities: [LEAD, ...facilities],
+    totalCount: facilities.length + 1,
+    radius: 10_000,
+    open24Only: false,
+    providerName: '출처',
+  }
+}
 
 function render(overrides: Partial<EmergencySectionProps> = {}) {
   const props: EmergencySectionProps = {
     result: {
-      facilities: [facility()],
-      totalCount: 1,
+      facilities: [LEAD, facility()],
+      totalCount: 2,
       radius: 10_000,
       open24Only: false,
       providerName: '한국문화정보원 반려동물 동반 가능 문화시설 위치 데이터',
@@ -63,8 +91,8 @@ describe('EmergencySection — 상태 배타성', () => {
 
     expect(markup).not.toContain('w-20')
     expect(markup).not.toContain('w-28')
-    // 행 셋 × 버튼 둘(전화·길찾기) 여섯 자리만 rounded-md 다 — 칩이 섞이면 수가 는다 (#603)
-    expect(markup.match(/rounded-md/g)?.length ?? 0).toBe(6)
+    // 행 여섯 × 원 버튼 둘(길찾기·전화) 자리만 둥글다 — 칩이 섞이면 수가 는다 (#603)
+    expect(markup.match(/rounded-full/g)?.length ?? 0).toBe(12)
   })
 
   it('오류에서는 재시도를 준다', () => {
@@ -81,33 +109,20 @@ describe('EmergencySection — openNow 3상태 (아트보드 주석)', () => {
   })
 
   it('false 면 영업 시간 아님', () => {
-    const markup = render({
-      result: {
-        facilities: [facility({ openNow: false })],
-        totalCount: 1,
-        radius: 10_000,
-        open24Only: false,
-        providerName: '출처',
-      },
-    })
+    const markup = render({ result: listOf(facility({ openNow: false })) })
 
     expect(markup).toContain(messages.emergency.statusClosed)
   })
 
-  it('null 은 "닫힘" 이 아니라 점선 "확인 필요" 다', () => {
+  it('null 은 "닫힘" 이 아니라 색 없는 "확인 필요" 다', () => {
     const markup = render({
-      result: {
-        facilities: [facility({ openNow: null, operatingHoursKnown: false })],
-        totalCount: 1,
-        radius: 10_000,
-        open24Only: false,
-        providerName: '출처',
-      },
+      result: listOf(facility({ open24: false, openNow: null, operatingHoursKnown: false })),
     })
 
     expect(markup).toContain(messages.emergency.statusUnknown)
-    expect(markup).toContain('border-dashed')
     expect(markup).not.toContain(messages.emergency.statusClosed)
+    expect(markup).not.toContain(messages.emergency.statusOpen)
+    expect(markup).not.toMatch(/status-(open|closed)-/)
   })
 
   /*
@@ -125,19 +140,11 @@ describe('EmergencySection — openNow 3상태 (아트보드 주석)', () => {
   })
 
   it('진료중은 초록, 영업 시간 아님은 빨강이다 (#598)', () => {
-    expect(render()).toContain('bg-status-open-100')
+    expect(render()).toContain('text-status-open-700')
 
-    const closed = render({
-      result: {
-        facilities: [facility({ openNow: false })],
-        totalCount: 1,
-        radius: 10_000,
-        open24Only: false,
-        providerName: '출처',
-      },
-    })
+    const closed = render({ result: listOf(facility({ openNow: false })) })
 
-    expect(closed).toContain('bg-status-closed-100')
+    expect(closed).toContain('text-status-closed-700')
   })
 })
 
@@ -149,13 +156,7 @@ describe('EmergencySection — 운영시간·전화', () => {
   */
   it('요약을 세우지 못하면 진료시간 원문을 그대로 렌더한다', () => {
     const markup = render({
-      result: {
-        facilities: [facility({ open24: false, openNow: null })],
-        totalCount: 1,
-        radius: 10_000,
-        open24Only: false,
-        providerName: '출처',
-      },
+      result: listOf(facility({ open24: false, openNow: null })),
     })
 
     expect(markup).toContain('월~금 09:00~19:00, 토 09:00~13:00')
@@ -163,33 +164,19 @@ describe('EmergencySection — 운영시간·전화', () => {
 
   it('operatingHoursKnown 이 false 면 등록돼 있지 않다고 말한다', () => {
     const markup = render({
-      result: {
-        facilities: [facility({ operatingHoursKnown: false, operatingHours: null, openNow: null })],
-        totalCount: 1,
-        radius: 10_000,
-        open24Only: false,
-        providerName: '출처',
-      },
+      result: listOf(facility({ operatingHoursKnown: false, operatingHours: null, openNow: null })),
     })
 
     expect(markup).toContain(messages.emergency.hoursUnknown)
   })
 
   it('tel 이 없어도 버튼 자리를 비우지 않고 이유를 준다', () => {
-    const markup = render({
-      result: {
-        facilities: [facility({ tel: null })],
-        totalCount: 1,
-        radius: 10_000,
-        open24Only: false,
-        providerName: '출처',
-      },
-    })
+    const markup = render({ result: listOf(facility({ tel: null })) })
 
     expect(markup).toContain(messages.emergency.telMissing)
     expect(markup).not.toContain('href="tel:')
-    // 자리는 남는다 — 사라지면 "화면이 깨졌다" 로 읽힌다 (52 · 글자 붙음, #1406)
-    expect(markup).toContain('size-13')
+    // 자리는 남는다 — 사라지면 "화면이 깨졌다" 로 읽힌다
+    expect(markup).toMatch(/<span aria-hidden="true" class="[^"]*size-11\.5[^"]*rounded-full/)
   })
 })
 
@@ -234,7 +221,7 @@ describe('EmergencySection — 기준과 거리', () => {
     const markup = render({ basis: 'jeju' })
 
     expect(markup).not.toContain(messages.emergency.positionDenied)
-    expect(markup).not.toContain(messages.emergency.retryPosition)
+    expect(markup).not.toContain('현재 위치로 다시 찾기')
     expect(markup).not.toContain(messages.emergency.locateCta)
   })
 })
@@ -258,7 +245,9 @@ describe('EmergencySection — 결과 없음', () => {
       filters: { ...DEFAULT_FACILITY_FILTERS, openNowOnly: true },
     })
 
-    expect(markup).toContain(messages.emergency.narrowedTitle)
+    expect(markup).toContain(
+      narrowedTitle({ ...DEFAULT_FACILITY_FILTERS, openNowOnly: true }, 10_000),
+    )
     expect(markup).toContain(messages.emergency.reliefOpenNow.replace('{n}', '1'))
   })
 
@@ -314,7 +303,7 @@ describe('EmergencySection — 결과 없음', () => {
     expect(markup).not.toContain(messages.emergency.searchTruncatedNote)
   })
 
-  it('검색어가 없으면 0건 제목은 그대로다', () => {
+  it('검색어가 없으면 0건 제목이 켜 둔 조건(지금 진료중)을 되돌려 말한다', () => {
     const markup = render({
       result: {
         ...two,
@@ -324,7 +313,11 @@ describe('EmergencySection — 결과 없음', () => {
       filters: { ...DEFAULT_FACILITY_FILTERS, openNowOnly: true },
     })
 
-    expect(markup).toContain(messages.emergency.narrowedTitle)
+    expect(markup).toContain(
+      messages.emergency.narrowedTitleOpenNow
+        .replace('{radius}', '10km')
+        .replace('{noun}', messages.emergency.listNoun.ANIMAL_HOSPITAL),
+    )
   })
 
   it('조건을 켜지 않았는데 0건이면 반경 문제로 안내한다', () => {
@@ -333,7 +326,7 @@ describe('EmergencySection — 결과 없음', () => {
     })
 
     expect(markup).toContain(messages.emergency.emptyTitle)
-    expect(markup).toContain(messages.emergency.widenRadius)
+    expect(markup).toContain(widenLabel(10_000))
   })
 
   it('반경 상한이면 넓히기 버튼을 주지 않는다', () => {
@@ -343,7 +336,7 @@ describe('EmergencySection — 결과 없음', () => {
     })
 
     expect(markup).toContain(messages.emergency.emptyTitle)
-    expect(markup).not.toContain(messages.emergency.widenRadius)
+    expect(markup).not.toContain('넓히기')
   })
 })
 
@@ -357,17 +350,11 @@ describe('EmergencySection — 결과 없음', () => {
 describe('EmergencySection — 유형 표기', () => {
   it('목록 행의 유형 표기는 서버 name 을 계속 쓴다', () => {
     const markup = render({
-      result: {
-        facilities: [
-          facility({
-            facilityType: { code: 'ANIMAL_PHARMACY', name: '동물약국', description: null },
-          }),
-        ],
-        totalCount: 1,
-        radius: 10_000,
-        open24Only: false,
-        providerName: '출처',
-      },
+      result: listOf(
+        facility({
+          facilityType: { code: 'ANIMAL_PHARMACY', name: '동물약국', description: null },
+        }),
+      ),
     })
 
     expect(markup).toContain('동물약국')
@@ -376,40 +363,28 @@ describe('EmergencySection — 유형 표기', () => {
 })
 
 /*
-  **3층 표면** (`DESIGN.md §0`, #460). 이 섹션은 목록 갈래에서 `Surface`(L1) 안에 담기고,
-  지도 SDK 폴백에서는 카드 없는 페이지에 그대로 선다. 인셋은 담는 곳이 정한다 (`inset.ts`).
+  목록 갈래는 본문 폭 안에, 지도 SDK 폴백은 카드 없는 페이지에 그대로 선다. 인셋은
+  담는 곳이 정한다 (`lib/ui/inset.ts`).
 */
-describe('EmergencySection — 3층 표면 (#460)', () => {
-  it('기본 인셋은 card(16/20) 다 — 카드 안에서 페이지 인셋 40 을 쓰면 내용이 두 번 밀린다', () => {
+describe('EmergencySection — 인셋과 구분선', () => {
+  const EMPTY = { ...listOf(), facilities: [], totalCount: 0 }
+
+  it('기본 인셋은 card(모바일 24 · 768 이상 0) 다 — 페이지 인셋이 겹치지 않는다', () => {
     const markup = render()
 
-    expect(markup).toContain('md:px-5')
+    expect(markup).toContain('px-6 md:px-0')
     expect(markup).not.toContain('md:px-10')
   })
 
-  it('inset="main" 을 받으면 네 상태가 전부 페이지 값 40 으로 선다 — 폴백은 카드가 아니다', () => {
+  it('inset="main" 을 받으면 상태가 전부 페이지 값 40 으로 선다 — 폴백은 카드가 아니다', () => {
     const states: Partial<EmergencySectionProps>[] = [
       {},
       { loading: true },
       { errorStatus: 500, result: null },
-      {
-        result: {
-          facilities: [],
-          totalCount: 0,
-          radius: 10_000,
-          open24Only: false,
-          providerName: '출처',
-        },
-      },
+      { result: EMPTY },
       // 조건을 켜서 0건 — `reliefs` 갈래
       {
-        result: {
-          facilities: [facility({ openNow: false })],
-          totalCount: 1,
-          radius: 10_000,
-          open24Only: false,
-          providerName: '출처',
-        },
+        result: { ...EMPTY, facilities: [facility({ openNow: false })], totalCount: 1 },
         filters: { ...DEFAULT_FACILITY_FILTERS, openNowOnly: true },
       },
       // 제주 중심 폴백 — 거리 줄이 빠지는 갈래
@@ -420,7 +395,7 @@ describe('EmergencySection — 3층 표면 (#460)', () => {
       const markup = render({ ...state, inset: 'main' })
 
       expect(markup).toContain('md:px-10')
-      expect(markup).not.toContain('md:px-5')
+      expect(markup).not.toContain('md:px-0')
     }
   })
 
@@ -428,49 +403,74 @@ describe('EmergencySection — 3층 표면 (#460)', () => {
     const loading = render({ loading: true })
     const error = render({ errorStatus: 500, result: null })
     const list = render()
+    const empty = render({ result: EMPTY })
 
-    for (const markup of [loading, error, list]) expect(markup).toContain('px-4 md:px-5')
+    for (const markup of [loading, error, list, empty]) expect(markup).toContain('px-6 md:px-0')
   })
 
-  it('필터 칩이 없다 — 칩은 카드 밖 EmergencyFilterChips 의 몫이다', () => {
+  it('필터 칩이 없다 — 칩은 섹션 밖 EmergencyFilterChips 의 몫이다', () => {
     const markup = render()
 
     expect(markup).not.toContain(`${messages.emergency.typeAll} 1`)
     expect(markup).not.toContain('aria-pressed')
   })
 
-  /*
-    2a 의 8px `Band` 는 카드 안에서 각진 불투명 면이 되어 radius 12 모서리를 덮는다(§0).
-    출처 줄은 1px 위 선으로 갈린다.
-  */
-  it('Band 가 없고 출처 줄은 1px 위 선으로 갈린다', () => {
-    const markup = render()
-
-    expect(markup).not.toContain('bg-band h-2')
-    expect(markup).toMatch(/border-t[^"]*"[^>]*>[^<]*한국문화정보원/)
-  })
-
-  /*
-    구분선 규약은 행이 아니라 목록이 갖는다 (#439 `SurfaceList`). React 가 임의 variant 를
-    `[&amp;&gt;li+li]` 로 이스케이프한다 — 소스 문자열이 아니라 렌더 결과를 본다.
-  */
-  it('행 사이 선은 SurfaceList 가 긋고 행은 스스로 border-b 를 갖지 않는다', () => {
+  it('행 사이 선은 목록이 긋고 행은 스스로 border-b 를 갖지 않는다', () => {
     const markup = render({
-      result: {
-        facilities: [facility({ facilityId: '1' }), facility({ facilityId: '2' })],
-        totalCount: 2,
-        radius: 10_000,
-        open24Only: false,
-        providerName: '출처',
-      },
+      result: listOf(facility({ facilityId: '1' }), facility({ facilityId: '2' })),
     })
 
-    expect(markup).toContain('[&amp;&gt;li+li]:border-t')
+    expect(markup).toMatch(/<ul class="[^"]*border-t/)
     expect(markup).not.toMatch(/<li[^>]*border-b/)
   })
 
-  it('스켈레톤도 같은 목록 규약을 쓴다 — 데이터가 오는 순간 선이 뛰지 않는다', () => {
-    expect(render({ loading: true })).toContain('[&amp;&gt;li+li]:border-t')
+  it('스켈레톤도 목록과 같은 칸 나눔을 쓴다', () => {
+    const grid = 'md:grid md:grid-cols-2 md:gap-x-10'
+
+    expect(render({ loading: true })).toContain(grid)
+    expect(render()).toContain(grid)
+  })
+})
+
+describe('EmergencySection — 맨 앞 한 곳과 출처', () => {
+  const now = new Date(2026, 8, 16, 12)
+
+  it('문 연 첫 곳은 큰 칸이 갖고 목록에는 다시 서지 않는다', () => {
+    const { featured, rest } = arrangeFacilities([LEAD, facility()], SHOW_ALL, 'current', now)
+
+    expect(featured?.facilityId).toBe('lead')
+    expect(rest.map((item) => item.facilityId)).toEqual([facility().facilityId])
+    expect(render()).not.toContain('맨앞병원')
+  })
+
+  it('문 연 곳이 없으면 큰 칸을 세우지 않는다 — 닫힌 곳으로 보내지 않는다', () => {
+    const { featured } = arrangeFacilities(
+      [facility({ openNow: false }), facility({ facilityId: '2', openNow: null })],
+      SHOW_ALL,
+      'current',
+      now,
+    )
+
+    expect(featured).toBeNull()
+  })
+
+  it('한 곳뿐이면 목록 자리에 그 사실을 말한다', () => {
+    const markup = render({ result: { ...listOf(), totalCount: 1 } })
+
+    expect(markup).toContain(messages.emergency.listOnlyOne)
+    expect(markup).not.toContain('<ul')
+  })
+
+  it('출처 줄은 24시간 데이터의 한계와 제공처를 함께 적는다', () => {
+    const markup = renderToStaticMarkup(
+      createElement(EmergencySource, {
+        providerName: '한국문화정보원',
+        open24Note: messages.emergency.open24NoteUnknown,
+      }),
+    )
+
+    expect(markup).toContain(messages.emergency.open24NoteUnknown)
+    expect(markup).toContain('한국문화정보원')
   })
 })
 
@@ -503,7 +503,10 @@ describe('EmergencySection — 기본이 지금 진료중이다 (#654 E-3)', () 
   }
 
   it('기본 조건에서는 진료중만 남는다 — 판정할 수 없는 곳도 함께 빠진다', () => {
-    const markup = render({ result: MIXED, filters: DEFAULT_FACILITY_FILTERS })
+    const markup = render({
+      result: { ...MIXED, facilities: [LEAD, ...MIXED.facilities], totalCount: 4 },
+      filters: DEFAULT_FACILITY_FILTERS,
+    })
 
     expect(markup).toContain('지금여는병원')
     expect(markup).not.toContain('문닫은병원')
@@ -511,7 +514,10 @@ describe('EmergencySection — 기본이 지금 진료중이다 (#654 E-3)', () 
   })
 
   it('끄면 전부 돌아온다', () => {
-    const markup = render({ result: MIXED, filters: SHOW_ALL })
+    const markup = render({
+      result: { ...MIXED, facilities: [LEAD, ...MIXED.facilities], totalCount: 4 },
+      filters: SHOW_ALL,
+    })
 
     expect(markup).toContain('문닫은병원')
     expect(markup).toContain('확인필요병원')
