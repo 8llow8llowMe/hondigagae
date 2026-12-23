@@ -6,7 +6,6 @@ import { BottomSheet } from '@/components/bottom-sheet'
 import { Button } from '@/components/button'
 import { Chip, ChipGroup } from '@/components/chip'
 import { ScrollRailArrows, useScrollRail } from '@/components/scroll-rail'
-import { PetSwitcherSlot } from '@/features/nav/pet-switcher-slot'
 import { useSelectedPet } from '@/features/nav/use-selected-pet'
 import {
   PLACE_KIND_FILTER_ORDER,
@@ -59,24 +58,15 @@ import type { PlaceFilters } from '@/types/place'
  * `replace` 하면 `?place=` 가 떨어져 옆 미리보기가 이유 없이 닫힌다.
  *
  * "더 있다" 신호(fade 마스크 + 원형 화살표)는 홈 · 긴급 · 목록 칩 줄과 같은 `ScrollRail` 이다.
- *
- * **`petSwitch` 를 켜면 `필터` 뒤에 반려견 칩이 선다** (#1301, 장소-반려견칩-세부명세). 판정 · 체구 필터가 쓰는
- * 반려견을 판정이 쓰이는 자리에서 바꾼다 — 지도 아일랜드는 띠 헤더(스위처)를 걷어서(#1300) 다른 바꿀 곳이 없다.
  */
 export function PlaceMapFilterBar({
   filters,
-  /** 미로그인이면 반려견 목록을 조회하지 않는다 — 크기 축 컨트롤 · 반려견 칩이 빠진다 (#200) */
+  /** 미로그인이면 반려견 목록을 조회하지 않는다 — 크기 축 컨트롤이 빠진다 (#200) */
   authed,
-  /**
-   * `필터` 뒤 반려견 칩. **기본 끔** — `PlaceMapView` 가 `island` 일 때만 켠다(`petSwitch={island}`). 칩이 필요한
-   * 곳 = 띠 헤더 스위처가 걷힌 곳이라 같은 조건 하나로 묶으면 스위처와 칩이 한 화면에 둘 서지 않는다 (D1-2)
-   */
-  petSwitch = false,
   className,
 }: {
   filters: PlaceFilters
   authed: boolean
-  petSwitch?: boolean
   className?: string
 }) {
   const { apply, reset, defaults } = usePlaceFilterNav()
@@ -107,21 +97,12 @@ export function PlaceMapFilterBar({
 
   const rail = useScrollRail<HTMLDivElement>()
 
-  // 미로그인에는 반려견 목록을 조회하지 않는다 — 칩도 없다 (D5)
-  const showPetSwitch = petSwitch && authed
-
   return (
     <div className={cn('flex min-w-0 items-center gap-1.5', className)}>
       <PlaceMapFilterButton count={sheetCount} expanded={sheetOpen} onSelect={openSheet} />
 
       {/* `필터` 는 값을 고르는 칩이 아니라 시트를 여는 버튼이라 칩 줄과 갈라 보인다 (D1-2 구분선) */}
       <span aria-hidden className="bg-border h-5 w-px shrink-0" />
-
-      {/*
-        반려견 칩은 **스크롤러 밖 고정**이다 (#1301 D1-2 · #1314 D8-1) — `overflow-x-auto` 안이면 메뉴 팝오버가 세로까지
-        잘리고, 칩이 레일과 함께 밀려 사라진다. 고정이라 메뉴 · `menuPlacement` 가 한 글자도 바뀌지 않는다.
-      */}
-      {showPetSwitch && <PetSwitcherSlot variant="chip" />}
 
       {/*
         `.scroll-rail`(globals.css)이 화살표를 앉히는 기준면이고 **스크롤러 자신이 flex 컨테이너**다 — 바깥 div 를

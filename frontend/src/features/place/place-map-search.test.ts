@@ -19,10 +19,10 @@ const addPlaceView = source('src/features/plan/plan-add-place-view.tsx')
 
 /**
  * 지도 위 떠 있는 줄 — 좌측 패널(`map-panel-width`)이 시작되기 전까지.
- * 세로 자리(`top-5 lg:top-6` · 아일랜드 `top-17`)는 갈래라 앵커에 넣지 않는다 — 아래 `조작 줄의 세로 자리`가 잰다.
+ * 담기 지도의 배치다. `/places` 는 `PlaceMapBoard` 가 제목 아래에 검색을 둔다.
  */
 const overlay = mapView.slice(
-  mapView.indexOf("'pointer-events-none absolute inset-x-0 z-30'"),
+  mapView.indexOf('pointer-events-none absolute inset-x-0 top-5 z-30 lg:top-6'),
   mapView.indexOf('map-panel-width'),
 )
 const panel = mapView.slice(mapView.indexOf('map-panel-width'))
@@ -180,45 +180,14 @@ describe('머리가 있는 화면의 검색 자리 (#1012)', () => {
     const column = mapView.indexOf('{hasHead && (\n        <div')
 
     expect(column).toBeGreaterThan(-1)
-    expect(column).toBeLessThan(mapView.indexOf('<ViewToggle'))
-    expect(column).toBeLessThan(mapView.indexOf('<MapSheet'))
+    expect(column).toBeLessThan(mapView.indexOf('<ViewToggle', column))
+    expect(mapView.indexOf('<ViewToggle')).toBeGreaterThan(column)
+    expect(column).toBeLessThan(mapView.lastIndexOf('<MapSheet'))
   })
 
   it('null·false 도 머리 없음으로 가른다 — `head={조건 && …}` 가 빈 래퍼를 만들지 않게', () => {
     expect(mapView).toContain(
       'const hasHead = head !== undefined && head !== null && head !== false',
     )
-  })
-})
-
-/*
-  **조작 줄의 세로 자리는 두 갈래다** — 이슈 #1287 → #1300 (`지도-아일랜드알약-정리-세부명세.md` D2-1 · D3-3).
-
-  `/places` 지도(아일랜드)는 1024 이상에서 알약(위 8 · 높이 48) 아래 12 — **y 68**(`lg:top-17`), 그 아래는 **y 8**
-  (`top-2`)이다 — <768 은 띠도 알약도 없고, 768–1023 은 흰 띠가 서고 지도가 그 아래부터다(#1409).
-  헤더 띠가 있는 지도(담기)는 띠 아래 20 · 24(`top-5 lg:top-6`) 그대로다 — 끄면 한 글자도 다르지 않다.
-*/
-describe('조작 줄의 세로 자리 (#1287 · #1300)', () => {
-  const rowStart = mapView.indexOf("'pointer-events-none absolute inset-x-0 z-30'")
-  const row = mapView.slice(rowStart, mapView.indexOf(')}', rowStart))
-
-  it('아일랜드 갈래는 <1024 top-2(8) · ≥1024 top-17(68) 이다 — md 에서 갈리지 않는다 (#1409)', () => {
-    expect(row).toContain("island ? 'top-2 lg:top-17' : 'top-5 lg:top-6'")
-    expect(row).not.toMatch(/island \? '[^']*md:/)
-  })
-
-  it('기본 갈래(헤더 띠가 있는 지도)는 top-5 · lg:top-6 그대로다', () => {
-    expect(row).toMatch(/: 'top-5 lg:top-6'/)
-  })
-
-  it('/places 만 아일랜드를 켜고 담기 지도는 켜지 않는다', () => {
-    const tag = listPage.slice(
-      listPage.indexOf('<PlaceMapView'),
-      listPage.indexOf('/>', listPage.indexOf('<PlaceMapView')),
-    )
-    expect(tag).toMatch(/\bisland\b/)
-
-    // 담기 화면 코드(주석 제외) 어디에도 `island` 가 없다 — 머리 카드가 로고 띠와 자리가 겹친다(명세 D7-3)
-    expect(addPlaceView).not.toMatch(/\bisland\b/)
   })
 })

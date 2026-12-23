@@ -22,11 +22,12 @@ export function placeMetaLine(
   addr1: string | null,
   indoor: boolean | null,
   distanceMeters: number | null = null,
+  separator: ' · ' | ', ' = ' · ',
 ): string | null {
   const distance = distanceMeters === null ? null : formatDistance(distanceMeters)
   const parts = [shortAddress(addr1), indoorLabel(indoor), distance].filter(
     (part): part is string => part !== null && part !== '',
   )
 
-  return parts.length === 0 ? null : parts.join(' · ')
+  return parts.length === 0 ? null : parts.join(separator)
 }

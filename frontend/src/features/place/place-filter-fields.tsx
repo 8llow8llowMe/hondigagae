@@ -10,6 +10,7 @@ import {
   SIGUNGU_LABEL,
   withPlaceKind,
 } from '@/features/place/filter-labels'
+import { FilterTile, FilterTiles } from '@/features/place/filter-tile'
 import { messages } from '@/lib/messages'
 import { isPetSizeCode } from '@/lib/pet/form'
 import { toPlaceFilterWeight } from '@/lib/pet/weight'
@@ -214,6 +215,54 @@ export function IndoorField({ filters, onChange }: FieldProps) {
         {messages.place.filterIndoorUnknownNote}
       </p>
     </>
+  )
+}
+
+/**
+ * 시트 안의 유형 · 지역. 레일(`ContentTypeField` · `RegionField`)과 값 · 순서가 같고 모양만
+ * 타일이다 — 시트는 좁고 이름이 짧아 세 칸으로 세우면 스크롤 없이 다 보인다.
+ */
+export function ContentTypeTiles({ filters, onChange }: FieldProps) {
+  return (
+    <FilterTiles label={messages.place.filterContentTypeLabel} columns={3}>
+      <FilterTile
+        selected={placeKindOf(filters) === null}
+        onSelect={() => onChange(withPlaceKind(filters, null))}
+      >
+        {messages.place.filterAll}
+      </FilterTile>
+      {PLACE_KIND_FILTER_ORDER.map((option) => (
+        <FilterTile
+          key={option}
+          selected={placeKindOf(filters) === option}
+          onSelect={() => onChange(withPlaceKind(filters, option))}
+        >
+          {PLACE_KIND_LABEL[option]}
+        </FilterTile>
+      ))}
+    </FilterTiles>
+  )
+}
+
+export function RegionTiles({ filters, onChange }: FieldProps) {
+  return (
+    <FilterTiles label={messages.place.filterRegionLabel}>
+      <FilterTile
+        selected={filters.sigunguCode === null}
+        onSelect={() => onChange({ ...filters, sigunguCode: null })}
+      >
+        {messages.place.filterRegionAll}
+      </FilterTile>
+      {SIGUNGU_CODES.map((code) => (
+        <FilterTile
+          key={code}
+          selected={filters.sigunguCode === code}
+          onSelect={() => onChange({ ...filters, sigunguCode: code })}
+        >
+          {SIGUNGU_LABEL[code]}
+        </FilterTile>
+      ))}
+    </FilterTiles>
   )
 }
 

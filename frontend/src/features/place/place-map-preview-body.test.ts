@@ -155,10 +155,10 @@ describe('PlaceMapPreviewBody — ① 이름 · ② 상태 줄 · ③ 칩 (#1233
     expect(html).toContain(`<span class="sr-only"> ${placeDetail.tel}</span>`)
   })
 
-  it('동반 칩은 허용 크기까지, 실내 칩은 낱말 하나 — 판정은 칩이 아니다', () => {
+  it('동반 여부는 허용 크기까지, 실내 여부는 낱말 하나로 적는다', () => {
     const html = render()
 
-    expect(html).toContain('부분 동반 가능 · 전 견종 가능')
+    expect(html).toContain('부분 동반 가능, 전 견종 가능')
     expect(html).toContain(`>${messages.place.rowIndoor}</span>`)
   })
 

@@ -35,6 +35,7 @@ export function PlaceMapPanel({
   renderRowAction,
   renderRowNotice,
   detailLink = true,
+  layout = 'panel',
   className,
 }: {
   places: PlaceSummary[]
@@ -51,8 +52,14 @@ export function PlaceMapPanel({
   renderRowNotice?: ((place: PlaceSummary) => ReactNode) | undefined
   /** 행에 `상세` 링크를 둔다. 미리보기가 상세로 가는 길을 갖는 화면은 끈다 (#1267) */
   detailLink?: boolean | undefined
+  /**
+   * `page` 는 `/places` 의 지도 화면이다. 바깥 여백을 부모가 갖고, 오른쪽에는 저장 버튼 하나만
+   * 선다. `panel` 은 담기 화면처럼 지도 위에 뜬 좁은 판이다.
+   */
+  layout?: 'panel' | 'page' | undefined
   className?: string
 }) {
+  const page = layout === 'page'
   return (
     <ul className={cn('divide-border divide-y', className)}>
       {places.map((place) => {
@@ -82,13 +89,14 @@ export function PlaceMapPanel({
                 onClick={() => onSelect(place.placeId)}
                 aria-pressed={selected}
                 className={cn(
-                  'focus-visible:ring-brand-500 @container flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 text-left focus-visible:ring-2 focus-visible:-outline-offset-2 focus-visible:outline-none',
+                  'focus-visible:ring-brand-500 @container flex min-w-0 flex-1 items-center text-left focus-visible:ring-2 focus-visible:-outline-offset-2 focus-visible:outline-none',
                   // 액션 열이 없으면 오른쪽 인셋을 행이 갖는다
+                  page ? 'gap-4 py-4 pl-6 md:pl-0' : 'gap-3 py-3 pl-4',
                   !hasColumn && 'pr-4',
                 )}
               >
                 {/* `titleHref` 를 주지 않는다 — 이 버튼 안에 링크를 넣을 수 없다 */}
-                <PlaceRowContent place={place} />
+                <PlaceRowContent place={place} {...(page ? { size: 'panel' as const } : {})} />
               </button>
 
               {/*
@@ -98,7 +106,12 @@ export function PlaceMapPanel({
                 끝난다.
               */}
               {hasColumn && (
-                <div className="flex w-24 shrink-0 flex-col items-end justify-center gap-1 py-3 pr-4">
+                <div
+                  className={cn(
+                    'flex shrink-0 flex-col items-end justify-center gap-1',
+                    page ? 'pr-4 md:pr-0' : 'w-24 py-3 pr-4',
+                  )}
+                >
                   {/*
                   **`min-w-11` 이 없으면 44×44 를 못 지킨다** (#408). 낱말이 두 글자
                   12px 라 실측 폭이 28.8px 였다 — 세로만 `h-11` 로 잡고 가로를 비워 둔
