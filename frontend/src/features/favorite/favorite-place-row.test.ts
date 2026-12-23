@@ -44,6 +44,22 @@ describe('FavoritePlaceRow — 장소 찾기와 같은 카드', () => {
     expect(markup.split('관광지')).toHaveLength(2)
   })
 
+  // 이름은 tour-service `ContentType.java` 의 displayName 이다. 축제만 필터 라벨과 다르다
+  it.each([
+    ['관광지', 'tourist_spot'],
+    ['문화시설', 'culture'],
+    ['축제공연행사', 'festival'],
+    ['여행코스', 'course'],
+    ['레포츠', 'leports'],
+    ['숙박', 'lodging'],
+    ['쇼핑', 'shopping'],
+    ['음식점', 'restaurant'],
+  ])('서버 유형 이름 %s 의 그림을 찾는다', (contentTypeName, file) => {
+    expect(render({ firstImage: null, contentTypeName })).toContain(
+      `/illustrations/place-${file}.webp`,
+    )
+  })
+
   it('모르는 유형 이름이면 그림을 지어내지 않고 서버 이름을 한 번만 적는다', () => {
     const markup = render({ firstImage: null, contentTypeName: '새 유형' })
 
