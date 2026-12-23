@@ -41,7 +41,12 @@ export function MyAreaHead({
       )}
 
       {title !== undefined && (
-        <div className={cn('flex items-start justify-between gap-4', back === undefined && 'pt-6')}>
+        <div
+          className={cn(
+            'flex items-start justify-between gap-4',
+            back === undefined && 'pt-6 md:pt-3',
+          )}
+        >
           <Title
             id={titleId}
             className="text-display text-fg min-w-0 font-bold tracking-tight break-words break-keep"

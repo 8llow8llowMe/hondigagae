@@ -29,7 +29,7 @@ export function MyProfileSection({
   const hasPhoto = member.profileImageUrl !== null && member.profileImageUrl.length > 0
 
   return (
-    <div className={cn('flex items-center gap-4 pt-6 md:pt-0', INSET_CLASS.card)}>
+    <div className={cn('flex items-center gap-4 pt-6 md:pt-3', INSET_CLASS.card)}>
       {hasPhoto && <ProfileAvatar url={member.profileImageUrl} />}
       <div className="min-w-0 flex-1">
         <h2
