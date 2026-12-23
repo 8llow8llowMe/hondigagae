@@ -4,9 +4,11 @@ import { useEffect, useState } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 
 import { usePlaceFavorite } from '@/features/favorite/use-place-favorite'
+import { useWalkTimes } from '@/features/insight/use-walk-times'
 import { useSelectedPet } from '@/features/nav/use-selected-pet'
 import { PlaceDetailSection } from '@/features/place/place-detail-section'
 import { PlaceLoginPromptSheet } from '@/features/place/place-login-prompt-sheet'
+import { PlacePhotoActions } from '@/features/place/place-photo-actions'
 import { usePlaceCongestion } from '@/features/place/use-place-congestion'
 import { usePlaceDetail } from '@/features/place/use-place-detail'
 import { usePlacePlanBasis } from '@/features/place/use-place-plan-basis'
@@ -15,6 +17,7 @@ import { usePlaceWalkSafety } from '@/features/place/use-place-walk-safety'
 import { PlaceAddToPlanSheet } from '@/features/plan/place-add-to-plan-sheet'
 import { ApiError, toErrorStatus } from '@/lib/api/error'
 import { toPetCondition } from '@/lib/api/insight'
+import { toLatLng } from '@/lib/geo/coord'
 import { CONGESTION_DEFAULT_DAYS, type CongestionDays } from '@/lib/insight/congestion'
 import { writeRecentPlaceId } from '@/lib/insight/recent-place'
 import { basisPetOf, tripOfBasis } from '@/lib/place/plan-context'
@@ -95,7 +98,17 @@ export function PlaceDetailView({
   const [congestionDays, setCongestionDays] = useState<CongestionDays>(CONGESTION_DEFAULT_DAYS)
   const congestion = usePlaceCongestion(placeId, congestionDays)
 
-  const favorite = usePlaceFavorite({ placeId, authed })
+  /*
+    오늘의 시간대는 여행일을 보고 있을 때 부르지 않는다. 기준(일정 · 반려견)이 정해지기 전에
+    부르면 같은 주소를 두 번 부르게 된다.
+  */
+  const coord =
+    query.data === undefined || trip !== null || planBasis.status === 'pending'
+      ? null
+      : toLatLng({ lat: query.data.lat, lng: query.data.lng })
+  const walkTimes = useWalkTimes(coord, condition)
+
+  const favorite = usePlaceFavorite({ placeId, title: query.data?.title ?? null, authed })
 
   const [addOpen, setAddOpen] = useState(false)
   const [loginIntent, setLoginIntent] = useState<'add' | 'save' | null>(null)
@@ -160,6 +173,9 @@ export function PlaceDetailView({
           onDaysChange: setCongestionDays,
           tripDates: trip?.tripDates ?? null,
         }}
+        hourly={walkTimes.data?.hourly ?? []}
+        hourlyLoading={coord !== null && walkTimes.isPending}
+        photoActions={<PlacePhotoActions placeId={placeId} title={title} />}
         petName={basisPet?.name ?? null}
         petSizeCode={basisPet?.sizeType.code ?? null}
         petSizeName={basisPet?.sizeType.name ?? null}

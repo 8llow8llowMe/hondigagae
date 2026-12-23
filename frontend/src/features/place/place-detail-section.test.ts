@@ -105,48 +105,21 @@ describe('PlaceDetailSection — 상태 배타성', () => {
   })
 })
 
-/*
-  **진단 D-2 의 바로 그 배지다.** 390 실측에서 이름 옆 `보통`(적합도)과 혼잡도 카드의
-  `보통`(혼잡도)이 문구·폭 38.74px·tint·글자색까지 같았고, 두 배지를 가르는 단서가 화면에
-  없었다. 이 절이 그 회귀를 잠근다 (#652 · 등급배지-축라벨-세부명세 D5).
-*/
-describe('PlaceDetailSection — 이름 옆 등급 배지가 축을 밝힌다 (#652)', () => {
-  it('제목 옆 배지가 적합도 축임을 말한다', () => {
-    const markup = render()
-    const axis = messages.common.metricAxisSuitability
+/** 이름 아래 결론과 점수. 등급 두 개가 나란히 서면 무엇의 등급인지 알 수 없다 (#652) */
+describe('PlaceDetailSection — 첫 줄의 결론과 점수', () => {
+  function header(markup: string): string {
+    return markup.slice(markup.indexOf('<header'), markup.indexOf('</header>'))
+  }
 
-    /*
-      **마크업 전체에서 `적합도` 를 찾지 않는다** — 같은 화면의 판정 패널·요약 줄이 그 낱말을
-      이미 쓸 수 있어 배지에서 축이 사라져도 통과한다. `<h1>` 부터 그 다음 닫는 태그까지로
-      범위를 좁힌다 (testing-guide.md §5).
-    */
-    const nameRow = markup.slice(markup.indexOf('<h1'), markup.indexOf('</header>'))
+  it('이름 다음에 갈 수 있는지를 말하고, 점수가 무엇의 점수인지 함께 적는다', () => {
+    const head = header(render())
 
-    expect(nameRow).toContain(`>${axis} </span>`)
-    expect(nameRow).toContain(`</span>${suitabilityFixture.suitabilityLevel.name}</span>`)
+    expect(head.indexOf('갈 수 있어요')).toBeGreaterThan(head.indexOf('</h1>'))
+    expect(head).toContain(`여행 적합 ${suitabilityFixture.score}점`)
   })
 
-  /* 등급어는 서버 값 그대로다 — 축 라벨을 붙이는 것이 어휘를 다시 쓰는 일이 되면 안 된다 */
-  it('축 라벨을 붙여도 등급어는 서버 name 그대로다', () => {
-    const markup = render()
-
-    expect(markup).toContain(suitabilityFixture.suitabilityLevel.name)
-    expect(markup).not.toContain(
-      `${messages.common.metricAxisSuitability} ${suitabilityFixture.suitabilityLevel.name}`,
-    )
-  })
-
-  /* 속성 배지는 등급이 아니다 — 문구가 스스로 무엇인지 말하므로 접두어를 붙이지 않는다 */
-  it('실내 여부 미확인 배지에는 축 라벨을 붙이지 않는다', () => {
-    const markup = render({ place: { ...placeDetail, indoor: null } })
-    const badge = markup.slice(
-      markup.indexOf(messages.place.rowIndoorUnknown) - 200,
-      markup.indexOf(messages.place.rowIndoorUnknown),
-    )
-
-    expect(markup).toContain(messages.place.rowIndoorUnknown)
-    expect(badge).not.toContain(`>${messages.common.metricAxisSuitability} </span>`)
-    expect(badge).not.toContain(`>${messages.common.metricAxisCongestion} </span>`)
+  it('서버 등급 이름은 적합 근거 절에 그대로 남는다', () => {
+    expect(render()).toContain(suitabilityFixture.suitabilityLevel.name)
   })
 })
 
@@ -199,7 +172,7 @@ describe('PlaceDetailSection — nullable 섹션은 숨긴다', () => {
   it('intro / images / overview 가 없으면 해당 묶음이 렌더되지 않는다', () => {
     const markup = render({ place: placeDetailWithoutOptionalSections })
 
-    expect(markup).not.toContain(messages.place.detailSectionIntro)
+    expect(markup).not.toContain('이용 안내')
     // 소개는 제목 카드 안 문단이라 절 이름이 없다 — 본문 자체가 없는지로 본다
     expect(placeDetailWithoutOptionalSections.overview).toBeNull()
     expect(render()).toContain('제주 자연을 그대로 살린 공간이다.')
@@ -246,7 +219,7 @@ describe('PlaceDetailSection — nullable 섹션은 숨긴다', () => {
       },
     })
 
-    expect(markup).not.toContain(messages.place.detailSectionIntro)
+    expect(markup).not.toContain('이용 안내')
   })
 
   it('주소가 없으면 주소 줄을 렌더하지 않는다', () => {
@@ -264,7 +237,7 @@ describe('PlaceDetailSection — nullable 섹션은 숨긴다', () => {
   it('저작권 코드도 출처명도 없으면 출처 줄을 숨긴다', () => {
     const markup = render({ place: { ...placeDetail, cpyrhtDivCd: null, sourceName: null } })
 
-    expect(markup).not.toContain(messages.place.detailCopyrightPrefix)
+    expect(markup).not.toContain('정보 출처: 한국관광공사')
     expect(markup).not.toContain('정보 출처')
   })
 
@@ -277,24 +250,24 @@ describe('PlaceDetailSection — nullable 섹션은 숨긴다', () => {
 
 describe('PlaceDetailSection — 실내 여부 (#112)', () => {
   it('메타 줄에 실내 낱말을 붙인다', () => {
-    expect(render()).toContain(`문화시설 · ${messages.place.rowIndoor}`)
+    expect(render()).toContain(`문화시설, ${messages.place.rowIndoor}`)
   })
 
   it('야외면 야외라고 쓴다 — 서버 값을 그대로 옮긴다', () => {
     const markup = render({ place: { ...placeDetail, indoor: false } })
 
-    expect(markup).toContain(`문화시설 · ${messages.place.rowOutdoor}`)
+    expect(markup).toContain(`문화시설, ${messages.place.rowOutdoor}`)
   })
 
-  it('모르면 메타 줄에서 빼고 "미확인" 배지로 드러낸다 — 야외라고 단정하지 않는다', () => {
+  it('모르면 "미확인" 이라고 적는다 — 야외라고 단정하지 않는다', () => {
     const markup = render({ place: { ...placeDetail, indoor: null } })
 
-    expect(markup).not.toContain(`문화시설 · ${messages.place.rowOutdoor}`)
+    expect(markup).not.toContain(`문화시설, ${messages.place.rowOutdoor}`)
     // 숨기면 실내 필터에서 이 장소가 왜 사라지는지 설명할 길이 없다 (목록 행과 같은 처리)
     expect(markup).toContain(messages.place.rowIndoorUnknown)
   })
 
-  it('실내 여부를 알면 미확인 배지를 붙이지 않는다', () => {
+  it('실내 여부를 알면 미확인이라고 적지 않는다', () => {
     expect(render()).not.toContain(messages.place.rowIndoorUnknown)
   })
 })
@@ -318,7 +291,7 @@ describe('PlaceDetailSection — 분류와 정보 출처 (#112)', () => {
     // sourceName 의 "관광정보 API" 로 바꾸면 표기 의무를 만족하지 못한다
     const markup = render({ place: placeDetailFromTourApi })
 
-    expect(markup).toContain(messages.place.detailCopyrightPrefix)
+    expect(markup).toContain('정보 출처: 한국관광공사')
     expect(markup).toContain(messages.place.detailCopyrightType1)
     expect(markup).not.toContain('정보 출처: 관광정보 API')
   })
@@ -351,6 +324,8 @@ describe('PlaceDetailSection — 서버 문구를 그대로 쓴다', () => {
 
     expect(markup).toContain('새 등급')
     expect(markup).toContain(placeDetail.title)
+    // 뜻을 모르는 등급을 갈 수 있다고 단정하지 않는다
+    expect(markup.slice(0, markup.indexOf('</header>'))).not.toContain('갈 수 있어요')
   })
 })
 
@@ -380,40 +355,26 @@ describe('PlaceDetailSection — 동반 정보 없음 (#530)', () => {
   })
 })
 
-/*
-  #1226 — #1066 이 `lg` 미만에서 걷은 동반 칩을 `lg` 부터도 걷는다. 데스크톱은 칩 바로 아래
-  `반려견 동반 정보` 절이 같은 사실을 문장으로 말했다. 머리에는 실내 `모름` 배지만 남는다.
-*/
-describe('PlaceDetailSection — 머리는 동반을 말하지 않는다 (#1226)', () => {
-  /** 머리(`<header>`)만 떼어 본다 — 동반 문구는 아래 체크리스트에도 있다 */
+/** 머리의 세 줄: 동반 조건 · 시간 · 위치. 자세한 조건은 아래 동반 조건 절이 맡는다 */
+describe('PlaceDetailSection — 머리의 사실 세 줄', () => {
   function header(markup: string): string {
     return markup.slice(markup.indexOf('<header'), markup.indexOf('</header>'))
   }
 
-  it('동반 등급 · 허용 크기 칩을 어느 폭에서도 그리지 않는다', () => {
+  it('허용 크기와 동반 등급을 서버 이름 그대로 적는다', () => {
     const head = header(render())
 
-    expect(head).not.toContain(placeDetail.petAllowanceType.name)
-    expect(head).not.toContain(placeDetail.petInfo?.allowedPetSize.name ?? '')
-    expect(head).not.toContain('lg:contents')
+    expect(head).toContain(placeDetail.petInfo?.allowedPetSize.name ?? '')
+    expect(head).toContain(placeDetail.petAllowanceType.name)
   })
 
-  it('실내 여부를 모르면 모름 배지가 서고, 동반 칩은 여전히 없다', () => {
+  it('실내 여부를 모르면 머리에서도 미확인이라고 적는다', () => {
     const head = header(render({ place: { ...placeDetail, indoor: null } }))
 
     expect(head).toContain(messages.place.rowIndoorUnknown)
-    expect(head).not.toContain(placeDetail.petAllowanceType.name)
   })
 
-  it('실내 여부를 알면 태그 줄을 만들지 않는다 — 빈 줄이 gap 을 먹는다', () => {
-    const head = header(render({ place: { ...placeDetail, indoor: true } }))
-
-    expect(head).not.toContain(messages.place.rowIndoorUnknown)
-    // 배지를 감싸는 줄 자체가 없어야 한다 — 빈 `div` 가 머리의 `gap-3` 을 한 번 더 먹는다
-    expect(head).not.toContain('<div class="flex">')
-  })
-
-  it('목줄은 체크리스트 줄로 옮겨 간다 — 칩을 걷어도 사라지지 않는다', () => {
+  it('목줄은 필요할 때만 동반 조건에 선다', () => {
     const petInfo = placeDetail.petInfo
     if (petInfo === null) throw new Error('fixture 에 petInfo 가 있어야 한다')
 
@@ -537,10 +498,9 @@ describe('PlaceDetailSection — 외부 원문 처리', () => {
   it('전폭 히어로를 쓰지 않는다 — 표시 폭에 상한이 있다', () => {
     const markup = render()
 
-    // 전폭으로 늘리지 않는다 — 표시 폭이 토큰 상한에 묶여 있다.
-    // 장수별 분기는 photo-gallery.test.ts 가 본다.
-    expect(markup).not.toContain('aspect-video')
-    expect(markup).toContain('--gallery-w-mobile')
+    // 웹에서는 옆칸 340 을 뺀 본문 열 안에 선다
+    expect(markup).toContain('content-container')
+    expect(markup).toContain('lg:grid-cols-[1fr_340px]')
   })
 })
 
@@ -557,7 +517,7 @@ describe('PlaceDetailSection — 모바일 하단 바의 바닥 오프셋', () =
 
     expect(at).toBeGreaterThan(-1)
     expect(tag).toContain('pb-safe')
-    expect(tag).toContain('lg:hidden')
+    expect(tag).toContain('md:hidden')
     expect(markup).not.toContain('bottom-16')
   })
 })
@@ -589,94 +549,43 @@ describe('원천에서 사라진 장소 — 안내를 먼저 보여 준다 (#146
   })
 })
 
-/*
-  모바일 섹션 순서를 고정한다 — **DOM 순서 = 모바일 순서**다.
+/**
+ * DOM 순서가 곧 모바일 순서다. 웹에서는 grid 가 산책 · 혼잡도를 오른쪽 340 열로 보낸다.
+ * 폭마다 트리를 나누면 스크린리더가 같은 내용을 두 번 읽는다.
+ */
+describe('PlaceDetailSection — 섹션 순서', () => {
+  const HEADINGS = [
+    messages.place.detailSectionOverview,
+    messages.place.detailSectionPet,
+    `여행 적합 ${suitabilityFixture.score}점인가요`,
+    messages.place.detailSectionVisit,
+    messages.place.detailWalkSafetyLabel,
+    messages.place.detailCongestionTitle,
+  ]
 
-  **DOM 순서 하나로 두 폭을 만든다.** 데스크톱은 grid 가 판정을 좌측 열로 보내지만
-  (`.rail-layout-detail-head`), 모바일은 이 순서 그대로 쌓인다. 그래서 여기서 순서가
-  뒤집히면 모바일이 곧바로 회귀한다 — 트리를 폭마다 나누면 스크린리더가 같은 내용을 두 번 읽는다.
+  it('소개 → 동반 조건 → 적합 이유 → 방문 정보 → 산책 → 혼잡도 순이다', () => {
+    const titles = [...render().matchAll(/<h2[^>]*>([^<]*)<\/h2>/g)].map((match) => match[1] ?? '')
 
-  **#909 가 판정을 갤러리·제목 바로 뒤로 올렸고**, 제안 A(#935)가 반려견 동반을 제목
-  카드 안으로 올렸다. 지금은 갤러리 → 제목 → 반려견 동반 → 판정 → 혼잡도 → 방문 정보다.
-*/
-describe('PlaceDetailSection — 모바일 섹션 순서 (#909 · 제안 A)', () => {
-  function positions() {
-    const markup = render()
-    return {
-      title: markup.indexOf(placeDetail.title),
-      pet: markup.indexOf(messages.place.detailSectionPet),
-      // 판정 패널의 첫 줄 — `{name}에게 적합해요` (`place-suitability-panel.tsx`)
-      verdict: markup.indexOf(messages.place.detailSuitabilitySpeaker.replace('{name}', '몽실이')),
-      congestion: markup.indexOf(messages.place.detailCongestionTitle),
-      visit: markup.indexOf(messages.place.detailSectionVisit),
-    }
-  }
-
-  it('모든 표지를 찾는다 — 못 찾으면 -1 이라 아래 비교가 아무것도 증명하지 못한다', () => {
-    for (const [name, at] of Object.entries(positions())) {
-      expect(at, name).toBeGreaterThanOrEqual(0)
-    }
+    expect(titles).toHaveLength(HEADINGS.length)
+    HEADINGS.forEach((heading, index) => expect(titles[index]).toContain(heading))
   })
 
-  /* "데려가도 되나" 가 이 서비스의 첫 질문이다 — 예전에는 다섯 번째 카드였다 */
-  it('반려견 동반이 제목 다음, 판정보다 먼저 온다', () => {
-    const { title, pet, verdict } = positions()
-
-    expect(pet).toBeGreaterThan(title)
-    expect(pet).toBeLessThan(verdict)
-  })
-
-  it('판정이 혼잡도보다 먼저 온다', () => {
-    const { verdict, congestion } = positions()
-
-    expect(verdict).toBeLessThan(congestion)
-  })
-
-  /*
-    **혼잡도가 방문 정보보다 앞이다** (#603) — "지금"(판정) → "언제"(혼잡도) → "가려면"
-    (방문 정보) 순이다.
-  */
-  it('혼잡도가 판정과 방문 정보 사이에 선다', () => {
-    const { verdict, congestion, visit } = positions()
-
-    expect(congestion).toBeGreaterThan(verdict)
-    expect(congestion).toBeLessThan(visit)
-  })
-
-  /*
-    **판정 레일이 우측 블록 사이에 있어야 grid 가 두 행으로 나눈다.** 레일이 앞이나 끝으로
-    가면 데스크톱에서 우측 블록이 행을 잘못 잡는다 — 클래스 순서로 잠근다.
-  */
-  it('스택이 본문 · 레일 · 본문 순이고 행 변형을 쓴다', () => {
+  it('갈 수 있는지는 모든 절보다 먼저 온다', () => {
     const markup = render()
 
-    expect(markup).toContain('rail-layout rail-layout-detail rail-layout-detail-head')
-    const stacks = [
-      ...markup.matchAll(
-        /class="flex flex-col gap-2 md:gap-6 md:p-6 (rail-detail-(?:main|aside))/g,
-      ),
-    ].map((match) => match[1])
-    expect(stacks).toEqual(['rail-detail-main', 'rail-detail-aside', 'rail-detail-main'])
+    expect(markup.indexOf('갈 수 있어요')).toBeGreaterThan(-1)
+    expect(markup.indexOf('갈 수 있어요')).toBeLessThan(markup.indexOf('<h2'))
   })
 
-  it('좌표가 있으면 방문 정보 안에 길찾기가 함께 선다 (#14)', () => {
-    const markup = render()
-
-    expect(markup).toContain(messages.map.directions)
-    // 제목 머리의 방문 핵심 줄(#1226)에도 길찾기가 있다 — 방문 정보 쪽은 마지막 것이다
-    expect(markup.indexOf(messages.place.detailSectionVisit)).toBeLessThan(
-      markup.lastIndexOf(messages.map.directions),
-    )
+  it('좌표가 있으면 머리에 길찾기가 하나 선다 (#14)', () => {
+    expect(render().match(new RegExp(`${messages.map.directions}</a>`, 'g'))).toHaveLength(1)
   })
 
-  /* 좌표가 없으면 지도가 스스로 사라진다 — 열을 나눠 두면 오른쪽이 빈 열로 남는다 */
-  it('좌표가 있을 때만 방문 정보를 두 열로 나눈다', () => {
-    const split = 'place-visit-split'
-
-    expect(render()).toContain(split)
+  it('좌표가 없으면 지도도 길찾기도 없다', () => {
     const markup = render({ place: { ...placeDetail, lat: null, lng: null } })
-    expect(markup).not.toContain(split)
+
     expect(markup).not.toContain(messages.map.directions)
+    expect(markup).toContain(messages.place.detailSectionVisit)
   })
 })
 
@@ -694,7 +603,7 @@ describe('PlaceDetailSection — 방문 정보', () => {
 
     expect(useTime).toBeGreaterThan(-1)
     expect(restDate).toBeGreaterThan(useTime)
-    const intro = markup.indexOf(messages.place.detailSectionIntro)
+    const intro = markup.indexOf('이용 안내')
     if (intro > -1) expect(restDate).toBeLessThan(intro)
   })
 
@@ -741,7 +650,7 @@ describe('PlaceDetailSection — 방문 정보', () => {
     })
 
     expect(markup).toContain('연중무휴')
-    expect(markup).not.toContain(messages.place.detailSectionIntro)
+    expect(markup).not.toContain('이용 안내')
   })
 })
 
@@ -842,125 +751,33 @@ describe('PlaceDetailSection — 영업 상태 (#294)', () => {
   })
 })
 
-describe('3층 표면 (#443) — 절마다 카드 판정', () => {
-  /** `Surface`(L1) 의 클래스 — `surface.test.ts` 가 값을 잠근다. 여기서는 개수만 센다 */
-  const SURFACE = /<section[^>]*class="bg-bg border-border border-y md:rounded-lg md:border"/g
-
-  it('2a 밴드와 열 구분선을 쓰지 않는다 — 카드 간격과 바닥이 경계다', () => {
+describe('PlaceDetailSection — 표면', () => {
+  it('카드 테두리도 그림자도 쓰지 않는다 — 여백과 제목이 절을 가른다', () => {
     const markup = render()
 
+    expect(markup).not.toContain('md:rounded-lg md:border')
+    expect(markup).not.toContain('shadow-')
     expect(markup).not.toContain('bg-band h-2')
-    expect(markup).not.toContain('lg:border-l')
   })
 
-  /*
-    **여섯에서 일곱이 됐다** (#430). 갤러리 + 제목이 한 장의 카드로 묶여 다섯에서 여섯이
-    됐고(#531), 기간 혼잡도가 판정 카드 **밖**의 새 카드로 서면서 하나 더 늘었다.
-
-    혼잡도를 판정 카드 안에 넣지 않은 이유는 §0 의 "카드 경계는 이야기 단위" 다 — 저 카드는
-    "오늘 가도 되나 → 지금 걷기 안전한가 → 그러면 담을까" 이고, 이쪽은 다른 시간 축
-    ("이번 주엔 언제")이다.
-  */
-  /*
-    **일곱에서 넷이 됐다** (#935 · 제안 A). 반려견 동반·장소 소개가 머리 카드 안으로,
-    이용 안내가 방문 정보(옛 기본 정보) 안으로 들어갔다 — "무엇이고 데려가도 되나" ·
-    "지금" · "언제" · "가려면" 네 이야기에 카드 넷이다.
-  */
-  it('머리(+소개·동반) · 판정 · 기간 혼잡도 · 방문 정보가 각각 카드라 넷이다', () => {
+  it('담기 버튼은 폭마다 하나만 보인다 — 모바일은 바닥, 태블릿부터는 머리', () => {
     const markup = render()
 
-    expect(markup.match(SURFACE)).toHaveLength(4)
-    // 방문 정보는 카드 제목, 동반 정보는 머리 카드 안 절 제목 — 둘 다 h2 다
-    for (const title of [messages.place.detailSectionVisit, messages.place.detailSectionPet]) {
-      expect(markup).toMatch(new RegExp(`<h2[^>]*>${title}</h2>`))
-    }
-    // 이용 안내는 방문 정보 안 묶음이라 한 단계 아래(h3)다
-    expect(markup).toMatch(new RegExp(`<h3[^>]*>${messages.place.detailSectionIntro}</h3>`))
+    expect(markup.split(`>${messages.plan.addToPlanAction}</button>`)).toHaveLength(3)
+    expect(markup).toContain('hidden pt-6 md:block')
+    expect(markup).toMatch(/sticky bottom-0[^"]*md:hidden/)
   })
 
-  it('반려견 동반은 머리 카드 안이다 — 첫 카드가 닫히기 전에 선다', () => {
-    const markup = render()
-    const first = markup.search(SURFACE)
-    const firstEnd = markup.indexOf('</section>', markup.indexOf(messages.place.detailSectionPet))
-    const pet = markup.indexOf(messages.place.detailSectionPet)
-    // 머리 카드 안의 동반 절은 자기 `section` 이다 — 그것이 닫힌 뒤 머리 카드가 닫힌다
-    const headEnd = markup.indexOf('</section>', firstEnd + 1)
-
-    expect(pet).toBeGreaterThan(first)
-    expect(markup.indexOf(messages.place.detailVerdictCardLabel)).toBeGreaterThan(headEnd)
-  })
-
-  /*
-    **#531 이 뒤집었다.** 예전에는 "전폭 미디어 · 페이지 머리는 카드가 아니다"(§0)를 근거로
-    `h1` 이 첫 카드보다 **앞**에 있는지를 잠갔다. 이 화면은 그 아래가 전부 흰 카드라 제목만
-    회색 바닥에 얹혀 있었고, 판정 3문을 다시 물으면 셋 다 "예" 다 (자기 제목 `h1` · 혼자
-    떼어도 말이 됨 · 갤러리와 제목 블록 둘).
-
-    이제 `h1` 은 **첫 카드 안**이고, 그 카드는 `aria-label` 이 아니라 `aria-labelledby` 로
-    이 `h1` 을 가리킨다 — 같은 문자열을 속성에 다시 적으면 두 곳이 갈린다.
-  */
-  it('갤러리와 제목 줄이 첫 카드다 — h1 이 그 안에 있고 카드가 그것을 이름으로 쓴다', () => {
-    const markup = render()
-    const firstSection = markup.search(SURFACE)
-    const h1 = markup.indexOf('<h1')
-
-    expect(firstSection).toBeGreaterThan(-1)
-    expect(h1).toBeGreaterThan(firstSection)
-
-    // 카드의 접근성 이름이 그 h1 이다 (문자열 사본이 아니라 참조)
-    const headingId = /<h1[^>]*\bid="([^"]+)"/.exec(markup)?.[1]
-    expect(headingId).toBeDefined()
-    expect(markup).toContain(`aria-labelledby="${headingId}"`)
-  })
-
-  it('적합도 · 산책 위험도 · 데스크톱 하단 바가 한 카드다 — 같은 화자가 이어 말한다', () => {
-    const markup = render()
-    const start = markup.indexOf(`aria-label="${messages.place.detailVerdictCardLabel}"`)
-    expect(start).toBeGreaterThan(-1)
-    const card = markup.slice(start, markup.indexOf('</section>', start))
-
-    expect(card).toContain(messages.place.detailSectionSuitability)
-    expect(card).toContain(messages.place.detailWalkSafetyLabel)
-    expect(card).toContain(messages.plan.addToPlanAction)
-    expect(card).toContain('hidden lg:block')
-    // 카드 안 자식은 자기 배경을 갖지 않는다 — 배경은 sticky 갈래(카드 밖)만
-    expect(card).not.toContain('bg-bg sticky')
-  })
-
-  it('폐업 안내는 채움 상자가 아니라 스트립이다 — L0 위에서 --band 는 대비 1.06 으로 보이지 않는다', () => {
+  it('원천에서 사라진 안내는 이름보다 먼저 온다', () => {
     const markup = render({ place: placeDetailDelisted })
-    const start = markup.indexOf(messages.place.detailDelistedTitle)
-    // 안내는 브레드크럼 다음, 첫 카드 앞이다 — 그 앞 300자 안에 감싸는 두 div 가 있다
-    const strip = markup.slice(Math.max(0, start - 300), start)
 
-    expect(strip).toContain('border-b')
-    expect(strip).not.toContain('bg-band')
-    expect(strip).not.toContain('rounded-md')
+    expect(markup.indexOf(messages.place.detailDelistedTitle)).toBeLessThan(markup.indexOf('<h1'))
   })
 
-  it('카드 안은 카드 인셋(16/20)이다 — 페이지 인셋 40 은 브레드크럼 한 곳뿐이다', () => {
-    const markup = render()
+  it('로딩 골격도 같은 두 열이다', () => {
+    const columns = 'lg:grid-cols-[1fr_340px]'
 
-    expect(markup.match(/md:px-10/g)).toHaveLength(1)
-    expect((markup.match(/md:px-5/g) ?? []).length).toBeGreaterThanOrEqual(6)
-  })
-
-  it('로딩 스켈레톤도 같은 표면이다 — 밴드가 아니라 카드 리듬', () => {
-    const markup = render({ loading: true, place: null })
-
-    expect(markup).not.toContain('bg-band h-2')
-    /*
-      **카드 수가 완료 화면과 같다** (#1037 후속) — 제목 카드 · 판정 레일 · 혼잡도 · 방문 정보.
-      예전 한 열 골격은 카드가 여섯 장이라, 데이터가 오는 순간 장수와 열이 함께 바뀌었다.
-    */
-    expect((markup.match(SURFACE) ?? []).length).toBe((render().match(SURFACE) ?? []).length)
-  })
-
-  it('로딩 스켈레톤도 완료 화면과 같은 2단 grid 다', () => {
-    const markup = render({ loading: true, place: null })
-
-    expect(markup).toContain('rail-layout rail-layout-detail rail-layout-detail-head')
-    expect(markup.match(/rail-detail-main/g)).toHaveLength(2)
-    expect(markup).toContain('rail-detail-aside')
+    expect(render()).toContain(columns)
+    expect(render({ loading: true, place: null })).toContain(columns)
   })
 })

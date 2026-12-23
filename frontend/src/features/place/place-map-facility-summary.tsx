@@ -16,7 +16,7 @@ import type { NearbyFacilityItem } from '@/types/emergency'
  * `DirectionsLink`) — 두 화면의 시설 표현이 갈리지 않게. 페이지를 옮기지 않는다: 필터 · 재검색 영역 · 패널
  * 접힘이 그대로 남는다.
  *
- * **본문 맨 아래 `주변 병원·약국 더 보기` → `/emergency`** (#1300 D1-2 — #1286 D8-3 을 대체). 지도 아일랜드 알약에서
+ * **본문 맨 아래 `주변 병원·약국 더 보기` → `/emergency`** (#1300 D1-2 — #1286 D8-3 을 대체). 지도 머리에서
  * `병원 · 약국` 링크가 빠져 이 링크가 지도에서 `/emergency` 로 가는 길이다. `/emergency` 의 정규 주소(= 목록 보기)로
  * 보낸다 — "더 보기" 는 거리 · 영업 비교이고 그 화면의 기본이 목록인 이유와 같다(`긴급시설-목록우선-세부명세.md`
  * E-1). 고른 시설은 넘기지 않는다 — 그 화면의 선택은 URL 이 아니라 화면 상태다.
@@ -42,7 +42,7 @@ export function PlaceMapFacilitySummary({
   /** 오늘 진료시간 한 줄의 기준 시각 — 테스트 이음새다(`FacilityRow` 와 같다) */
   now?: Date
 }) {
-  const inset = variant === 'sheet' ? 'px-4' : 'px-5'
+  const inset = variant === 'sheet' ? 'px-6' : 'px-5'
 
   /*
     **포커스를 잃었을 때만 요약으로 데려온다** (D6). 핀은 고를 때 다시 그려져 포커스가 `body` 로 떨어지고,

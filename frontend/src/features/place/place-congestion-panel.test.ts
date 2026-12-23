@@ -30,25 +30,7 @@ function render(overrides: Partial<PlaceCongestionPanelProps> = {}) {
   이 카드의 배지와 장소 상세 이름 옆 배지가 390 실측에서 문구·폭·색까지 같았다 — 같은
   화면에 선 `보통` 둘이 다른 축이었다 (#652 · 진단 D-2).
 */
-describe('PlaceCongestionPanel — 배지가 축을 밝힌다 (#652)', () => {
-  it('추천일 배지가 혼잡도 축임을 말한다', () => {
-    const markup = render()
-    const axis = messages.common.metricAxisCongestion
-
-    /*
-      **추천일 줄로 범위를 좁힌다.** 마크업 전체에 걸면 아래 막대 목록의 `sr-only` 가
-      같은 낱말을 내는 날 통과해 버린다 — 지금은 안 내지만 그때 이 단언이 조용히
-      공허해진다 (testing-guide.md §5).
-    */
-    const leastRow = markup.slice(
-      markup.indexOf(messages.place.detailCongestionLeastLabel),
-      markup.indexOf('<ol'),
-    )
-
-    expect(leastRow).toContain(`>${axis} </span>`)
-    expect(leastRow).toContain(`</span>${congestion.leastCrowded?.level.name}</span>`)
-  })
-
+describe('PlaceCongestionPanel — 혼잡도 축만 말한다 (#652)', () => {
   /* 축은 혼잡도 하나다 — 적합도 라벨이 이 카드에 새어 들어오면 축이 다시 섞인다 */
   it('이 카드에 적합도 라벨이 새어 들어오지 않는다', () => {
     expect(render()).not.toContain(`>${messages.common.metricAxisSuitability} </span>`)
@@ -75,7 +57,7 @@ describe('PlaceCongestionPanel — 상태 배타성', () => {
     const markup = render({ data: null, loading: true })
 
     expect(markup).toContain(messages.place.detailCongestionTitle)
-    expect(markup).not.toContain(messages.place.detailCongestionLeastLabel)
+    expect(markup).not.toContain('9월 5일(토)')
     expect(markup).not.toContain(messages.place.detailCongestionErrorTitle)
   })
 
@@ -100,13 +82,10 @@ describe('PlaceCongestionPanel — 서버가 고른 날', () => {
   it('leastCrowded 의 날짜를 그대로 쓴다', () => {
     const markup = render()
 
-    expect(markup).toContain(messages.place.detailCongestionLeastLabel)
-    expect(markup).toContain('9월 5일 (토)')
-    /*
-      **`21.4` 로 재면 안 된다** (#651). 집중률 표시가 정수로 가면서 그 문자열은 이제
-      막대의 `style="height:21.4%"` 로만 남는다 — 집중률 줄이 통째로 사라져도 통과한다.
-      화면이 읽는 값은 정수다.
-    */
+    expect(markup).toContain('9월 5일(토)')
+    // 달력에서도 그 날 하나만 잉크 면으로 선다
+    expect(markup.match(/bg-fg text-fg-inverse/g)).toHaveLength(1)
+    // 집중률은 정수로 읽는다 (#651)
     expect(markup).toContain(`${messages.place.detailCongestionRateLabel} 21`)
   })
 
@@ -122,7 +101,7 @@ describe('PlaceCongestionPanel — 서버가 고른 날', () => {
   it('leastCrowded 가 null 이면 그 줄 대신 빈 상태를 말한다', () => {
     const markup = render({ data: congestionAllUnknown })
 
-    expect(markup).not.toContain(messages.place.detailCongestionLeastLabel)
+    expect(markup).not.toContain(messages.place.detailCongestionRateLabel)
     expect(markup).toContain(messages.place.detailCongestionEmptyTitle)
   })
 
@@ -160,9 +139,7 @@ describe('PlaceCongestionPanel — 자료가 없으면 차트를 그리지 않�
     const markup = empty()
 
     expect(markup).not.toContain('<li ')
-    expect(markup).not.toContain('border-metric-unknown-500')
-    // 트랙 높이(`TRACK_HEIGHT`)도 함께 사라진다 — 차트를 이루던 것이 하나도 없다
-    expect(markup).not.toContain('h-36')
+    expect(markup).not.toContain('grid-cols-7')
   })
 
   /*
@@ -210,7 +187,7 @@ describe('PlaceCongestionPanel — 자료가 없으면 차트를 그리지 않�
   it('카드 머리의 기간 표기를 내리지만 제목은 남긴다', () => {
     const markup = empty()
 
-    expect(markup).not.toContain('9.1 – 9.7')
+    expect(markup).not.toContain(messages.place.detailCongestionRangeAction)
     expect(markup).toContain(messages.place.detailCongestionTitle)
   })
 
@@ -223,9 +200,8 @@ describe('PlaceCongestionPanel — 자료가 없으면 차트를 그리지 않�
 
     expect(markup).not.toContain(messages.place.detailCongestionUnknownNote)
     expect(markup).not.toContain(messages.place.detailCongestionExtendedNote)
-    // 범례도 제목 옆 안내 버튼도 서지 않는다 (#1066) — 눈앞 화면과 어긋나는 말이다
-    expect(markup).not.toContain(`>${messages.place.detailCongestionUnknownLegend}<`)
-    expect(markup).not.toContain(messages.place.detailCongestionRangeTipLabel)
+    expect(markup).not.toContain(messages.place.detailCongestionLegend)
+    expect(markup).not.toContain(messages.place.detailCongestionRangeAction)
   })
 
   /* 문구 키를 새로 만들지도, 같은 말을 두 번 내지도 않는다 */
@@ -283,23 +259,22 @@ describe('PlaceCongestionPanel — 자료가 없으면 차트를 그리지 않�
  * `UNKNOWN` 이라 이 갈래가 실제로 섞인 기간이다.
  */
 describe('PlaceCongestionPanel — 일부만 모르는 날은 그대로 둔다 (#731)', () => {
-  it('차트도 점선도 날짜 축도 그대로 선다', () => {
+  it('달력에 날짜가 모두 선다', () => {
     const markup = render()
 
     expect(markup.match(/<li /g)).toHaveLength(7)
-    // 그쪽에서 점선은 여전히 옳은 기호다 — 31칸 중 한 칸이 "아직 모르는 날" 을 말한다
-    expect(markup).toContain('border-metric-unknown-500')
     expect(markup).toContain('9월 4일 금요일 정보 없음')
-    expect(markup).toContain('overflow-x-auto')
+    // 2026-09-01 은 화요일이다. 요일 줄이 일요일부터라 셋째 칸에서 시작한다
+    expect(markup).toContain('grid-column-start:3')
   })
 
-  it('요약·설명·토글과 기간 표기가 살아 있다', () => {
+  it('문장 · 설명 · 기간 전환 · 예측 범위가 살아 있다', () => {
     const markup = render()
 
-    expect(markup).toContain(messages.place.detailCongestionLeastLabel)
+    expect(markup).toContain('9월 5일(토)')
     expect(markup).toContain(messages.place.detailCongestionUnknownNote)
     expect(markup).toContain(messages.place.detailCongestionCollapse)
-    expect(markup).toContain('9.1 – 9.7')
+    expect(markup).toContain(messages.place.detailCongestionRangeAction)
   })
 
   it('빈 상태 문구와 대안 링크가 새어 들어오지 않는다', () => {
@@ -312,75 +287,16 @@ describe('PlaceCongestionPanel — 일부만 모르는 날은 그대로 둔다 (
   })
 })
 
-/**
- * 빈 상태 블록 — #708 의 상자를 이어받되 배경만 바꿨다 (#731).
- *
- * **정상 갈래의 `LeastCrowded` 요약과 같은 자리·같은 개수**로 선다. 갈래가 달라도 카드의
- * 골격이 흔들리지 않아야 한다.
- */
+/** 빈 상태도 면을 만들지 않고 본문 글과 같은 왼쪽 선에 선다 (#731) */
 describe('PlaceCongestionPanel — 빈 상태 블록 (#731)', () => {
-  const empty = () => render({ data: congestionAllUnknown })
+  it('면도 테두리도 그림자도 만들지 않고 왼쪽에서 시작한다', () => {
+    const markup = render({ data: congestionAllUnknown })
 
-  /** 블록은 자기 채움에서 시작한다 — 그 뒤 조각이 블록 안이다 */
-  const block = (markup: string) => {
-    const at = markup.indexOf('bg-band')
-
-    // 매치 실패를 삼키지 않는다 (testing-guide.md §5) — 블록이 사라지면 아래가 공허해진다
-    expect(at).toBeGreaterThan(-1)
-    return markup.slice(at)
-  }
-
-  /*
-    **채움은 `--band` 다.** #731 은 `--bg-sunken` 을 지정했지만 그 토큰은 바닥(L0) 전용이고
-    `styles/token-usage.test.ts` 가 소유자(`Canvas`)를 강제한다 — 카드 안 아이템 채움으로
-    이 시스템이 정해 둔 색은 `--band` 하나다 (DESIGN.md §0 · §2-1).
-  */
-  it('LeastCrowded 와 같은 면·곡률을 쓰고 문구와 링크를 담는다', () => {
-    const markup = block(empty())
-
-    expect(markup).toContain('rounded-md')
-    // 두 줄과 링크가 그 블록 **뒤**에 온다 = 안에 든다
-    expect(markup).toContain(messages.place.detailCongestionEmptyTitle)
-    expect(markup).toContain(messages.place.detailCongestionEmptyDescription)
-    expect(markup).toContain(messages.place.detailCongestionEmptyAction)
-  })
-
-  /*
-    **블록 하나다.** 정상 갈래의 요약이 서던 자리를 그대로 받는다 — 문구를 담는 면이 둘
-    이상이면 갈래마다 카드 골격이 달라진다. 이 갈래에는 트랙(`bg-band`)이 없으므로 면의
-    개수를 그대로 셀 수 있다.
-  */
-  it('면을 하나만 만든다', () => {
-    const markup = empty()
-
-    expect(markup.match(/bg-band/g)).toHaveLength(1)
-  })
-
-  /*
-    **테두리를 걷었다.** `--border-strong` 은 veil 합성면 위에서 변이 사라지지 않게 고른
-    값이었는데(#708) 가릴 격자가 없어지면서 근거가 사라졌다. 테두리를 남기면 L2 가 L1 의
-    채널(면 + 1px 테두리)을 쓰게 되어 두 층이 함께 죽는다 (DESIGN.md §0).
-
-    **그림자도, 말풍선 꼬리도 없다** — 카드 안에 눕는 면이다 (§0 · §6).
-  */
-  it('테두리도 그림자도 꼬리도 만들지 않는다', () => {
-    const markup = empty()
-
+    expect(markup).not.toContain('bg-band ')
     expect(markup).not.toContain('border-border-strong')
     expect(markup).not.toContain('shadow-')
-    expect(markup).not.toContain('rotate-45')
-  })
-
-  /*
-    **가운데 정렬과 폭 상한을 걷었다.** 둘 다 veil 한가운데 뜨는 상자의 사정이었다 — 이제
-    이 블록은 `LeastCrowded` 와 같은 자리에 눕고, 좌측 정렬이 이 저장소의 빈 상태 규칙이다
-    (`EmptyState`: "가운데 정렬 + 큰 제목은 빈 상태를 사건처럼 보이게 한다").
-  */
-  it('좌측 정렬이고 폭은 카드가 준다', () => {
-    const markup = block(empty())
-
     expect(markup).not.toContain('text-center')
-    expect(markup).not.toContain('max-w-xs')
+    expect(markup).toContain('items-start')
   })
 })
 
@@ -399,43 +315,11 @@ describe('PlaceCongestionPanel — UNKNOWN 날짜', () => {
     expect(markup).toContain('9월 4일 금요일 정보 없음')
   })
 
-  /*
-    **`--metric-unknown-500` 점선 전용 토큰이 쓰이는 자리다.** 빈칸도 짧은 막대도 둘 다
-    "한산하다" 로 읽힌다 — 트랙 전체를 점선으로 두고 막대를 그리지 않는다.
-  */
-  it('모르는 날은 점선 트랙이고 막대를 그리지 않는다', () => {
+  it('모르는 날은 속이 빈 점이고 그 뜻을 글로 적는다', () => {
     const markup = render()
 
-    expect(markup).toContain('border-metric-unknown-500')
+    expect(markup.match(/border-border-strong border/g)).toHaveLength(1)
     expect(markup).toContain(messages.place.detailCongestionUnknownNote)
-  })
-
-  /*
-    #1066 — 점선의 뜻은 **숨기지 않고 형태만 줄인다.** 문장 각주 대신 점선 견본 + `모름`
-    범례가 보이고, 예전 문장은 보조기기용 이름으로 남는다 (`모름` 한 낱말은 무엇을
-    모른다는 것인지 말하지 않는다).
-  */
-  it('점선의 뜻은 견본 + 모름 범례로 보이고 문장은 sr-only 로 남는다', () => {
-    const markup = render()
-
-    expect(markup).toContain(
-      `<span aria-hidden="true">${messages.place.detailCongestionUnknownLegend}</span>`,
-    )
-    expect(markup).toContain(
-      `<span class="sr-only">${messages.place.detailCongestionUnknownNote}</span>`,
-    )
-    // 견본은 트랙과 같은 선이다 — 다르게 그리면 범례가 무엇을 가리키는지 흐려진다
-    expect(markup).toContain(
-      'border-metric-unknown-500 size-3 shrink-0 rounded-sm border-2 border-dashed',
-    )
-  })
-
-  it('범례는 토글과 한 줄이다 — 차트 아래에 문장 줄을 쌓지 않는다', () => {
-    const markup = render()
-    const row = markup.slice(markup.lastIndexOf('<div class="flex items-center justify-between'))
-
-    expect(row).toContain(messages.place.detailCongestionCollapse)
-    expect(row).toContain(messages.place.detailCongestionUnknownLegend)
   })
 
   /* 모르는 날이 없으면 점선의 뜻을 설명할 이유도 없다 */
@@ -449,16 +333,11 @@ describe('PlaceCongestionPanel — UNKNOWN 날짜', () => {
     const markup = render({ data: allKnown })
 
     expect(markup).not.toContain(messages.place.detailCongestionUnknownNote)
-    expect(markup).not.toContain(`>${messages.place.detailCongestionUnknownLegend}<`)
+    expect(markup).toContain(messages.place.detailCongestionLegend)
   })
 })
 
 describe('PlaceCongestionPanel — 기간', () => {
-  /* 기간 표기는 응답의 `fromDate` · `toDate` 다. FE 가 `days` 로 계산하지 않는다 */
-  it('카드 머리에 서버가 준 기간을 적는다', () => {
-    expect(render()).toContain('9.1 – 9.7')
-  })
-
   /*
     **기본이 30일이다** (#603). 7일은 좁히는 쪽 선택지로 남는다 — 이 카드의 값은 "언제
     갈까" 에 멀리까지 답하는 것이고, 폭으로 기본값을 가를 수 없는 이유는
@@ -473,100 +352,43 @@ describe('PlaceCongestionPanel — 기간', () => {
     expect(render()).toContain(messages.place.detailCongestionCollapse)
   })
 
-  /*
-    #1066 — 예측 범위는 차트 아래 상시 각주가 아니라 **제목 옆 `InfoTip`** 이다. 기간
-    꼬리표(`9.1 – 9.7`)가 이미 보여 #603 의 "기본 상태에서 보인다" 목적은 그쪽이 지킨다.
-    첫 렌더는 닫힌 상태라 본문은 서지 않는다 (`info-tip.test.ts`).
-  */
-  it('예측 범위는 제목 옆 안내 버튼으로 연다 — 상시 각주가 아니다', () => {
+  it('예측 범위는 달력 아래 버튼으로 연다', () => {
     const markup = render()
-    const head = markup.slice(0, markup.indexOf('</h2>') + 200)
 
-    expect(head).toContain(`aria-label="${messages.place.detailCongestionRangeTipLabel}"`)
+    expect(markup).toContain('aria-haspopup="dialog"')
+    expect(markup).toContain(messages.place.detailCongestionRangeAction)
     expect(markup).not.toContain(messages.place.detailCongestionExtendedNote)
   })
 
   /* 예측이 닿는 범위의 이야기라 펼친 기간과 무관하다 — 토글마다 제목 줄이 흔들리지 않게 */
-  it('7일 보기에서도 같은 안내 버튼이 선다', () => {
+  it('7일 보기에서도 같은 버튼이 선다', () => {
     expect(render({ days: CONGESTION_DAYS.week })).toContain(
-      `aria-label="${messages.place.detailCongestionRangeTipLabel}"`,
+      messages.place.detailCongestionRangeAction,
     )
   })
 
-  it('로딩 · 실패에는 안내 버튼을 내지 않는다', () => {
-    const label = `aria-label="${messages.place.detailCongestionRangeTipLabel}"`
+  it('로딩 · 실패에는 예측 범위 버튼을 내지 않는다', () => {
+    const label = messages.place.detailCongestionRangeAction
 
     expect(render({ data: null, loading: true })).not.toContain(label)
     expect(render({ data: null, failed: true })).not.toContain(label)
   })
 
-  /*
-    30일에만 구르는 레일이 된다 (#603) — 7일은 36px × 7칸 = 288px 라 구를 것이 없다.
-
-    **화살표는 여기서 못 본다.** `ScrollRailArrows` 는 스크롤 여지를 **잰 뒤에만** 그린다
-    (`useScrollRail` 의 `fade`), 서버 렌더에는 레이아웃이 없어 언제나 `none` 이다. 홈 곡선도
-    같아서 `walk-times-section.test.ts` 가 화살표 대신 `scroll-rail` 을 센다. 실제로 뜨는지는
-    `e2e/place-congestion.spec.ts` 가 본다.
-  */
-  it('30일에만 구르는 레일이 된다 — 스크롤바는 숨기고 페이드·화살표에 맡긴다', () => {
-    const markup = render()
-
-    expect(markup).toContain('scrollbar-none')
-    expect(markup).toContain('overflow-x-auto')
+  /* 달력이라 30일도 한 화면에 들어온다. 가로로 구르는 영역이 없으니 넘칠 것도 없다 */
+  it('30일에도 가로로 구르지 않는다', () => {
+    expect(render()).not.toContain('overflow-x-auto')
     expect(render({ days: CONGESTION_DAYS.week })).not.toContain('overflow-x-auto')
-  })
-
-  /*
-    **`scroll-rail` 은 장식이 아니라 가로 넘침의 유일한 방어막이다** (#603).
-
-    날짜 칸마다 붙는 `sr-only` 라벨은 `position: absolute` 다. 스크롤러가 `position: static`
-    이면 그 30개의 컨테이닝 블록이 스크롤러가 아니라 **바깥의 positioned 조상**이 된다 —
-    스크롤러가 자기 내용을 클립하고 있어도 저것들은 클립되지 않고, 정적 위치가 조상의
-    `scrollWidth` 로 그대로 샌다.
-
-    실측(`/places/126434` 30일 보기): 1440 에서 좌측 판정 레일이 가로로 770px 스크롤됐고
-    (`scrollWidth` 1164 / `clientWidth` 394), 390 에서는 페이지가 통째로 넘쳤다
-    (`documentElement.scrollWidth` 390 → 1135). DESIGN.md §7 이 버그로 못박은 그 증상이다.
-
-    `.scroll-rail` 이 `position: relative` 로 기준면을 되돌리고 `contain: layout` 으로 남은
-    전파를 끊는다 — 홈 곡선에서 같은 것을 겪고 `app/globals.css` 에 적어 둔 처방이다.
-
-    **문자열 assertion 은 클래스가 붙었는지까지만 잠근다.** 실제 넘침은
-    `e2e/place-congestion.spec.ts` 가 잰다.
-  */
-  it('30일 레일에만 scroll-rail 을 준다 — sr-only 라벨이 조상으로 새지 않게', () => {
-    expect(render()).toContain('scroll-rail')
-    expect(render({ days: CONGESTION_DAYS.week })).not.toContain('scroll-rail')
   })
 })
 
-describe('PlaceCongestionPanel — 막대 색 (#603)', () => {
-  /*
-    **색은 "이 날이 답" 하나만 말한다.** 등급으로 칠하지 않는 이유는 막대 높이가 이미
-    집중률이고 서버 등급도 그 집중률에서 갈리기 때문이다 — 색으로 등급을 그리면 같은
-    변수를 두 번 그리게 되고, 실제로 30일을 펼치면 한 등급에 몰려 한 덩어리로 깔렸다.
-
-    fixture 의 `leastCrowded` 는 `2026-09-05`(21.4) 하루다.
-  */
-  it('서버가 고른 날만 진한 파랑이고 나머지는 연한 파랑이다', () => {
-    const markup = render()
-
-    expect(markup.match(/bg-congestion-best/g)).toHaveLength(1)
-    // 7일 중 `UNKNOWN` 하루는 막대 자체가 없고(점선 트랙), 고른 하루는 위에서 셌다
-    expect(markup.match(/bg-congestion-bar/g)).toHaveLength(5)
-  })
-
+describe('PlaceCongestionPanel — 달력 점 (#603)', () => {
   /*
     **등급 색을 쓰지 않는다.** 붐비는 날은 위험한 날이 아니라 사람 많은 날이라
     `--metric-critical-*`(산책 위험 전용)이 맞지 않는다 — DESIGN.md §2-3 의 "`LOW` 에
     danger 를 쓰지 않는다" 와 같은 규칙이다.
   */
-  it('막대에 등급 색을 쓰지 않는다', () => {
-    const markup = render()
-
-    for (const tone of ['critical', 'high', 'mid', 'low']) {
-      expect(markup).not.toContain(`bg-metric-${tone}-500`)
-    }
+  it('붐비는 날에 위험 색을 쓰지 않는다', () => {
+    expect(render()).not.toContain('bg-metric-critical-500')
   })
 
   /*
@@ -623,12 +445,11 @@ describe('PlaceCongestionPanel — 집중률 표현 (#651)', () => {
     expect(markup).not.toMatch(new RegExp(`${messages.place.detailCongestionRateLabel} \\d+\\.\\d`))
   })
 
-  it('평균과 차이를 함께 말한다', () => {
+  it('평균과의 차이를 함께 말한다', () => {
     const line = rateLine(render())
 
     // leastCrowded 21.4 → 21, 평균 45 → 24 낮다
     expect(line).toContain('21')
-    expect(line).toContain('45')
     expect(line).toContain('24')
   })
 
@@ -660,22 +481,22 @@ describe('PlaceCongestionPanel — 집중률 표현 (#651)', () => {
  * 골라 **먼저** 보여 주고, 서버가 고른 날은 그 아래에 그대로 남는다.
  */
 describe('PlaceCongestionPanel — 내 여행일 (#1429)', () => {
-  it('여행일을 `가장 덜 붐비는 날` 보다 먼저 보여 준다', () => {
+  it('여행일을 가장 덜 붐비는 날보다 먼저 보여 준다', () => {
     const markup = render({ tripDates: ['2026-09-06', '2026-09-07'] })
 
     const trip = markup.indexOf(messages.place.detailCongestionTripLabel)
-    const least = markup.indexOf(messages.place.detailCongestionLeastLabel)
+    const least = markup.indexOf(messages.place.detailCongestionRateLabel)
     expect(trip).toBeGreaterThan(-1)
     expect(least).toBeGreaterThan(trip)
-    expect(markup).toContain('9월 6일 (일)')
-    expect(markup).toContain('9월 7일 (월)')
+    expect(markup).toContain('9월 6일(일)')
+    expect(markup).toContain('9월 7일(월)')
   })
 
   it('받은 기간과 겹치는 여행일이 없으면 자리를 만들지 않는다', () => {
     const markup = render({ tripDates: ['2026-11-06'] })
 
     expect(markup).not.toContain(messages.place.detailCongestionTripLabel)
-    expect(markup).toContain(messages.place.detailCongestionLeastLabel)
+    expect(markup).toContain('9월 5일(토)')
   })
 
   it('tripDates 가 없으면 지금 동작 그대로다', () => {

@@ -1,36 +1,19 @@
 'use client'
 
-/*
-  **재시도 `onClick` 때문에 `'use client'` 가 필수다** (architecture-guide.md §4). 예전에는
-  계산 근거 펼침의 `useState`/`useId` 도 함께 걸려 있었지만 접기를 걷으면서 hook 은 사라졌다
-  (#840) — 그래도 `onClick` 은 남아 있다. 지우면 client 부모만 임포트해 우연히 굴러가던
-  예전 상태로 돌아간다.
-
-  **지시문이 첫 줄이어야 한다.** 주석을 위에 두면 번들러에 따라 directive 로 인식되지 않는다.
-*/
-
 import { BasisFootnote } from '@/components/basis-footnote'
-import { ClockIcon } from '@/components/icons'
-import { InfoTip } from '@/components/info-tip'
-import { MetricValue, MetricWord } from '@/components/metric'
-import { ReasonList } from '@/components/reason-list'
+import { METRIC_BAR_TONE, METRIC_WORD_TONE, MetricValue } from '@/components/metric'
 import { Skeleton } from '@/components/skeleton'
 import { WeatherWarningBadge } from '@/components/weather-warning-badge'
+import { PlacePageSection } from '@/features/place/place-page-frame'
+import { BulletList, Disclosure, LevelBadge, RetryLine } from '@/features/place/place-section-parts'
 import { VERDICT_ANCHOR } from '@/features/place/place-verdict-summary-lines'
 import { formatStandaloneCelsius } from '@/lib/format/celsius'
 import { walkSafetyTone } from '@/lib/insight/tone'
 import { messages } from '@/lib/messages'
 import { shortDateLabel } from '@/lib/place/plan-context'
 import { fillTemplate } from '@/lib/text/template'
-import { INSET_CLASS } from '@/lib/ui/inset'
 import { cn } from '@/lib/utils/cn'
-import type { WalkSafetyResponse } from '@/types/insight'
-
-/**
- * 좌우 인셋 — `PlaceSuitabilityPanel` 과 **같은 `INSET_CLASS.card` 를 참조한다** (#386 · #443).
- * 두 판정이 같은 카드에 위아래로 서므로 인셋이 갈리면 등급 줄이 서로 다른 축에서 시작한다.
- */
-const INSET = INSET_CLASS.card
+import type { HourlyWalkSafetyItem, WalkSafetyResponse } from '@/types/insight'
 
 export type PlaceWalkSafetyPanelProps = {
   /** 조회 전이거나 실패면 null */
@@ -46,29 +29,14 @@ export type PlaceWalkSafetyPanelProps = {
    * 말한다. 없으면(기본) 지금 동작 그대로다.
    */
   tripDate?: string | null
+  /** 앞으로의 시간대. 여행일 기준이거나 아직 받지 못했으면 비워 둔다 */
+  hourly?: readonly HourlyWalkSafetyItem[]
 }
 
 /**
- * 산책 위험도 판정 — `GET /places/{placeId}/walk-safety` (#197).
+ * "지금 산책" — 특보, 등급과 온도, 앞으로 여덟 시간의 막대, 근거 순서다.
  *
- * **적합도 패널과 답하는 질문이 다르다.** 적합도는 "오늘 여기 갈 만한가"를 **일자**
- * (`targetDate`)로 답하고, 이쪽은 "지금 나가도 되나"를 **시각**(`targetDateTime`)으로
- * 답한다. 두 판정이 같은 레일에 나란히 서기 때문에 **기준 줄이 그 차이를 말해야 한다** —
- * 같은 문구를 쓰면 사용자가 한 판정의 두 표현으로 읽고, 오후에 "오늘은 적합" 과
- * "지금은 위험" 이 동시에 뜨는 것을 모순으로 본다.
- *
- * 지키는 것:
- * - **`reasons` 에 `scoreDelta` 가 없다** (적합도와 다르다). `ReasonList` 의
- *   `informational` 을 주지 않는다 — 없는 필드로 흐림을 가르면 전부 감점으로 읽힌다
- * - **℃ 를 반드시 표기한다.** 노면 온도는 **추정치**라 라벨이 그렇게 말한다
- * - **`saferWindow` 가 없으면 줄을 렌더하지 않는다.** 안전 구간을 지어내면 사용자가
- *   그것을 허락으로 읽는다 (`GoldenWalkWindow` 와 같은 판단)
- * - **점수가 없다.** 이 응답에는 `score` 가 아예 없어 등급어가 유일한 요약이다
- *
- * **게스트에게도 렌더한다** — 적합도 패널이 `GuestBlock` 으로 갈리는 것과 다르다.
- * 적합도의 점수는 반려견이 기준이라 화자가 없으면 말할 수 없지만, 노면 온도와 체감온도는
- * **장소와 시각의 속성**이라 반려견이 없어도 값 자체가 참이다. 홈의 `WalkVerdict` 도
- * 같게 굴어(미로그인에 그대로 그린다) 두 화면이 갈리지 않는다.
+ * 특보가 뜨면 이 구역 맨 위에 그 이름이 먼저 온다. 계산 근거는 접어 두고 원하는 사람만 연다.
  */
 export function PlaceWalkSafetyPanel({
   data,
@@ -77,139 +45,134 @@ export function PlaceWalkSafetyPanel({
   onRetry,
   petName,
   tripDate = null,
+  hourly = [],
 }: PlaceWalkSafetyPanelProps) {
-  if (loading) return <PanelSkeleton />
+  return (
+    <PlacePageSection
+      title={
+        tripDate === null
+          ? messages.place.detailWalkSafetyLabel
+          : messages.place.detailWalkSafetyTripLabel
+      }
+      titleId={VERDICT_ANCHOR.walk}
+    >
+      {loading ? (
+        <PanelSkeleton />
+      ) : failed || data === null ? (
+        <RetryLine
+          message={messages.place.detailWalkSafetyErrorTitle}
+          retryLabel={messages.common.retry}
+          onRetry={onRetry}
+        />
+      ) : (
+        <WalkBody data={data} petName={petName} trip={tripDate !== null} hourly={hourly} />
+      )}
+    </PlacePageSection>
+  )
+}
 
-  // 판정만 실패한 것이다. 적합도와 기본 정보는 살아 있어야 한다
-  if (failed || data === null) {
-    return (
-      <div className={cn('flex flex-col items-start gap-2 py-4', INSET)}>
-        <p className="text-body-2 text-fg-muted">{messages.place.detailWalkSafetyErrorTitle}</p>
-        <button
-          type="button"
-          onClick={onRetry}
-          // 높이 44 — 규칙이 아니라 이 자리에서 고른 값이다 (#883 이 §7 하한을 지도 타깃으로 좁혔다)
-          className="text-body-2 text-link hover:text-link-hover focus-visible:ring-brand-500 inline-flex h-11 items-center font-semibold focus-visible:ring-2 focus-visible:outline-none"
-        >
-          {messages.common.retry}
-        </button>
-      </div>
-    )
-  }
-
-  const tone = walkSafetyTone(data.walkSafetyLevel.code)
-  /*
-    **`heatIndexCelsius` 가 아니라 `feelsLikeCelsius` 다** (#292 · BE `46f35e4`). 열지수는
-    판정에서 내려와 참고값이 됐다 — 아래 `FeelsLikeBasis` 안에서만 산다.
-
-    **둘 다 혼자 서는 값이다** (#1067) — hero 와 그 아래 한 줄이라 자릿수를 맞댈 이웃이
-    없다. 정수면 `.0` 을 뗀다(`33.0℃` → `33℃`). 시간대 표는 `formatCelsius` 를 그대로 쓴다.
-  */
+function WalkBody({
+  data,
+  petName,
+  trip,
+  hourly,
+}: {
+  data: WalkSafetyResponse
+  petName: string | null
+  trip: boolean
+  hourly: readonly HourlyWalkSafetyItem[]
+}) {
   const feelsLike = formatStandaloneCelsius(data.feelsLikeCelsius)
   const pavement = formatStandaloneCelsius(data.estimatedPavementCelsius)
+  const numbers = [
+    feelsLike === null ? null : fillTemplate(messages.place.walkNumbers, { feelsLike }),
+    pavement === null ? null : fillTemplate(messages.place.walkNumbersPavement, { pavement }),
+  ].filter((part): part is string => part !== null)
 
   return (
-    <div className={cn('flex flex-col gap-3 py-4', INSET)}>
-      <div className="flex items-end justify-between gap-3">
-        {/*
-          특보 배지가 등급 줄에 함께 선다 — 적합도 패널과 같은 자리다. 경보면 서버가 등급을
-          이미 내려놓았고 배지는 그렇게 된 이유를 말한다.
-        */}
-        <p className="text-body-1 flex flex-wrap items-center gap-x-1 gap-y-2 font-semibold">
-          {/*
-            판정 요약 3줄의 `지금 산책` 줄이 이리로 뛴다 (#650). **`scroll-mt-20` 이 없으면
-            헤더(`sticky top-0 h-14`) 뒤로 들어간다** — 약관 목차가 같은 이유로 같은 값을
-            쓴다 (`legal-document-view.tsx`).
-          */}
-          <span id={VERDICT_ANCHOR.walk} className="text-fg-muted scroll-mt-20">
-            {tripDate === null
-              ? messages.place.detailWalkSafetyLabel
-              : messages.place.detailWalkSafetyTripLabel}
-          </span>
-          <MetricWord tone={tone}>{data.walkSafetyLevel.name}</MetricWord>
+    <div className="flex flex-col gap-2 px-6 md:px-0">
+      {data.weatherWarning !== null && (
+        <div className="flex">
           <WeatherWarningBadge warning={data.weatherWarning} />
-        </p>
-
-        {/*
-          체감온도를 hero 로 세운다 — 적합도의 점수 자리와 같다. **`null` 이면 자리를 비운다**
-          (0.0℃ 로 채우면 영하 판정으로 읽힌다).
-
-          **라벨을 붙인다** (#259). 예전에는 적합도의 점수 hero(`82 /100`)를 따라 뺐는데,
-          점수는 단위가 스스로 말하고 온도는 그렇지 않다 — 맨 `35.0℃` 는 기온으로 읽힌다.
-          게스트 경로에서는 바로 위 적합도가 **하루 최대** 체감온도를 같은 ℃ 로 내므로,
-          라벨이 없으면 기준이 다른 두 숫자가 이름 없이 붙어 선다.
-
-          **`지금 체감온도` 가 아니라 `체감온도` 다.** 시각 기준이라는 것은 위의
-          `지금 산책` 제목과 아래 `{time} 기준` 각주가 이미 두 번 말한다 — 라벨까지
-          '지금' 을 얹으면 같은 말이 세 번이다. 가르는 일은 하루쪽의 `최고` 가 한다.
-        */}
-        {feelsLike !== null && (
-          <MetricValue
-            label={
-              data.feelsLikeBasis === null ? (
-                messages.place.detailFeelsLike
-              ) : (
-                /*
-                  **계산 근거와 참고 열지수는 물음표 뒤로 들어간다** (#935).
-                  #840 이 접기를 걷어 두 문단(≈230자)이 패널에 늘 섰는데, 그 탓에 레일이
-                  한 화면을 넘겨 길어졌다. 행동을 바꾸는 줄(`SaferWindow`)이 아니라 "이 숫자가
-                  무슨 척도인가" 를 답하는 층이라, 홈 hero 와 같은 `InfoTip` 으로 둔다 —
-                  **같은 값의 근거를 두 화면이 같은 자리·같은 그릇으로 연다.**
-
-                  `null` 이면 물음표를 두지 않는다 — 눌러도 빈 말풍선이 뜬다 (홈과 같은 규칙).
-                */
-                <span className="inline-flex items-center gap-1">
-                  {messages.place.detailFeelsLike}
-                  <InfoTip label={messages.place.detailFeelsLikeBasisLabel}>
-                    <FeelsLikeBasisContent data={data} />
-                  </InfoTip>
-                </span>
-              )
-            }
-            value={feelsLike}
-            unit={messages.place.detailTemperatureUnit}
-            tone={tone}
-            size="hero"
-            className="shrink-0"
-          />
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-x-2">
+        <LevelBadge tone={walkSafetyTone(data.walkSafetyLevel.code)}>
+          {data.walkSafetyLevel.name}
+        </LevelBadge>
+        {numbers.length > 0 && (
+          <span className="text-body-1 text-fg font-normal tabular-nums">{numbers.join(', ')}</span>
         )}
       </div>
-
-      {/*
-        노면 온도. **중립 톤이다** — 등급을 말하는 값은 위 등급어와 hero 체감온도뿐이고,
-        여기에도 색을 주면 무엇이 판정인지 흐려진다 (DESIGN.md §2-3).
-
-        **`data.temperature` 를 곁들이지 않는다** (#269 에서 다시 판단했다).
-
-        예전 근거는 "장소 상세의 기온 라벨이 하루 단위(`최고기온`) 하나뿐이라 시각 기온을
-        일 최고로 말하게 된다" 였다. **그 근거는 #259 로 반쯤 사라졌다** — 이제 이 패널에
-        시각 기준 라벨(`체감온도`)이 있고 하루 쪽은 `최고 체감온도` 로 갈렸다.
-
-        그래도 붙이지 않는 이유는 다르다. **#269 가 고친 것은 라벨 없는 맨 숫자였다.**
-        홈 곡선은 셀에 숫자가 하나뿐이라 사용자가 노면온도를 기온으로 읽었지만, 이
-        패널은 **모든 숫자가 라벨을 달고 있어** 그 오독이 없다. 세 번째 온도를 더하면
-        판정(hero)과 근거(노면)로 정리된 자리가 숫자 셋으로 흐려진다 — 기온은 서버 근거
-        문장이 이미 말한다("기온 25도지만 노면(아스팔트) 온도는 약 47도로 추정됩니다").
-      */}
-      {pavement !== null && (
-        <MetricValue
-          label={messages.place.detailPavement}
-          value={pavement}
-          unit={messages.place.detailTemperatureUnit}
-        />
-      )}
-
-      {/*
-        **`informational` 을 주지 않는다.** `WalkSafetyReasonItem` 에는 `scoreDelta` 가
-        없어 감점과 정보성을 가를 근거가 없다 — 적합도 패널에서 복사해 오면 없는 필드를
-        읽고 전부 감점으로 흐려진다.
-      */}
-      <ReasonList reasons={data.reasons.map((reason) => ({ description: reason.description }))} />
-
-      <BasisLine data={data} petName={petName} trip={tripDate !== null} />
-
+      <WalkHourBars hourly={hourly} />
+      <BulletList items={data.reasons.map((reason) => reason.description)} />
       <SaferWindow data={data} />
+      <BasisLine data={data} petName={petName} trip={trip} />
+      {data.feelsLikeBasis !== null && (
+        <Disclosure label={messages.place.detailFeelsLikeBasisLabel}>
+          <div className="bg-band text-body-2 text-fg rounded-md p-4 break-keep">
+            <FeelsLikeBasisContent data={data} />
+          </div>
+        </Disclosure>
+      )}
     </div>
+  )
+}
+
+const HOUR_BARS = 8
+/** 막대 높이의 아래 · 위 끝(px). 여덟 시간 안에서의 상대값이라 낮은 시간도 막대로 보인다 */
+const BAR_MIN = 24
+const BAR_MAX = 40
+
+/**
+ * 앞으로 여덟 시간. 색이 등급이고 높이가 노면 온도다. **색만으로 전하지 않는다** — 등급이
+ * 바뀌는 첫 시간에는 이름을 적고, 모든 칸에 읽히는 글이 따로 있다.
+ */
+export function WalkHourBars({ hourly }: { hourly: readonly HourlyWalkSafetyItem[] }) {
+  const hours = hourly.slice(0, HOUR_BARS)
+  if (hours.length === 0) return null
+
+  const values = hours.map((hour) => hour.estimatedPavementCelsius)
+  const lowest = Math.min(...values)
+  const span = Math.max(1, Math.max(...values) - lowest)
+
+  return (
+    <ul className="grid grid-cols-8 items-end pt-1">
+      {hours.map((hour, index) => {
+        const tone = walkSafetyTone(hour.walkSafetyLevel.code)
+        const changed =
+          index > 0 && hours[index - 1]?.walkSafetyLevel.code !== hour.walkSafetyLevel.code
+        return (
+          <li key={hour.at} className="text-caption flex flex-col items-center gap-1 tabular-nums">
+            <span
+              aria-hidden
+              className={cn('h-4.5 font-semibold whitespace-nowrap', METRIC_WORD_TONE[tone])}
+            >
+              {changed ? hour.walkSafetyLevel.name : ''}
+            </span>
+            <span
+              aria-hidden
+              className={cn('block w-2.5 rounded-full', METRIC_BAR_TONE[tone])}
+              style={{
+                height:
+                  BAR_MIN + ((hour.estimatedPavementCelsius - lowest) / span) * (BAR_MAX - BAR_MIN),
+              }}
+            />
+            <span className="text-fg-muted">
+              {fillTemplate(messages.place.hourOnly, {
+                hour: String(Number.parseInt(hour.at.slice(11, 13), 10)),
+              })}
+            </span>
+            <span className="sr-only">
+              {hour.walkSafetyLevel.name}{' '}
+              {fillTemplate(messages.place.walkNumbersPavement, {
+                pavement: Math.round(hour.estimatedPavementCelsius),
+              })}
+            </span>
+          </li>
+        )
+      })}
+    </ul>
   )
 }
 
@@ -272,12 +235,8 @@ export function FeelsLikeBasisContent({ data }: { data: WalkSafetyResponse }) {
 }
 
 /**
- * 언제·누구 기준인지.
- *
- * **`petConditionApplied` 가 false 면 반려견을 말하지 않는다.** 고른 반려견이 있어도
- * 서버가 특성을 반영하지 못했으면 "몽실이 기준" 은 거짓이다 — 일자 판정이 `basisPetId` 로
- * 같은 문제를 푸는 것과 같은 방향이고, 이 저장소가 `weatherApplied`·`congestionApplied` 를
- * 감추지 않는 이유도 같다.
+ * 언제, 누구 기준인지. **반려견 조건이 실제로 반영됐을 때만 이름을 쓴다** — 서버가 조건을
+ * 못 받은 응답에 이름을 붙이면 거짓이 된다.
  */
 function BasisLine({
   data,
@@ -286,83 +245,51 @@ function BasisLine({
 }: {
   data: WalkSafetyResponse
   petName: string | null
-  /** 일정에서 들어왔다 (#1429) — 시각만으로는 어느 날인지 말하지 못한다 */
   trip: boolean
 }) {
   const time = toTimeLabel(data.targetDateTime)
-  const withPet = petName !== null && data.petConditionApplied
-  /*
-    **날짜는 응답의 `targetDateTime` 에서 읽는다** — 요청한 날짜가 아니라 서버가 실제로 판정한
-    날짜다. 둘이 갈리면 화면이 서버 답을 말해야 한다. 못 읽으면 지금 동작의 문장으로 물러선다.
-  */
+  const name = petName !== null && data.petConditionApplied ? petName : null
   const date = trip ? shortDateLabel(data.targetDateTime) : null
 
-  if (date !== null) {
-    return (
-      <p className="text-caption text-fg-muted font-medium tabular-nums">
-        {withPet
-          ? fillTemplate(messages.place.detailWalkSafetyTripBasisWithPet, {
-              name: petName,
-              date,
-              time,
-            })
-          : messages.place.detailWalkSafetyTripBasis
-              .replace('{date}', date)
-              .replace('{time}', time)}
-      </p>
-    )
-  }
+  const line =
+    date !== null
+      ? name !== null
+        ? fillTemplate(messages.place.detailWalkSafetyTripBasisWithPet, { name, date, time })
+        : fillTemplate(messages.place.detailWalkSafetyTripBasis, { date, time })
+      : name !== null
+        ? fillTemplate(messages.place.detailWalkSafetyBasisWithPet, { time, name })
+        : fillTemplate(messages.place.detailWalkSafetyBasis, { time })
 
-  return (
-    <p className="text-caption text-fg-muted font-medium tabular-nums">
-      {withPet
-        ? fillTemplate(messages.place.detailWalkSafetyBasisWithPet, { time, name: petName })
-        : messages.place.detailWalkSafetyBasis.replace('{time}', time)}
-    </p>
-  )
+  return <p className="text-body-2 text-fg-muted break-keep tabular-nums">{line}</p>
 }
 
-/**
- * 더 안전한 시간대. **같은 날 안에서만 제안된다** (백엔드 스키마).
- *
- * 둘 중 하나만 와도 렌더하지 않는다 — 반쪽 구간은 시간대가 아니다. **한 시각짜리 구간
- * (`start == end`)은 범위로 잇지 않는다** (#1519).
- */
+/** 더 안전한 시간대. 서버가 추천을 줄 때만 있다 */
 function SaferWindow({ data }: { data: WalkSafetyResponse }) {
   if (data.saferWindowStart === null || data.saferWindowEnd === null) return null
-
   const start = data.saferWindowStart.slice(0, 5)
   const end = data.saferWindowEnd.slice(0, 5)
-
   return (
-    <p className="bg-metric-high-100 text-metric-high-700 text-body-2 flex items-center gap-2 rounded-md p-3 tabular-nums">
-      <ClockIcon size={20} className="shrink-0" />
+    <p className="text-body-1 text-metric-high-700 font-semibold break-keep tabular-nums">
       {start === end
-        ? messages.place.detailSaferWindowSingle.replace('{time}', start)
-        : messages.place.detailSaferWindow.replace('{start}', start).replace('{end}', end)}
+        ? fillTemplate(messages.place.detailSaferWindowSingle, { time: start })
+        : fillTemplate(messages.place.detailSaferWindow, { start, end })}
     </p>
   )
 }
 
-/**
- * `2026-09-03T14:00:00` → `14:00`.
- *
- * **서버 문자열을 그대로 자른다.** `Date` 로 파싱하면 브라우저 타임존이 KST 가 아닌
- * 사용자에게 다른 시각이 나온다 — 홈의 `walk-times-section.tsx` 와 같은 판단이다.
- */
+/** `14:00` 은 "14시", 정각이 아니면 분까지 적는다 */
 function toTimeLabel(targetDateTime: string): string {
-  return targetDateTime.slice(11, 16)
+  const time = targetDateTime.slice(11, 16)
+  return time.endsWith(':00')
+    ? fillTemplate(messages.place.hourOnly, { hour: String(Number.parseInt(time, 10)) })
+    : time
 }
 
-/** 실제 콘텐츠와 크기를 맞춰 레이아웃 점프를 막는다 (coding-conventions.md §6) */
 function PanelSkeleton() {
   return (
-    <div className={cn('flex flex-col gap-3 py-4', INSET)}>
-      <div className="flex items-end justify-between gap-3">
-        <Skeleton variant="text" className="h-7 w-32" />
-        <Skeleton variant="text" className="h-9 w-16" />
-      </div>
-      <Skeleton variant="text" className="h-5 w-full" />
+    <div className="flex flex-col gap-3 px-6 md:px-0">
+      <Skeleton variant="text" className="h-5 w-48" />
+      <Skeleton variant="text" className="h-16 w-full" />
       <Skeleton variant="text" className="h-5 w-2/3" />
     </div>
   )

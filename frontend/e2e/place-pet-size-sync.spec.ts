@@ -26,11 +26,16 @@ const SELECTED_PET_KEY = 'hdg_selected_pet'
 
 const switcherName = (name: string) => `${messages.pet.switcherNamePrefix} ${name}`
 
-/** 데스크톱 레일의 체구 필터 — 이름에 지금 반려견의 이름 · 크기가 든다 */
+/** `더보기` 시트의 체구 필터. 이름에 지금 반려견의 이름 · 크기가 든다 */
 function sizeFilter(page: Page, nameWithSize: string) {
   return page
-    .getByRole('complementary', { name: messages.place.filterTitle })
+    .getByRole('dialog')
     .getByRole('checkbox', { name: new RegExp(`^${escape(nameWithSize)}이 들어갈 수 있는 곳만`) })
+}
+
+async function openMore(page: Page): Promise<void> {
+  await page.getByRole('button', { name: messages.place.filterMore, exact: true }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
 }
 
 function escape(text: string): string {
@@ -57,7 +62,9 @@ test.describe('체구 필터 URL 맞춤 (#1301)', () => {
   }) => {
     await openList(page, LIST)
 
+    await openMore(page)
     await sizeFilter(page, '몽실이(소형견)').click()
+    await page.getByRole('button', { name: messages.place.filterApply, exact: true }).click()
     await expect(page).toHaveURL(
       (url) =>
         url.searchParams.get('petSizeType') === 'SMALL' &&
@@ -73,6 +80,7 @@ test.describe('체구 필터 URL 맞춤 (#1301)', () => {
         !url.searchParams.has('petWeightKg') &&
         url.searchParams.get('view') === 'list',
     )
+    await openMore(page)
     await expect(sizeFilter(page, '초코(대형견)')).toBeChecked()
     expect(await page.evaluate(() => history.length)).toBe(historyBefore)
   })
@@ -83,6 +91,7 @@ test.describe('체구 필터 URL 맞춤 (#1301)', () => {
 
     await switchTo(page, '몽실이', '초코')
 
+    await openMore(page)
     await expect(sizeFilter(page, '초코(대형견)')).not.toBeChecked()
     expect(page.url()).toBe(before)
   })
@@ -102,6 +111,7 @@ test.describe('체구 필터 URL 맞춤 (#1301)', () => {
     await expect(
       page.getByRole('banner').getByRole('button', { name: switcherName('초코') }),
     ).toBeVisible()
+    await openMore(page)
     await expect(sizeFilter(page, '초코(대형견)')).toBeChecked()
     // 동기화 effect 가 돌 틈을 준다 — 고쳤다면 이 사이에 replace 가 나간다
     await page.waitForTimeout(500)

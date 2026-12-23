@@ -181,7 +181,7 @@ describe('verdictSummaryLines — 덜 붐비는 날 줄', () => {
   it('서버가 고른 날을 혼잡도 패널과 같은 문구로 말한다', () => {
     const value = valueOf(messages.place.detailSummaryCongestionLabel, placeDetail)
 
-    expect(value).toContain('9월 5일 (토)')
+    expect(value).toContain('9월 5일(토)')
   })
 
   /*
@@ -290,7 +290,7 @@ describe('verdictSummaryLines — 일정 기준 (#1429)', () => {
     )
     expect(
       valueOf(messages.place.detailSummaryCongestionTripLabel, placeDetail, walkOk, congestion),
-    ).toBe('9월 6일 (일) · 보통')
+    ).toBe('9월 6일(일) · 보통')
   })
 
   it('여행일을 모르면(UNKNOWN) `덜 붐비는 날` 로 물러선다', () => {
