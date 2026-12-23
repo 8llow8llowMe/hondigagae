@@ -213,7 +213,7 @@ describe('로딩 골격 넷 — 폴백 중에도 랜드마크와 이름이 선�
       'content-container flex flex-col gap-11 pt-6 pb-8 md:gap-14 md:px-10 md:pt-8 md:pb-14'
     const BAND = 'content-container flex flex-col gap-2 pt-2 md:gap-5 md:px-10 md:py-14'
     const PAIR = 'home-panel-pair grid gap-2 md:gap-5 lg:grid-cols-2'
-    const PANEL = 'py-8 md:rounded-lg md:p-6'
+    const PANEL = 'tone="panel"'
 
     expect(hero).toContain(HERO)
     expect(loading).toContain(HERO)

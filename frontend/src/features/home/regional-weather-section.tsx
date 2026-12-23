@@ -44,13 +44,11 @@ import type { RegionalWeatherResponse, RegionWeatherItem } from '@/types/insight
 export function RegionalWeatherSection({
   data,
   loading = false,
-  className,
 }: {
   data: RegionalWeatherResponse | null
   loading?: boolean
-  className?: string | undefined
 }) {
-  if (data === null) return loading ? <RegionalWeatherSkeleton className={className} /> : null
+  if (data === null) return loading ? <RegionalWeatherSkeleton /> : null
 
   const recommendedCode = soleRecommendedCode(data.regions, data.recommendedRegion)
   const recommended = data.recommendedRegion
@@ -59,7 +57,7 @@ export function RegionalWeatherSection({
   return (
     <Surface
       titleId="region-heading"
-      className={cn(className)}
+      tone="panel"
       title={
         recommended === null
           ? messages.home.regionNone
@@ -210,9 +208,9 @@ function levelOf(score: number): string {
  * 280(768 이상) · 268(390). `h-40` 이면 768 이상에서 카드가 10px 밀려 `h-42` 로 278 · 270
  * (밀림 2 · −2)이다. 칸 구성을 바꾸면 이 값을 다시 잰다.
  */
-export function RegionalWeatherSkeleton({ className }: { className?: string | undefined } = {}) {
+export function RegionalWeatherSkeleton() {
   return (
-    <Surface className={cn(className)}>
+    <Surface tone="panel">
       <div aria-hidden className="flex flex-col gap-3 px-6 md:px-0">
         <Skeleton className="h-7 w-52" />
         <Skeleton className="h-4 w-36" />
