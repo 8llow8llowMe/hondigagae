@@ -7,8 +7,11 @@ import { Canvas, Surface, SurfaceList, SurfaceStack } from '@/components/surface
 import { classesOf } from '@/test/markup'
 
 describe('L0 Canvas — 페이지 바닥', () => {
-  it('--bg-sunken 을 바닥으로 깐다 — 흰색은 바닥이 아니라 Surface 의 색이다', () => {
-    expect(renderToStaticMarkup(createElement(Canvas, null, '내용'))).toContain('bg-bg-sunken')
+  it('바닥은 흰색 하나다 — 회색 바닥 위에 카드를 얹지 않는다 (DESIGN.md §0)', () => {
+    const classes = classesOf(renderToStaticMarkup(createElement(Canvas, null, '내용')))
+
+    expect(classes).toContain('bg-bg')
+    expect(classes).not.toContain('bg-bg-sunken')
   })
 
   it('바닥만 칠하고 배치는 하지 않는다 — 전폭이어야 하기 때문이다', () => {
@@ -28,7 +31,7 @@ describe('L0 Canvas — 페이지 바닥', () => {
       `page-canvas`(globals.css)도 높이다 — `100dvh - 헤더` 를 화면마다 갈리지 않게 한
       곳에서 준다 (#553).
     */
-    expect(classes).toEqual(['page-canvas', 'bg-bg-sunken', 'w-full', 'flex-1'])
+    expect(classes).toEqual(['page-canvas', 'bg-bg', 'w-full', 'flex-1'])
   })
 
   /*
@@ -77,19 +80,19 @@ describe('L0 Canvas — 페이지 바닥', () => {
   })
 })
 
-describe('SurfaceStack — L0 위에 카드를 쌓는 열', () => {
-  it('모바일은 좌우 여백이 없다 — Surface 가 전폭으로 내려앉기 때문이다', () => {
+describe('SurfaceStack — 구획을 쌓는 열', () => {
+  it('모바일은 좌우 여백이 없다 — 구획이 자기 인셋을 갖는다', () => {
     const classes = classesOf(renderToStaticMarkup(createElement(SurfaceStack, null, '내용')))
 
-    // 데스크톱에서만 패딩이 붙는다. 무조건부 p-* 가 있으면 모바일 전폭이 깨진다
-    expect(classes).toContain('md:p-6')
-    expect(classes.filter((name) => /^p-\d/.test(name))).toEqual([])
+    expect(classes).toContain('md:px-10')
+    expect(classes.filter((name) => /^p[xlr]?-\d/.test(name))).toEqual([])
   })
 
-  it('모바일 세로 간격이 8px 이다 — 바닥이 비쳐 2a 의 Band 와 같은 값이 된다', () => {
-    expect(classesOf(renderToStaticMarkup(createElement(SurfaceStack, null, '내용')))).toContain(
-      'gap-2',
-    )
+  it('구획 사이는 모바일 44 · 768 이상 56 이다 (DESIGN.md §0 · §4)', () => {
+    const classes = classesOf(renderToStaticMarkup(createElement(SurfaceStack, null, '내용')))
+
+    expect(classes).toContain('gap-11')
+    expect(classes).toContain('md:gap-14')
   })
 
   it('바닥을 칠하지 않는다 — Canvas 가 이미 화면 끝까지 칠했다', () => {
@@ -110,29 +113,25 @@ describe('L1 Surface — 섹션', () => {
     )
   }
 
-  it('그림자를 주지 않는다 — 섹션은 페이지 위에 눕지 뜨지 않는다 (DESIGN.md §6)', () => {
-    expect(render()).not.toContain('shadow')
+  it('테두리 · 그림자 · 둥근 모서리를 두르지 않는다 — 구획은 제목과 여백이 가른다 (§0)', () => {
+    const classes = classesOf(render())
+
+    expect(classes.filter((name) => /(^|:)(shadow|rounded|border)(-|$)/.test(name))).toEqual([])
   })
 
-  it('radius 는 12(rounded-lg)다 — 16 은 모달·바텀시트·지도 패널이 쓰는 값이다', () => {
-    const markup = render()
-
-    const classes = classesOf(markup)
-    expect(classes).toContain('md:rounded-lg')
-    expect(classes.filter((name) => name.endsWith('rounded-xl'))).toEqual([])
+  it('tone="brand" 만 보조 면(--band)을 갖는다 (§0-3)', () => {
+    expect(classesOf(render())).not.toContain('bg-band')
+    expect(classesOf(render({ tone: 'brand' }))).toContain('bg-band')
   })
 
-  it('모바일은 전폭이다 — radius 와 좌우 테두리를 걷고 상하만 남긴다', () => {
-    const markup = render()
+  it('제목 줄의 좌우는 카드 인셋이다 — 모바일 24, 768 이상 0', () => {
+    const classes = classesOf(render())
 
-    // 무조건부 rounded 가 있으면 390px 에서 카드가 되어 내용 폭 8.9% 를 잃는다
-    const classes = classesOf(markup)
-    expect(classes).not.toContain('rounded-lg')
-    expect(classes).toContain('border-y')
-    expect(classes).toContain('md:border')
+    expect(classes).toContain('px-6')
+    expect(classes).toContain('md:px-0')
   })
 
-  it('제목을 카드 안에 넣는다 — 밖에 두면 어느 묶음의 제목인지 모호해진다', () => {
+  it('제목을 구획 안에 넣는다 — 밖에 두면 어느 묶음의 제목인지 모호해진다', () => {
     expect(render()).toContain('<h2')
   })
 

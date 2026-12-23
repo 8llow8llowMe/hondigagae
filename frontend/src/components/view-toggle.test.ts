@@ -109,7 +109,7 @@ describe('ViewToggle — 크기는 자리가 정한다 (#1125)', () => {
 })
 
 /*
-  **크기는 호출부가 고른다** — 빠뜨리면 기본 `md`(44 + 그림자)가 카드 제목 줄에 선다.
+  **크기는 호출부가 고른다** — 지금 호출부는 장소 지도 하나다 (다른 화면의 보기 전환은 글자 버튼이다).
   여는 태그 하나로 범위를 좁힌다 (`readSourceWithoutComments` — 주석 속 낱말에 속지 않게).
 */
 describe('ViewToggle — 호출부의 크기 (#1125)', () => {
@@ -124,37 +124,26 @@ describe('ViewToggle — 호출부의 크기 (#1125)', () => {
     return tags
   }
 
-  it.each([
-    'app/(main)/places/(list)/page.tsx',
-    'src/features/emergency/emergency-list-view.tsx',
-    'src/features/plan/plan-add-place-view.tsx',
-  ])('카드 제목 줄은 sm 이다 — %s', (path) => {
-    const tags = toggleTags(path)
+  it.each(['src/features/place/place-map-view.tsx'])(
+    '지도 위는 기본 md 이고 그림자를 덮지 않는다 — %s',
+    (path) => {
+      const tags = toggleTags(path)
 
-    expect(tags.length).toBeGreaterThan(0)
-    for (const tag of tags) expect(tag).toContain('size="sm"')
-  })
-
-  it.each([
-    'src/features/place/place-map-view.tsx',
-    'src/features/emergency/emergency-map-view.tsx',
-  ])('지도 위는 기본 md 이고 그림자를 덮지 않는다 — %s', (path) => {
-    const tags = toggleTags(path)
-
-    expect(tags).toHaveLength(1)
-    expect(tags[0]).not.toContain('size=')
-    /*
+      expect(tags).toHaveLength(1)
+      expect(tags[0]).not.toContain('size=')
+      /*
       `className` 은 레이아웃만 — 지도 아일랜드(#1300)는 1024 이상에서 숨긴다(패널 `크게 보기` 가 대신한다).
       그 밖의 클래스(그림자 · 색 · 곡률)로 덮지 않는다.
     */
-    const literals = [
-      ...(/className=\{([^}]*)\}/.exec(tags[0] ?? '')?.[1] ?? '').matchAll(/'([^']*)'/g),
-    ]
-      .flatMap((m) => (m[1] ?? '').split(/\s+/))
-      .filter((name) => name !== '')
-    expect(tags[0]).not.toMatch(/className="/)
-    for (const name of literals) expect(name).toMatch(/^(?:md:|lg:)?hidden$/)
-  })
+      const literals = [
+        ...(/className=\{([^}]*)\}/.exec(tags[0] ?? '')?.[1] ?? '').matchAll(/'([^']*)'/g),
+      ]
+        .flatMap((m) => (m[1] ?? '').split(/\s+/))
+        .filter((name) => name !== '')
+      expect(tags[0]).not.toMatch(/className="/)
+      for (const name of literals) expect(name).toMatch(/^(?:md:|lg:)?hidden$/)
+    },
+  )
 })
 
 /*

@@ -13,36 +13,36 @@
      --band 는 아이템 채움(L2)이다. 바닥은 Canvas 가 소유하고
      화면이 회색 면을 직접 칠하지 않는다. */
   --bg: #ffffff;
-  --band: #eef0f3;
-  --bg-sunken: #f5f6f8;
-  --border: #e3e5ea;
-  --border-strong: #c4c8d0;
-  --row-selected: #f0f7f3;
+  --band: #f3f5f5;
+  --bg-sunken: #fafbfb;
+  --border: #e6e9e9;
+  --border-strong: #c5cbcb;
+  --row-selected: #f3f5f5;
 
   /* ── 텍스트 3단 — DESIGN.md §2-2
      읽는 회색 텍스트는 --fg / --fg-muted 두 단계뿐이다.
      --fg-subtle 은 placeholder·비활성·장식 전용이며 단위에도 쓰지 않는다. */
-  --fg: #15181d;
-  --fg-muted: #596069;
-  --fg-subtle: #878d96;
+  --fg: #15191b;
+  --fg-muted: #626a6e;
+  --fg-subtle: #8a9195;
   --fg-inverse: #ffffff;
 
   /* ── 등급 --metric-* — DESIGN.md §2-3
      5톤 × 3층. -100 tint 배경 / -500 흰 배경 위 마크·큰 숫자 / -700 텍스트.
      상호작용 색(브랜드·링크)과 분리된 스케일이다. */
-  --metric-critical-100: #fdecec;
-  --metric-critical-500: #d54040;
-  --metric-critical-700: #ce2d2d;
+  --metric-critical-100: #fbeeec;
+  --metric-critical-500: #c5695f;
+  --metric-critical-700: #a83e30;
 
-  --metric-high-100: #e4f0ea;
-  --metric-high-500: #1f7a55;
-  --metric-high-700: #16563c;
+  --metric-high-100: #eaf2ee;
+  --metric-high-500: #3d7a62;
+  --metric-high-700: #2f6b54;
 
-  --metric-mid-100: #fef4e0;
-  --metric-mid-500: #b0761a;
-  --metric-mid-700: #8a5f0f;
+  --metric-mid-100: #f8f0e4;
+  --metric-mid-500: #ac7f3d;
+  --metric-mid-700: #875b22;
 
-  --metric-low-100: #eef0f3;
+  --metric-low-100: #f3f5f5;
   --metric-low-500: #6b7280;
   --metric-low-700: #4b5563;
 
@@ -56,6 +56,10 @@
 
      그래서 색은 **"이 날이 답" 하나만** 말한다. 두 값뿐이고 둘 다 막대 fill 전용 —
      텍스트에 쓰지 않는다. 대비는 흰 배경이 아니라 **트랙(--band) 위**에서 잰다. */
+  /* 하루 띠의 주의 구간. 면 전용이라 글자를 얹지 않는다 */
+  --day-caution: #d9b27a;
+  /* 사진 없는 반려견 원형의 바닥 */
+  --avatar: #f5ebdc;
   --congestion-bar: #5b8db8;
   --congestion-best: #1d5a86;
 
@@ -67,26 +71,26 @@
      500 위 흰 글자는 3.49:1 이라 16px 라벨(본문 취급)에 필요한 4.5:1 에 미달한다.
      500 은 **글자를 얹지 않는 곳**에만 남는다 — 포커스 링, 선택 표시기 같은
      비텍스트 요소는 3:1 기준이라 3.49:1 로 통과한다. */
-  --brand-500: #2e9b6b;
-  --brand-600: #237a54;
+  --brand-500: #3d7a62;
+  --brand-600: #2f6b54;
   /* 채운 버튼 hover / pressed. 600 에서 명도만 5%p 낮췄다 —
      한 단계(8.6%p) 더 내리면 --link-hover(#16563c)와 거의 같아져 역할이 흐려진다. */
-  --brand-700: #1d6646;
+  --brand-700: #245543;
 
   /*
     소개 페이지 표면 (DESIGN.md §0-2, #635). 값은 --row-selected · --metric-high-100 과 같고
     **이름만 이 축의 것**이다 — 브랜드 tint 로 읽혀 다른 화면이 가져다 쓰지 못하게 한다.
     --brand-50/100 은 §2-7 폐기 토큰이라 되살리지 않는다.
   */
-  --intro-band: #f0f7f3;
-  --intro-tint: #e4f0ea;
+  --intro-band: #f3f5f5;
+  --intro-tint: #eaf2ee;
 
-  --link: #1f7a55;
-  --link-hover: #16563c;
+  --link: #15191b;
+  --link-hover: #2f6b54;
 
   /* ── AI 표시 전용 — DESIGN.md §2-5. 장식 배지에 쓰지 않는다. */
-  --accent-100: #fdeee0;
-  --accent-700: #a75921;
+  --accent-100: #f8f0e4;
+  --accent-700: #875b22;
 
   /* ── 날씨 픽토그램 전용 — DESIGN.md §9-1 (#342)
      등급(--metric-*)과 **다른 축이다.** 하늘상태·강수형태를 그리는 선 아이콘에만 쓰고,
@@ -101,10 +105,10 @@
   /* ── 시스템 상태 — DESIGN.md §2-6
      일시 장애(5xx) 전용이다. 데이터 부재(404)에 쓰지 않는다.
      산책 위험 판정에는 --metric-critical-* 을 쓴다. */
-  --danger-100: #fdecec;
-  --danger-500: #d54040;
-  --danger-700: #ce2d2d;
-  --danger-900: #b91c1c;
+  --danger-100: #fbeeec;
+  --danger-500: #bf4a3b;
+  --danger-700: #a83e30;
+  --danger-900: #8f3226;
 
   /* ── 영업 상태 — DESIGN.md §2-9 (이슈 #598)
      병원·약국 행의 `진료중` / `영업 시간 아님` 전용이다. 값은 각각
@@ -118,10 +122,10 @@
 
      **색만으로 가르지 않는다.** 두 tint 의 명도 대비가 1.02:1 이라 적록색약에게는
      같은 밝기로 보인다. `진료중` 은 글자 무게를 함께 올린다 (badge.tsx 의 `strong`). */
-  --status-open-100: #e4f0ea;
-  --status-open-700: #16563c;
-  --status-closed-100: #fdecec;
-  --status-closed-700: #ce2d2d;
+  --status-open-100: #eaf2ee;
+  --status-open-700: #2f6b54;
+  --status-closed-100: #fbeeec;
+  --status-closed-700: #a83e30;
 
   /* ── 소셜 브랜드 예외 — DESIGN.md §2-8. 로그인 버튼에만. */
   --kakao-bg: #fee500;
@@ -130,7 +134,7 @@
 
   /* ── Radius — DESIGN.md §5. 목록·섹션·행에는 라운드가 없다. */
   --radius-sm: 4px;
-  --radius-md: 8px;
+  --radius-md: 10px;
   --radius-lg: 12px;
   --radius-xl: 16px;
   --radius-full: 9999px;
@@ -140,15 +144,9 @@
   --shadow-lg: 0 12px 32px rgb(21 24 29 / 12%);
 
   /* ── 레이아웃 — DESIGN.md §7 */
-  --content-max: 1440px;
-  /* 읽는 폭 (#781) — 1440 은 "화면 끝까지 가지 않는다" 는 캡이지 읽는 폭이 아니다 */
-  --reading-max: 760px;
+  --content-max: 1200px;
   --header-h: 56px;
-  --header-h-search: 64px;
   --tabbar-h: 64px;
-  --rail-context: 400px;
-  --rail-filter: 280px;
-  --band-h: 8px;
 
   /* ── PhotoGallery 표시 크기 — DESIGN.md §7-3.
      TourAPI 이미지는 가로 940px 가 대부분이라(dev 실측 2026-09-07) 전폭으로 늘리면
@@ -165,9 +163,8 @@
   --gallery-w-single-max: 660px;
 
   /* ── 홈 추천 장소 레일의 카드 폭 — DESIGN.md §7-4 (#1069 → #1400).
-     카드가 스크롤러 폭의 82% 라 다음 카드가 비쳐 보인다 — 그것이 넘김 신호다. 768~1023 은 44%,
-     1024 이상은 30% 다(아래 미디어 쿼리). 예전 1024+ 는 3열 그리드였다 — 추천이 10곳이 되며 레일이 됐다. */
-  --home-place-card-w: 82%;
+     768 미만은 228 로 고정해 다음 카드가 비쳐 보이고, 768 부터 한 줄에 셋 · 1024 부터 넷이 선다. */
+  --home-place-card-w: 228px;
 }
 
 @media (width >= 48rem) {
@@ -176,13 +173,13 @@
     /* 82% 그대로면 768 에서 카드가 556 · 사진이 347 로 한 화면에 한 장뿐이다 (실측).
        44% 면 두 장 + 셋째의 가장자리가 서서 넘김 신호는 그대로이고, 카드가 390 의 카드
        (294)와 비슷한 크기로 남는다. */
-    --home-place-card-w: 44%;
+    --home-place-card-w: calc((100% - 32px) / 3);
   }
 }
 
 @media (width >= 64rem) {
   :root {
     /* 세 장 + 넷째의 가장자리 — 3열 그리드 시절과 같은 첫 화면이 서고, 넘길 것이 있다는 신호가 남는다 (#1400) */
-    --home-place-card-w: 30%;
+    --home-place-card-w: calc((100% - 60px) / 4);
   }
 }

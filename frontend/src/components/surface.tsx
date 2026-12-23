@@ -37,41 +37,20 @@ import { cn } from '@/lib/utils/cn'
  */
 
 /**
- * **L0 — 페이지 바닥.** 흰색이 바닥이 아니라 `Surface` 의 색이 된다.
+ * **페이지 바닥.** 흰 한 면이다 (DESIGN.md §0). 바닥만 칠하고 배치는 하지 않는다 —
+ * 전폭이어야 하기 때문이다. 콘텐츠를 폭 안에 쌓는 일은 `SurfaceStack` 이 맡는다.
  *
- * `--bg-sunken`(#F5F6F8)은 DESIGN.md §2-1 이 "모형 밖 자료 전용, 화면 안에서 쓰지
- * 않는다" 로 묶어 둔 토큰이다. 3a 가 푸는 것은 **그 용도 제한 하나뿐이고 값은 그대로다** —
- * 이 개정에 신규 토큰이 0개인 이유다.
- *
- * **대비를 더 벌리지 않는다.** #FFFFFF ↔ #F5F6F8 은 의도적으로 미묘하다. 여기서 회색을
- * 더 어둡게 하면 §1 의 "계측면처럼 중립적인 표면" 이 깨지고 2a 가 경계하던 대시보드가 된다.
- *
- * **바닥만 칠하고 배치는 하지 않는다.** 전폭이어야 하기 때문이다 — 콘텐츠 컨테이너
- * (`.rail-layout`, 최대 1440)에 걸면 그 바깥이 흰색으로 남는다. 카드를 쌓는 일은
- * `SurfaceStack` 이 맡는다.
- *
- * **높이는 남는 만큼 먹는다 (`flex-1`, #456③).** 내용이 짧아도 바닥이 뷰포트 끝까지
- * 이어져야 한다 — 안 그러면 회색이 콘텐츠 높이에서 끊기고 그 아래로 흰 `body` 가 보여
- * "흰색은 바닥이 아니라 섹션의 색"(`DESIGN.md §0`)이 뒤집힌다. 채울 높이를 주는 쪽은
- * `app/(main)/layout.tsx` 의 세로 뼈대(`flex min-h-dvh flex-col`)다.
- *
- * **`100dvh - 헤더` 를 `.page-canvas`(globals.css)로 함께 준다 (#553).** 예전에는 이것을
- * 여기에 두지 않았다 — 푸터가 통째로 접힘 아래로 내려가 **없던 스크롤이 짧은 화면마다
- * 생긴다**는 이유였다. 그런데 `.rail-layout` 세 화면은 이미 같은 값을 갖고 있어서,
- * 실제로 생긴 것은 "스크롤이 없는 화면" 이 아니라 **회색 바닥이 끝나는 자리가 화면마다
- * 260px 씩 다른 상태**였다. 규칙을 둘로 두는 것보다 통일하는 쪽이 낫다.
+ * **높이는 남는 만큼 먹는다 (`flex-1`, #456③).** 채울 높이를 주는 쪽은 `app/(main)/layout.tsx` 의
+ * 세로 뼈대(`flex min-h-dvh flex-col`)다. `.page-canvas`(globals.css)가 `100dvh - 헤더` 를 최소
+ * 높이로 줘서 푸터가 시작하는 자리가 화면마다 달라지지 않는다 (#553).
  *
  * `flex-1` 은 그대로 둔다 — 내용이 그보다 길면 그쪽이 이긴다. 뼈대 밖에 놓인 `Canvas`
  * 에서는 flex 속성이 무시돼 아무 일도 일어나지 않는다 — 지금은 35곳 전부가 `as="main"`
  * 인 페이지 뿌리다.
  *
- * **폭은 `w-full` 로 못박는다 (#520).** 뼈대 안에서 이것은 flex 아이템인데,
- * **flex 아이템은 cross 축 margin 이 `auto` 면 `stretch` 가 무효가 되고 내용 폭으로
- * 줄어든 뒤 가운데 정렬된다.** 사용처가 `rail-layout`(= `margin-inline: auto` +
- * `max-inline-size`)을 이 요소에 직접 다는 네 라우트가 그렇게 깨졌다 — #484 가 `#main` 을
- * flex 열로 바꾼 뒤 1920 에서 `/places` 바닥이 1440 이 아니라 **707** 이었고 390 에서
- * `/plans` 는 **240** 이었다. `w-full` 이 cross 크기를 `auto` 밖으로 빼내 그 경로를 막는다.
- * `max-inline-size` 는 그대로 살아 1440 캡과 가운데 정렬이 유지된다.
+ * **폭은 `w-full` 로 못박는다 (#520).** 뼈대 안에서 이것은 flex 아이템인데, cross 축 margin 이 `auto` 인
+ * flex 아이템은 `stretch` 가 무효가 되어 내용 폭으로 줄어든다. `content-container` 처럼 `margin-inline: auto`
+ * 를 가진 클래스를 여기에 직접 달아도 바닥이 쪼그라들지 않게 막는다.
  */
 export function Canvas({
   as: Tag = 'div',
@@ -86,7 +65,7 @@ export function Canvas({
   className?: string
 }) {
   return (
-    <Tag id={id} className={cn('page-canvas bg-bg-sunken w-full flex-1', className)}>
+    <Tag id={id} className={cn('page-canvas bg-bg w-full flex-1', className)}>
       {children}
     </Tag>
   )
@@ -124,7 +103,11 @@ export function SurfaceStack({
   className?: string
 }) {
   return (
-    <div {...rest} id={id} className={cn('flex flex-col gap-2 md:gap-6 md:p-6', className)}>
+    <div
+      {...rest}
+      id={id}
+      className={cn('flex flex-col gap-11 md:gap-14 md:px-10 md:pt-2 md:pb-16', className)}
+    >
       {children}
     </div>
   )
@@ -192,11 +175,11 @@ export function Surface({
   titleId,
   titleTrailing,
   description,
-  lead,
   leading,
   tools,
   trailing,
   trailingWrap = false,
+  trailingBeside = false,
   fill = false,
   tone = 'default',
   children,
@@ -232,8 +215,6 @@ export function Surface({
   titleTrailing?: ReactNode
   /** 제목 아래 한 줄. `h2` 밖이라 `p` 를 넣어도 마크업이 깨지지 않는다 */
   description?: ReactNode
-  /** 제목을 크게 쓰는 주 섹션 (홈 "오늘 갈 만한 곳") */
-  lead?: boolean
   /**
    * 제목 **위** 한 줄 — 담기 화면의 `일정으로 돌아가기` 하나가 쓴다 (#556).
    *
@@ -264,6 +245,8 @@ export function Surface({
    * (`component-guide.md §9` — 새 prop 은 기존 동작을 유지하는 기본값).
    */
   trailingWrap?: boolean
+  /** 768 이상에서 `trailing` 을 오른쪽 끝 대신 제목 바로 옆에 둔다 (홈 `모두 보기`) */
+  trailingBeside?: boolean
   /**
    * 열 높이를 다 쓰고 **본문만 구른다** (#556). 머리주석의 `fill` 절이 정본이다.
    *
@@ -288,8 +271,8 @@ export function Surface({
       {...aria}
       aria-labelledby={titleId}
       className={cn(
-        'bg-bg border-border border-y md:rounded-lg md:border',
-        tone === 'brand' && 'border-brand-500 bg-row-selected',
+        'bg-bg',
+        tone === 'brand' && 'bg-band md:rounded-md md:px-5',
         // 열을 채우고 머리/본문으로 가른다 — `min-h-0` 이 없으면 본문이 트랙 밖으로 자란다
         fill && 'lg:flex lg:min-h-0 lg:flex-1 lg:flex-col',
         className,
@@ -307,10 +290,10 @@ export function Surface({
           **1px**(테두리뿐)이었다. 래퍼가 지면 도구가 있든 없든, 보이든 숨든 항상 붙는다.
           `fill` 이 아닌 카드는 합이 `pt-5 pb-3` 그대로라 무변화다.
         */
-        <div className={cn('pb-3', fill && 'border-border shrink-0 border-b')}>
+        <div className={cn('pb-2', fill && 'border-border shrink-0 border-b')}>
           <div
             className={cn(
-              'px-4 md:px-5',
+              'px-6 md:px-0',
               /*
                 **`fill` 머리는 위 여백이 16 이다** (기본 20). 보기 토글이 이 안으로
                 들어오면서 지도 갈래의 떠 있는 토글보다 내려가는데, 4px 을 줄여 그 어긋남을
@@ -323,7 +306,7 @@ export function Surface({
                 **더 줄이지 않는다.** 0 으로 맞추려면 머리에 위 여백이 없어야 하는데 그러면
                 제목이 테두리에 붙는다. 4px 을 더 깎는 것(12)보다 §4 스케일 위의 16 이 낫다.
               */
-              fill ? 'pt-4' : 'pt-5',
+              fill ? 'pt-4' : 'pt-0',
             )}
           >
             {/*
@@ -344,9 +327,9 @@ export function Surface({
                     titleId={titleId}
                     titleTrailing={titleTrailing}
                     description={description}
-                    lead={lead}
                     trailing={trailing}
                     trailingWrap={trailingWrap}
+                    trailingBeside={trailingBeside}
                   />
                 </div>
               </div>
@@ -358,9 +341,9 @@ export function Surface({
                 titleId={titleId}
                 titleTrailing={titleTrailing}
                 description={description}
-                lead={lead}
                 trailing={trailing}
                 trailingWrap={trailingWrap}
+                trailingBeside={trailingBeside}
               />
             )}
           </div>
@@ -399,17 +382,17 @@ function HeadTitleRow({
   titleId,
   titleTrailing,
   description,
-  lead,
   trailing,
   trailingWrap,
+  trailingBeside,
 }: {
   title: ReactNode
   titleId?: string | undefined
   titleTrailing?: ReactNode
   description?: ReactNode
-  lead?: boolean | undefined
   trailing?: ReactNode
   trailingWrap: boolean
+  trailingBeside: boolean
 }) {
   if (title === undefined) return null
 
@@ -418,7 +401,7 @@ function HeadTitleRow({
       id={titleId}
       className={cn(
         'text-title-2 text-fg font-semibold break-keep',
-        lead ? 'md:text-display md:font-extrabold' : 'md:text-title-1 md:font-bold',
+        'md:text-title-1 md:font-bold',
         titleId !== undefined && 'scroll-mt-20',
         // 옆 자리가 있으면 줄어들어 접혀야 한다 — 아니면 긴 제목이 옆 자리를 밀어낸다
         titleTrailing !== undefined && 'min-w-0',
@@ -433,7 +416,7 @@ function HeadTitleRow({
       className={
         trailingWrap
           ? 'flex flex-wrap items-center justify-between gap-x-4 gap-y-3'
-          : 'flex items-start justify-between gap-4'
+          : cn('flex items-start justify-between gap-4', trailingBeside && 'md:justify-start')
       }
     >
       <div className="min-w-0">

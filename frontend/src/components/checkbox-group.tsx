@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 
 import { fieldErrorId } from '@/components/field'
+import { messages } from '@/lib/messages'
 import { cn } from '@/lib/utils/cn'
 
 export type CheckboxOption = {
@@ -79,11 +80,11 @@ export function CheckboxGroup({
       aria-describedby={invalid ? fieldErrorId(id) : undefined}
       aria-labelledby={labelId}
     >
-      <legend className="text-body-2 text-fg mb-1 font-medium">
+      <legend className="text-body-2 text-fg mb-1 font-semibold">
         {labelId === undefined ? label : <span id={labelId}>{label}</span>}
         {required && (
-          <span aria-hidden="true" className="text-danger-500 ml-1">
-            *
+          <span aria-hidden="true" className="text-caption text-fg-muted ml-1 font-normal">
+            {messages.form.requiredMark}
           </span>
         )}
         {trailing !== undefined && (
@@ -111,14 +112,14 @@ export function CheckboxGroup({
               htmlFor={optionId}
               className={cn(
                 // 높이 44 — §7 하한이 아니라 이 자리에서 고른 값이다 (#883). 줄이려면 375 에서 재고 줄인다
-                'flex min-h-11 cursor-pointer items-start gap-3 rounded-md border px-3 py-2',
+                'flex min-h-11 cursor-pointer items-start gap-3 rounded-md border px-4 py-3',
                 /*
                   **`focus-within` 이 아니라 `has-[:focus-visible]` 이다** — `RadioGroup` 과
                   같은 이유다. `focus-within` 은 마우스 클릭에도 걸려 선택 테두리 바깥에
                   링이 한 겹 더 그려졌다.
                 */
                 'has-[:focus-visible]:ring-brand-500 has-[:focus-visible]:ring-1 has-[:focus-visible]:ring-offset-0',
-                checked ? 'border-brand-500 bg-row-selected' : 'border-border-strong',
+                checked ? 'border-fg ring-fg ring-1 ring-inset' : 'border-border-strong',
                 invalid && 'border-danger-500',
               )}
             >
@@ -131,7 +132,7 @@ export function CheckboxGroup({
                 onChange={() => toggle(option.value)}
                 aria-labelledby={labelTextId}
                 aria-describedby={hasDescription ? descriptionId : undefined}
-                className="accent-brand-500 mt-1 size-4 shrink-0"
+                className="accent-fg mt-1 size-4 shrink-0"
               />
               <span className="flex flex-col gap-1">
                 <span id={labelTextId} className="text-body-2 text-fg font-medium">

@@ -40,7 +40,7 @@ export type CongestionDays = (typeof CONGESTION_DAYS)[keyof typeof CONGESTION_DA
  *
  * 게다가 서버는 뷰포트를 모른다 — SSR 이 7일로 그리고 하이드레이션 뒤 갈아타면 화면이
  * 튀고 조회가 두 번 나간다. 트리를 폭마다 나누는 방식은 스크린리더 중복 읽기 때문에 이
- * 저장소가 금지해 뒀다(`app/globals.css` 의 `.rail-layout-detail`).
+ * 저장소가 쓰지 않는다.
  *
  * 그래서 폭과 무관하게 30일로 연다. 7일은 **좁히는 쪽** 선택지로 남는다 — 이 카드의 값은
  * "언제 갈까" 에 멀리까지 답하는 것이고, 화살표와 페이드가 더 있다는 것을 말해 준다.
@@ -187,4 +187,11 @@ export function splitDay(date: string): { month: string; day: string; weekday: s
 
   const [, month, day] = date.split('-') as [string, string, string]
   return { month: String(Number(month)), day: String(Number(day)), weekday }
+}
+
+/** 일요일이 0 인 요일 번호. 달력의 첫 열을 정한다. 날짜로 읽히지 않으면 `null` 이다 */
+export function weekdayIndex(date: string): number | null {
+  if (splitDay(date) === null) return null
+  // 정오로 읽어 시간대에 따라 하루가 밀리지 않게 한다
+  return new Date(`${date.slice(0, 10)}T12:00:00Z`).getUTCDay()
 }

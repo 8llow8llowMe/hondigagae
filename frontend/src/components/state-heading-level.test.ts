@@ -82,7 +82,9 @@ function stateTags(source: string): string[] {
  * 태그를 정확히 집어 그 안에서 찾는다.
  */
 function drawsHeading(source: string): boolean {
-  return openingTags(source, /<(?:Surface|BottomSheet)\b/g).some((tag) => /\btitle=/.test(tag))
+  return openingTags(source, /<(?:Surface|BottomSheet|MyAreaHead|EditColumn)\b/g).some((tag) =>
+    /\btitle=/.test(tag),
+  )
 }
 
 describe('EmptyState · ErrorState — 제목 레벨 prop', () => {
@@ -128,11 +130,8 @@ describe('EmptyState · ErrorState — 제목 레벨 prop', () => {
  * 호출처에서 `3` 을 직접 준다.
  */
 const OWNS_ITS_CARD = [
-  { path: 'src/features/ai-plan/ai-plan-create-view.tsx', states: 2 },
-  { path: 'src/features/favorite/favorite-list-section.tsx', states: 2 },
   { path: 'src/features/member/my-page-sections.tsx', states: 1 },
   { path: 'src/features/pet/pet-list-section.tsx', states: 2 },
-  { path: 'src/features/plan/plan-create-view.tsx', states: 2 },
 ] as const
 
 describe('제목 있는 카드를 스스로 그리는 화면', () => {
@@ -151,22 +150,41 @@ describe('제목 있는 카드를 스스로 그리는 화면', () => {
 })
 
 /**
- * 카드를 **호출처가** 그리는 화면들. 값이 갈리는 사용처가 없어 prop 을 뚫지 않았고,
- * 그래서 카드 쪽 파일을 여기서 함께 잠근다 — 카드가 제목을 잃으면 이 단언이 깨진다.
+ * 화면 틀(`PageHead` · `PlacePageTitle`)이 h1 을 갖고 상태가 그 바로 아래 선다 — h2 다.
+ * `headingLevel` 을 생략하면 기본값이 2 이므로 `3` 이 적히지 않았는지를 본다.
  */
-const CARD_IN_PARENT = [
+const UNDER_PAGE_TITLE = [
+  { path: 'src/features/ai-plan/ai-plan-create-view.tsx', states: 2, title: /<PageHead\b/ },
   {
-    path: 'src/features/plan/plan-list-section.tsx',
-    states: 4,
-    cards: [{ path: 'src/features/plan/plan-list-view.tsx', probe: 'plan-list-heading' }],
+    path: 'src/features/favorite/favorite-list-section.tsx',
+    states: 2,
+    title: /<PlacePageTitle\b/,
   },
+  { path: 'src/features/plan/plan-create-view.tsx', states: 2, title: /<PageHead\b/ },
+  { path: 'src/features/plan/plan-list-section.tsx', states: 4, title: null },
+] as const
+
+describe('화면 제목 h1 바로 아래 선 상태는 h2 다', () => {
+  it.each(UNDER_PAGE_TITLE)('$path', ({ path, states, title }) => {
+    const source = code(path)
+    // 제목을 호출부가 그리는 화면은 호출부를 본다
+    if (title === null) expect(code('src/features/plan/plan-list-view.tsx')).toMatch(/<PageHead\b/)
+    else expect(source).toMatch(title)
+
+    const tags = stateTags(source)
+    expect(tags).toHaveLength(states)
+    for (const tag of tags) {
+      expect(tag).not.toMatch(/headingLevel=\{[13]\}/)
+    }
+  })
+})
+
+/** 카드를 **호출처가** 그리는 화면 — 카드 쪽이 제목을 잃으면 여기가 깨진다 */
+const CARD_IN_PARENT = [
   {
     path: 'src/features/pet/pet-form.tsx',
     states: 1,
-    /*
-      **호출부 둘을 모두 잠근다.** `pet-form.tsx` 주석이 "등록·수정 **둘 다** 제목 있는 카드
-      안" 을 근거로 대는데 한쪽만 보면 `pet-create-view` 가 제목을 잃어도 아무것도 안 깨진다.
-    */
+    /* 호출부 둘을 모두 잠근다 — 한쪽만 보면 다른 쪽이 제목을 잃어도 아무것도 안 깨진다 */
     cards: [
       { path: 'src/features/pet/pet-edit-view.tsx', probe: 'messages.pet.editFormTitle' },
       { path: 'src/features/pet/pet-create-view.tsx', probe: 'pet-create-heading' },
@@ -226,25 +244,26 @@ describe('부모에 따라 갈리는 둘 — 담는 곳이 정한다', () => {
       0건 안내(`narrowedTitle`)는 `EmptyState` 갈래와 **같은 자리에 배타적으로** 서는
       같은 상태다. `h3` 로 박혀 있어 지도 폴백에서 `h1` → `h3` 로 건너뛰었다.
     */
-    expect(source).toContain('const NarrowedHeading = `h${headingLevel}`')
-    expect(source).not.toMatch(/<h3[^>]*>\{messages\.emergency\.narrowedTitle\}/)
+    expect(source).toContain('const Heading = `h${headingLevel}`')
+    expect(source).toMatch(/<Heading [^>]*>\s*\{narrowedTitle\(filters, radius\)\}/)
+    expect(source).not.toMatch(/<h[23]\b/)
   })
 
-  it('네 사용처가 실제로 갈린다 — 제목 있는 카드에서만 3 을 넘긴다', () => {
-    /*
-      **셋이 이쪽으로 돌아왔다** (#556). #531 · #537 이 제목을 카드 **위**로 올렸을 때는
-      목록 카드가 `aria-label` 만 갖는 면이라 그 안의 상태가 `h2` 였다. 제목이 카드 **머리**
-      로 들어오면서 카드가 다시 `h2` 를 그리므로 상태는 한 단 내려간 `h3` 다.
-
-      **값을 지워 기본값에 맡기지 않는다** — 지우면 "이 카드가 제목을 갖는가" 라는 판단이
-      소스에서 사라져, 제목을 다시 카드 밖으로 빼는 변경이 아무 데서도 걸리지 않는다.
-    */
-    expect(code('src/features/place/place-list-view.tsx')).toContain('headingLevel={3}')
-    expect(code('src/features/emergency/emergency-list-view.tsx')).toContain('headingLevel={3}')
-    expect(code('src/features/plan/plan-add-place-view.tsx')).toContain('headingLevel={3}')
-
+  it('장소 목록도 화면 제목 바로 아래라 2 다', () => {
+    expect(code('src/features/place/place-list-view.tsx')).not.toContain('headingLevel={3}')
     // 카드 없음(지도 SDK 폴백) — 넘기지 않아 기본값 2 로 남는다
     expect(code('src/features/place/place-map-view.tsx')).not.toContain('headingLevel')
+  })
+
+  /* 화면 h1 바로 아래라 기본값(2)이 맞다 — 3 을 넘기면 h2 를 건너뛴다 */
+  it('병원·약국 목록과 장소 담기는 3 을 넘기지 않는다', () => {
+    for (const path of [
+      'src/features/emergency/emergency-list-view.tsx',
+      'src/features/plan/plan-add-place-view.tsx',
+    ]) {
+      expect(code(path)).toMatch(/<PageHead\b/)
+      expect(code(path)).not.toContain('headingLevel={3}')
+    }
   })
 })
 
@@ -279,10 +298,10 @@ describe('BottomSheet 안 상태 — 시트 제목도 h2 다', () => {
     }
   })
 
-  it('BottomSheet 이 제목을 h2 로, 상태와 같은 클래스로 그린다 — 이 짝이 전제다', () => {
+  it('BottomSheet 이 제목을 h2 로 그린다 — 상태가 h3 인 전제다', () => {
     const sheet = code('src/components/bottom-sheet.tsx')
 
-    expect(sheet).toContain('<h2 className="text-body-1 text-fg font-semibold">{title}</h2>')
+    expect(sheet).toMatch(/<h2 className="[^"]*">\{title\}<\/h2>/)
   })
 })
 
@@ -296,15 +315,15 @@ describe('BottomSheet 안 상태 — 시트 제목도 h2 다', () => {
  * 생겼을 때 아무 단언도 깨지지 않는다.
  */
 const ROUTE_STATE_FILES = [
-  { path: 'app/(main)/ai-plans/new/error.tsx', level: 3 },
-  { path: 'app/(main)/favorites/error.tsx', level: 3 },
-  { path: 'app/(main)/mypage/error.tsx', level: 3 },
-  { path: 'app/(main)/pets/(list)/error.tsx', level: 3 },
+  { path: 'app/(main)/ai-plans/new/error.tsx', level: 2 },
+  { path: 'app/(main)/favorites/error.tsx', level: 2 },
+  { path: 'app/(main)/mypage/error.tsx', level: 2 },
+  { path: 'app/(main)/pets/(list)/error.tsx', level: 2 },
   { path: 'app/(main)/ai-plans/jobs/[jobId]/error.tsx', level: 2 },
   { path: 'app/(main)/pets/[petId]/error.tsx', level: 2 },
   { path: 'app/(main)/pets/[petId]/not-found.tsx', level: 2 },
   /* 제목이 카드 **머리** 로 돌아와 카드가 다시 `h2` 를 그린다 — `3` 이다 (#556) */
-  { path: 'app/(main)/places/(list)/error.tsx', level: 3 },
+  { path: 'app/(main)/places/(list)/error.tsx', level: 2 },
   { path: 'app/(main)/places/[placeId]/error.tsx', level: 2 },
   { path: 'app/(main)/places/[placeId]/not-found.tsx', level: 2 },
   { path: 'app/(main)/plans/[planId]/error.tsx', level: 2 },
@@ -319,16 +338,17 @@ const ROUTE_STATE_FILES = [
   { path: 'app/global-error.tsx', level: 2 },
 ] as const
 
-describe('라우트 상태 파일 — 카드가 h2 를 가질 때만 내린다', () => {
+describe('라우트 상태 파일 — 상태 제목은 h2 다', () => {
   it.each(ROUTE_STATE_FILES)('$path → h$level', ({ path, level }) => {
     const source = code(path)
     const titledCard = /<Surface\b[^>]*\btitle=/.test(source)
 
-    // 레벨의 근거는 "카드가 제목을 갖는가" 하나다 — 둘을 함께 단언해 짝을 잠근다
-    expect(titledCard).toBe(level === 3)
+    // 상태 화면에는 제목 있는 구획이 없다. 상태 제목이 h1 바로 아래 h2 다
+    expect(titledCard).toBe(false)
 
     const tags = stateTags(source)
     expect(tags).toHaveLength(1)
-    expect(tags[0]?.includes('headingLevel={3}')).toBe(level === 3)
+    expect(tags[0]).not.toContain('headingLevel={3}')
+    expect(level).toBe(2)
   })
 })

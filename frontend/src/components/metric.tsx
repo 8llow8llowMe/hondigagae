@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 
+import type { BadgeTone } from '@/components/badge'
 import { messages } from '@/lib/messages'
 import { cn } from '@/lib/utils/cn'
 
@@ -217,6 +218,38 @@ export const METRIC_WORD_TONE: Record<MetricTone, string> = {
   low: 'text-metric-low-700',
   // UNKNOWN 에는 등급 색이 없다. --metric-unknown-500 은 점선 전용이다
   unknown: 'text-fg-muted',
+}
+
+/** 등급을 배지로 말할 때의 색. 배지는 점과 글자라 면을 칠하지 않는다 */
+export const METRIC_BADGE_TONE: Record<MetricTone, BadgeTone> = {
+  high: 'brand',
+  mid: 'accent',
+  low: 'accent',
+  critical: 'danger',
+  unknown: 'neutral',
+}
+
+/**
+ * 혼잡도 달력의 점. 한산한 날만 초록이고 붐비는 날은 모래색이다. 혼잡은 위험이 아니라 붉은색을 쓰지 않는다.
+ */
+export const CONGESTION_DOT_TONE: Record<MetricTone, string> = {
+  high: 'bg-metric-high-500',
+  mid: 'bg-border-strong',
+  low: 'bg-day-caution',
+  critical: 'bg-day-caution',
+  unknown: 'border-border-strong border',
+}
+
+/**
+ * 시간 띠와 시간 막대의 면 색. 글자가 얹히지 않는 자리라 `mid` 만 한 단계 밝은 모래색을 쓴다.
+ * **색만으로 말하지 않는다** — 쓰는 쪽이 등급 이름을 글자로 함께 적는다.
+ */
+export const METRIC_BAR_TONE: Record<MetricTone, string> = {
+  critical: 'bg-metric-critical-500',
+  high: 'bg-metric-high-500',
+  mid: 'bg-day-caution',
+  low: 'bg-border-strong',
+  unknown: 'bg-border-strong',
 }
 
 /**

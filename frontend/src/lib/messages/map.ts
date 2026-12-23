@@ -97,7 +97,7 @@ export const mapMessages = {
    * (`lib/map/research-offer.ts` 가 권할 때를 가른다), 재조회는 이 버튼을 눌러야
    * 일어난다. 예전에는 `messages.emergency.researchHere` 였다.
    */
-  researchHere: '이 지역에서 재검색',
+  researchHere: '이 지역에서 다시 찾기',
 
   collapsePanel: '목록 패널 접기',
   expandPanel: '목록 패널 펼치기',
@@ -190,17 +190,6 @@ export const mapMessages = {
    * 한 줄로 합칠 때 확정한 문구다.
    */
   routeHeading: '여행 동선',
-  /** 일자 칩 묶음의 접근성 이름. 축 이름이 없으면 무엇을 고르는지 읽히지 않는다 */
-  routeDayAxis: '일자',
-  /** `{day}` 치환 */
-  routeDayChip: '{day}일차',
-  /** `{day}` `{n}` 치환. 요약 줄의 앞머리 */
-  routeSummary: '{day}일차 {n}곳',
-  /**
-   * `{distance}` 치환. **`직선` 을 밝힌다** — 제주는 산간을 우회해야 해서 주행거리와
-   * 크게 다르다. 항목 행의 거리 줄과 같은 약속이다 (일정상세 명세 D3).
-   */
-  routeStraightTotal: '직선 합계 {distance}',
   /**
    * `{n}` 치환. **조용히 빼지 않는다** — 핀 번호는 보이는 것만 세므로(`route.ts`),
    * 이 줄이 없으면 사용자는 몇 곳이 빠졌는지 알 길이 없다.
@@ -236,16 +225,13 @@ export const mapMessages = {
    */
   facilityMoreNearby: '주변 병원·약국 더 보기',
 
-  // ── 지도 아일랜드 (#1300) ──────────────────────────────────────────────
+  // ── 지도 패널 (#1300) ──────────────────────────────────────────────
 
   /**
    * 데스크톱 패널 개수 줄 오른쪽 링크 — 목록 보기로 간다(`listHref`). 앞에 `sr-only` `expandListPrefix` 를 붙여
    * 접근 이름이 `목록 크게 보기` 가 된다 — 보이는 글자가 이름 안에 든다(WCAG 2.5.3).
    */
-  expandList: '크게 보기',
-  expandListPrefix: '목록',
-  /** 알약이 좁을 때 메뉴 셋을 접는 `≡` 버튼의 접근 이름 · `title` */
-  islandMenuOpen: '메뉴 열기',
-  /** 같은 `≡` 가 여는 `Menu` 의 `aria-label` */
-  islandMenuLabel: '주요 메뉴',
+  listRegionLabel: '장소 목록',
+  /** 지도에서 고른 장소의 작은 카드를 펼치는 버튼. 장소 이름 뒤에 읽힌다 */
+  pickedExpand: '자세히 펼치기',
 } as const

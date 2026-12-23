@@ -37,12 +37,12 @@ export type BadgeProps = {
  * `MetricBadge` 로 가고, 파란 정보 톤은 팔레트에 없다 — 중립(`neutral`)을 쓴다.
  */
 const TONE: Record<BadgeTone, string> = {
-  neutral: 'bg-band text-fg-muted',
-  brand: 'bg-metric-high-100 text-metric-high-700',
-  accent: 'bg-accent-100 text-accent-700',
-  danger: 'bg-danger-100 text-danger-700',
-  'status-open': 'bg-status-open-100 text-status-open-700',
-  'status-closed': 'bg-status-closed-100 text-status-closed-700',
+  neutral: 'text-fg-muted',
+  brand: 'text-metric-high-700',
+  accent: 'text-accent-700',
+  danger: 'text-danger-700',
+  'status-open': 'text-status-open-700',
+  'status-closed': 'text-status-closed-700',
 }
 
 /**
@@ -54,8 +54,8 @@ const TONE: Record<BadgeTone, string> = {
  * `MetricBadge` 가 unknown 점선을 위해 `border` 를 갖고 있어 실제 높이는 26+2 = 28 이다.
  */
 const SIZE: Record<BadgeSize, string> = {
-  sm: 'h-5 px-2 text-caption',
-  md: 'px-2 py-1 text-caption',
+  sm: 'text-caption',
+  md: 'text-body-2',
 }
 
 export function Badge({
@@ -68,7 +68,8 @@ export function Badge({
   return (
     <span
       className={cn(
-        'inline-flex items-center rounded-sm whitespace-nowrap',
+        'inline-flex items-center gap-1.5 whitespace-nowrap',
+        "before:size-1.5 before:shrink-0 before:rounded-full before:bg-current before:content-['']",
         strong ? 'font-semibold' : 'font-medium',
         TONE[tone],
         SIZE[size],

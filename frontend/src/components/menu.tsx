@@ -45,8 +45,7 @@ export type MenuItem = MenuItemBase &
         href: string
         onSelect?: never
         /**
-         * 지금 화면 — `aria-current="page"` + 600 (#1300). 지도 아일랜드 알약의 `≡` 가 메뉴 셋을 이 안에 접을 때
-         * 띠 헤더의 활성 표시(배경 · 굵기 · `aria-current`)가 메뉴 안에서도 남아야 한다. **이동 항목에만 둔다** —
+         * 지금 화면 — `aria-current="page"` + 600 (#1300). 메뉴 안에서도 활성 표시가 남아야 한다. **이동 항목에만 둔다** —
          * 버튼 항목의 "지금 화면" 은 뜻이 없다(타입으로 막는다).
          */
         current?: boolean
@@ -98,7 +97,7 @@ export function Menu({
       role="menu"
       aria-label={label}
       className={cn(
-        'bg-bg border-border absolute z-40 min-w-44 rounded-lg border py-1 shadow-md outline-none',
+        'bg-bg border-border absolute z-40 min-w-52 rounded-lg border py-2 shadow-md outline-none',
         className,
       )}
     >

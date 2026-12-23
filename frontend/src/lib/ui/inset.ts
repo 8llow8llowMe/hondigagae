@@ -56,10 +56,10 @@
 export type Inset = 'main' | 'rail' | 'panel' | 'card'
 
 export const INSET_CLASS: Record<Inset, string> = {
-  main: 'px-4 md:px-10',
-  rail: 'px-4 md:px-10 lg:pr-6',
-  panel: 'px-4',
-  card: 'px-4 md:px-5',
+  main: 'px-6 md:px-10',
+  rail: 'px-6 md:px-10 lg:pr-6',
+  panel: 'px-6',
+  card: 'px-6 md:px-0',
 }
 
 /**
@@ -91,10 +91,10 @@ export function statePlacementClass(placement: {
  * 항목은 여백 안에 선다.
  */
 export const INSET_BLEED_CLASS: Record<Inset, string> = {
-  main: '-mx-4 px-4 md:-mx-10 md:px-10',
-  rail: '-mx-4 px-4 md:-mx-10 md:px-10 lg:-mr-6 lg:pr-6',
-  panel: '-mx-4 px-4',
-  card: '-mx-4 px-4 md:-mx-5 md:px-5',
+  main: '-mx-6 px-6 md:-mx-10 md:px-10',
+  rail: '-mx-6 px-6 md:-mx-10 md:px-10 lg:-mr-6 lg:pr-6',
+  panel: '-mx-6 px-6',
+  card: '-mx-6 px-6 md:mx-0 md:px-0',
 }
 
 /**
@@ -104,8 +104,8 @@ export const INSET_BLEED_CLASS: Record<Inset, string> = {
  * 양쪽 변형을 그대로 쓰면 스크롤 내용이 라벨 열 아래로 파고든다.
  */
 export const INSET_BLEED_END_CLASS: Record<Inset, string> = {
-  main: '-mr-4 pr-4 md:-mr-10 md:pr-10',
-  rail: '-mr-4 pr-4 md:-mr-10 md:pr-10 lg:-mr-6 lg:pr-6',
-  panel: '-mr-4 pr-4',
-  card: '-mr-4 pr-4 md:-mr-5 md:pr-5',
+  main: '-mr-6 pr-6 md:-mr-10 md:pr-10',
+  rail: '-mr-6 pr-6 md:-mr-10 md:pr-10 lg:-mr-6 lg:pr-6',
+  panel: '-mr-6 pr-6',
+  card: '-mr-6 pr-6 md:mr-0 md:pr-0',
 }
