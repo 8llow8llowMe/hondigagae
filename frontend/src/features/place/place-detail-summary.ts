@@ -4,7 +4,7 @@ import { walkSafetyTone } from '@/lib/insight/tone'
 import { messages } from '@/lib/messages'
 import { shortAddress } from '@/lib/place/address'
 import { hoursHeadline } from '@/lib/place/hours'
-import { indoorLabel } from '@/lib/place/indoor'
+import { indoorLabel, isOutdoorOnlyForPet } from '@/lib/place/indoor'
 import { petSizeVerdict } from '@/lib/place/pet-size'
 import { toPlainText } from '@/lib/place/text'
 import { withCompanionParticle, withTopicParticle } from '@/lib/text/korean'
@@ -167,13 +167,19 @@ export function hoursFact(
   return { title, note: note === '' ? null : note }
 }
 
-/** 핀 줄 — 줄인 주소와 유형 · 실내 여부 */
+/**
+ * 핀 줄 — 줄인 주소와 유형 · 실내 여부.
+ *
+ * 제한사항이 '야외만' 인 곳은 `야외` 라고 하지 않는다. 실내 박물관이 야외로 분류된 것처럼
+ * 읽히기 때문이다 (#1513).
+ */
 export function locationFact(
-  place: Pick<PlaceDetail, 'addr1' | 'contentType' | 'indoor'>,
+  place: Pick<PlaceDetail, 'addr1' | 'contentType' | 'indoor' | 'petRestriction'>,
 ): PlaceFact {
-  const kind = [place.contentType.name, indoorLabel(place.indoor) ?? copy.rowIndoorUnknown].join(
-    ', ',
-  )
+  const area = isOutdoorOnlyForPet(place.petRestriction)
+    ? copy.petOutdoorOnly
+    : (indoorLabel(place.indoor) ?? copy.rowIndoorUnknown)
+  const kind = `${place.contentType.name}, ${area}`
   const address = shortAddress(place.addr1)
   return address === null ? { title: kind, note: null } : { title: address, note: kind }
 }

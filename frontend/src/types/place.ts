@@ -99,6 +99,14 @@ export type PlaceDetail = {
    * (#16 · #112). 판정은 `lib/place/indoor.ts` 가 갖고 있다.
    */
   indoor: boolean | null
+  /**
+   * 반려동물 제한사항 원문 (`야외만 반려동물 동반 가능` · `목줄, 배변봉투`). 적힌 제한이 없으면
+   * `null` 이다 (#1523). **상세에만 있다** — 목록 항목에는 오지 않는다.
+   *
+   * 이 칸이 없던 서버의 응답도 읽을 수 있게 선택 필드로 둔다. 판정은 `lib/place/indoor.ts` 의
+   * `isOutdoorOnlyForPet` 이 갖고 있다.
+   */
+  petRestriction?: string | null
   /** 원본 분류 (원천이 준 값 그대로 — `카페` `펜션` `미술관`). `contentType` 으로 갈리지 않는 구분이다 */
   sourceCategory: string | null
   /** 정보 출처 **표시명** (`문화정보원` `관광정보 API` `식약처`). 코드가 아니라 서버 문구다 */

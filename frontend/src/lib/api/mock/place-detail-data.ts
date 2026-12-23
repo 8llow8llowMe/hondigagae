@@ -1,4 +1,4 @@
-import { MOCK_PLACES } from '@/lib/api/mock/place-data'
+import { MOCK_OUTDOOR_ONLY_PLACE, MOCK_PLACES } from '@/lib/api/mock/place-data'
 import type { PlaceDetail, PlaceImage, PlaceIntro, PlacePetInfo } from '@/types/place'
 
 /**
@@ -326,7 +326,9 @@ export function mockPlaceDetail(placeId: string): PlaceDetail | null {
   const summary = MOCK_PLACES[index]
   if (summary === undefined) return null
 
-  const variant = VARIANTS[index % VARIANTS.length] ?? VARIANTS[0]
+  // 제한사항만 있고 세부 조건은 없는 곳이라 `petInfo` 가 null 인 조합을 직접 고른다 (#1513)
+  const outdoorOnly = placeId === MOCK_OUTDOOR_ONLY_PLACE.placeId
+  const variant = VARIANTS[outdoorOnly ? 2 : index % VARIANTS.length] ?? VARIANTS[0]
   if (variant === undefined) return null
 
   return {
@@ -358,6 +360,7 @@ export function mockPlaceDetail(placeId: string): PlaceDetail | null {
       "정보 없음" 분기를 로컬에서 볼 수 있다 (`place-data.ts` 주석).
     */
     indoor: summary.indoor,
+    petRestriction: outdoorOnly ? '야외만 반려동물 동반 가능' : null,
     sourceCategory: summary.sourceCategory,
     sourceName: summary.sourceName,
     intro: variant.intro,

@@ -281,7 +281,33 @@ const SEEDS: Seed[] = [
 const ID_BASE = 212481712381923328n
 const PAGES = 4
 
-export const MOCK_PLACES: PlaceSummary[] = Array.from({ length: PAGES }, (_, page) =>
+/**
+ * 실내 박물관인데 `indoor: false` 로 오는 곳 (#1513). 제한사항이 '야외만' 이라 그렇다. 근거인
+ * `petRestriction` 은 상세에만 실리므로 목록은 `야외` 그대로다.
+ *
+ * SEEDS 에 넣지 않고 맨 뒤에 하나만 둔다. seed 를 늘리면 순번으로 고른 다른 fixture 가 밀린다.
+ */
+export const MOCK_OUTDOOR_ONLY_PLACE: PlaceSummary = {
+  placeId: '130308',
+  contentType: CONTENT.TOURIST_SPOT,
+  title: '제주항일기념관',
+  addr1: '제주특별자치도 제주시 조천읍 신북로 303',
+  sigunguCode: '4',
+  lat: 33.54,
+  lng: 126.66,
+  firstImage: null,
+  firstImage2: null,
+  petAllowanceType: PET.PARTIALLY_ALLOWED,
+  allowedPetSize: SIZE.UNKNOWN,
+  maxPetWeightKg: null,
+  tel: null,
+  indoor: false,
+  sourceCategory: '박물관',
+  sourceName: '문화정보원',
+  distanceMeters: null,
+}
+
+const SEEDED_PLACES: PlaceSummary[] = Array.from({ length: PAGES }, (_, page) =>
   SEEDS.map((seed, index) => {
     const ordinal = page * SEEDS.length + index
 
@@ -294,3 +320,5 @@ export const MOCK_PLACES: PlaceSummary[] = Array.from({ length: PAGES }, (_, pag
     }
   }),
 ).flat()
+
+export const MOCK_PLACES: PlaceSummary[] = [...SEEDED_PLACES, MOCK_OUTDOOR_ONLY_PLACE]

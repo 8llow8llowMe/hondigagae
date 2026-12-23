@@ -254,6 +254,7 @@ export function PlaceDetailSection({
                 petInfo={place.petInfo}
                 allowance={place.petAllowanceType}
                 sourceText={place.intro?.chkPet ?? null}
+                restriction={place.petRestriction ?? null}
                 petName={petName}
                 petSizeCode={petSizeCode}
                 petSizeName={petSizeName}

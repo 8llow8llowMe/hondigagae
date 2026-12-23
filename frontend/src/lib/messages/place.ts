@@ -121,6 +121,8 @@ export const placeMessages = {
   rowOutdoor: '야외',
   /** `indoor === null`. 점선 배지로 "모름" 을 드러낸다 (styling-guide.md §3 unknown) */
   rowIndoorUnknown: '실내 여부 미확인',
+  /** 시설이 야외라는 말이 아니다. 제한사항 원문이 '야외만' 인 곳에서 `야외` 대신 쓴다 (#1513) */
+  petOutdoorOnly: '반려견은 야외만',
 
   noImage: '사진 없음',
   petAllowanceUnknown: '동반 정보 없음',
@@ -175,6 +177,8 @@ export const placeMessages = {
   /** 반려견 동반 체크리스트의 목줄 줄 (#1226) — `leashRequired` 가 `true` 일 때만 선다 */
   detailPetLeash: '목줄',
   detailPetLeashRequired: '필요해요',
+  /** `petRestriction` 원문의 라벨 (#1513) */
+  detailPetRestriction: '제한사항',
   detailPetType: '동반 유형',
   detailPetAnimal: '동반 가능 동물',
   detailPetNeed: '동반 시 필요사항',
