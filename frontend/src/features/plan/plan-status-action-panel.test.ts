@@ -14,12 +14,16 @@ import {
   type PlanStatusFailure,
   type PlanStatusResult,
 } from '@/lib/plan/status-action'
+import { INSET_CLASS } from '@/lib/ui/inset'
+import { readSourceWithoutComments } from '@/test/source'
 
 function renderPanel({
   action,
   failure = null,
   result = null,
+  onShare,
 }: {
+  onShare?: () => void
   action: PlanStatusActionSpec | undefined
   failure?: PlanStatusFailure | null
   result?: PlanStatusResult | null
@@ -32,7 +36,7 @@ function renderPanel({
       failure,
       result,
       resultMessages: PLAN_STATUS_RESULT_MESSAGES,
-      onShare: () => undefined,
+      onShare,
       saving: false,
       onAction: () => undefined,
     }),
@@ -96,17 +100,13 @@ describe('PlanStatusActionPanel — 정방향 액션만 그린다', () => {
   })
 })
 
-/*
-  **버튼이 위아래 카드와 같은 폭이다** (#845). 래퍼가 `INSET_CLASS.card` 를 달고 있던
-  동안에는 전폭 버튼이 카드보다 좌우 16(모바일) · 20(데스크톱) 씩 좁아, 레일의 세로
-  경계가 이 한 줄에서만 안으로 꺾였다. 근거는 `PlanStatusActionPanel` 머리주석이다.
-*/
-describe('PlanStatusActionPanel — 카드 폭 (#845)', () => {
-  it('래퍼가 카드 인셋을 달지 않는다', () => {
-    expect(render('DRAFT')).not.toContain('px-4 md:px-5')
+/* 버튼 줄은 본문과 같은 좌우 선에 선다 (#845 의 "세로선이 꺾이지 않는다") */
+describe('PlanStatusActionPanel — 본문과 같은 폭 (#845)', () => {
+  it('래퍼가 본문 인셋을 쓴다', () => {
+    expect(render('DRAFT')).toContain(`class="flex flex-col gap-2 ${INSET_CLASS.card}"`)
   })
 
-  it('버튼은 그대로 전폭이다 — 인셋을 뗀 것이지 폭을 줄인 것이 아니다', () => {
+  it('버튼은 그 안에서 전폭이다', () => {
     expect(render('DRAFT')).toContain('w-full')
   })
 })
@@ -141,27 +141,33 @@ describe('PlanStatusActionPanel — 확정 버튼 아래 안내 (#1154)', () => 
 describe('PlanStatusActionPanel — 전이 결과 (#1174)', () => {
   const confirmed: PlanStatusResult = { kind: 'confirm', announce: 'focus' }
 
+  const onShare = () => undefined
+
   it('출발 전 확정처럼 버튼이 없어도 결과 안내와 공유 링크가 선다', () => {
-    const markup = renderPanel({ action: undefined, result: confirmed })
+    const markup = renderPanel({ action: undefined, result: confirmed, onShare })
 
     expect(markup).toContain(messages.plan.statusConfirmDone)
     expect(markup).toContain(`>${messages.plan.shareAction}</button>`)
   })
 
   it('결과가 다음 행동보다 먼저다 — 포커스가 내려앉은 뒤 읽는 순서', () => {
-    const markup = renderPanel({ action: forwardStatusAction('CONFIRMED'), result: confirmed })
+    const markup = renderPanel({
+      action: forwardStatusAction('CONFIRMED'),
+      result: confirmed,
+      onShare,
+    })
 
     const done = markup.indexOf(messages.plan.statusConfirmDone)
     const share = markup.indexOf(`>${messages.plan.shareAction}<`)
     const complete = markup.indexOf(messages.plan.statusCompleteAction)
 
     expect(done).toBeGreaterThanOrEqual(0)
+    expect(done).toBeLessThan(complete)
     expect(done).toBeLessThan(share)
-    expect(share).toBeLessThan(complete)
   })
 
   it.each(['complete', 'revert-draft', 'reopen'] as const)(
-    '%s 결과에는 공유 링크를 세우지 않는다 — 공유 가능 여부를 새로 열지 않는다',
+    '%s 결과는 그 문구를 말한다 — 결과만으로는 공유 링크가 생기지 않는다',
     (kind) => {
       const markup = renderPanel({ action: undefined, result: { kind, announce: 'live' } })
 
@@ -169,6 +175,15 @@ describe('PlanStatusActionPanel — 전이 결과 (#1174)', () => {
       expect(markup).not.toContain(`>${messages.plan.shareAction}<`)
     },
   )
+
+  /* 초안 · 완료에는 문을 열지 않는다 — 공유 링크는 확정 일정에만 선다 */
+  it('공유 링크는 확정 상태에서만 패널에 넘긴다', () => {
+    const source = readSourceWithoutComments('src/features/plan/plan-status-action.tsx')
+
+    expect(source).toContain(
+      "onShare={statusCode === 'CONFIRMED' ? () => setShareOpen(true) : undefined}",
+    )
+  })
 
   /*
    **포커스냐 낭독이냐, 하나만** (form-guide.md §8 · #1102). 둘 다 두면 같은 문구를 두 번 읽는다.

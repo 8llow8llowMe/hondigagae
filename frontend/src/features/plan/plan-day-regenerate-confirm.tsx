@@ -2,8 +2,6 @@ import { Button } from '@/components/button'
 import { FormAlert } from '@/components/form-alert'
 import { messages } from '@/lib/messages'
 import type { PlanDaySaveError } from '@/lib/plan/save-error'
-import { INSET_CLASS } from '@/lib/ui/inset'
-import { cn } from '@/lib/utils/cn'
 
 /**
  * 재생성 확정 블록 (#128 · 하루재생성-세부명세 R5).
@@ -45,52 +43,21 @@ export function PlanDayRegenerateConfirm({
   hasStartTime: boolean
 }) {
   return (
-    /*
-      **액션이라 카드가 아니다** (`DESIGN.md §0`, #451) — 비교 카드 아래, L0 바닥 위에 선다
-      (#443 · #447 의 "액션 바는 카드가 아니다" 와 같은 판단).
-
-      **위 구분선을 걷었다.** 3a 에서는 카드 사이 틈으로 비치는 L0 이 그 일을 한다 —
-      선을 남기면 비교 카드의 테두리와 나란히 두 줄로 읽힌다. 세로 여백도 스택의 간격
-      (모바일 8 / 데스크톱 24)이 주므로 아래만 남긴다 (`PlanStatusAction` 과 같은 값).
-
-      인셋은 카드 안 글줄과 같은 축이다 — 버튼이 위 카드의 첫 글자와 세로선을 맞춘다.
-    */
-    <div className={cn('flex flex-col items-start gap-2 pb-4 md:pb-0', INSET_CLASS.card)}>
-      {hasItems && (
-        <p className="text-body-2 text-fg font-semibold">
-          {messages.plan.regenerateDayIrreversible}
+    <div className="mt-11 flex flex-col gap-4 px-6 md:mt-14 md:px-0">
+      <div className="bg-band text-body-2 flex flex-col gap-1 rounded-md px-4 py-4 break-keep">
+        {hasItems && (
+          <p className="text-fg font-semibold">{messages.plan.regenerateDayIrreversible}</p>
+        )}
+        {hasVisited && <p className="text-fg-muted">{messages.plan.regenerateDayVisitReset}</p>}
+        {/* 시각이 있던 날은 덮어쓰기 경고, 없던 날은 추천 시각 안내. 둘 중 하나만 (#1383) */}
+        <p className="text-fg-muted">
+          {hasStartTime
+            ? messages.plan.regenerateDayStartTimeReset
+            : messages.plan.regenerateDayStartTimeFill}
         </p>
-      )}
-      {hasVisited && (
-        <p className="text-caption text-fg-muted font-medium">
-          {messages.plan.regenerateDayVisitReset}
-        </p>
-      )}
-      {/* 시각이 있던 날은 덮어쓰기 경고, 없던 날은 추천 시각 안내 — 둘 중 하나만 (#1383 · D24-2) */}
-      <p className="text-caption text-fg-muted font-medium">
-        {hasStartTime
-          ? messages.plan.regenerateDayStartTimeReset
-          : messages.plan.regenerateDayStartTimeFill}
-      </p>
-
-      {/*
-        `text-danger` 는 이 저장소의 토큰이 아니다 (DESIGN.md §2-6 은 `--danger-100/500/700/900`
-        만 정의한다). `PlanDaySaveError.message` 를 그리는 다른 화면(plan-day-editor.tsx ·
-        plan-add-place-row.tsx · plan-indoor-alts.tsx)이 모두 `FormAlert` 를 쓰므로 그대로
-        재사용한다 — 새 오류 표시를 만들지 않는다.
-      */}
-      {error !== null && <FormAlert className="w-full" message={error.message} />}
-
-      {/*
-        **위 여백은 앞에 선 것이 있을 때만 준다** (#984). `mt-2` 는 경고 묶음과 액션을 가르는
-        값이라, 빈 날처럼 앞이 비면 스택 간격 위에 8px 이 더 얹혀 버튼만 떠 보인다.
-        `first:mt-0` 대신 조건으로 둔 것은 문자열 렌더 테스트가 닿게 하려는 것이다.
-      */}
-      <Button
-        className={cn((hasItems || hasVisited || hasStartTime || error !== null) && 'mt-2')}
-        onClick={onApply}
-        loading={applying}
-      >
+      </div>
+      {error !== null && <FormAlert message={error.message} />}
+      <Button size="lg" className="md:min-w-45 md:self-start" onClick={onApply} loading={applying}>
         {messages.plan.regenerateDayApply}
       </Button>
     </div>

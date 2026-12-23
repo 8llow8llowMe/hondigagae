@@ -91,6 +91,7 @@ export function PlanDetailView({ planId, today }: { planId: string; today: strin
     return (
       <DetailStateShell heading={messages.plan.detailErrorTitle}>
         <ErrorState
+          full
           title={messages.plan.detailErrorTitle}
           description={messages.plan.errorDescription}
           inset="card"

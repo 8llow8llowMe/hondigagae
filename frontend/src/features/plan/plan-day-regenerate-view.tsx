@@ -6,19 +6,20 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { useQueryClient } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 
-import { BackLink } from '@/components/back-link'
 import { Button, ButtonLink } from '@/components/button'
 import { EmptyState } from '@/components/empty-state'
 import { ErrorState } from '@/components/error-state'
 import { Field } from '@/components/field'
 import { FormAlert } from '@/components/form-alert'
 import { Skeleton } from '@/components/skeleton'
-import { Surface, SurfaceStack } from '@/components/surface'
 import { Textarea } from '@/components/textarea'
 import { AiPlanFailed } from '@/features/ai-plan/ai-plan-failed'
+import { AiPlanJobError } from '@/features/ai-plan/ai-plan-job-error'
 import { AiPlanProgress } from '@/features/ai-plan/ai-plan-progress'
 import { useAiPlanJob } from '@/features/ai-plan/use-ai-plan-job'
 import { useDraftPlaces } from '@/features/ai-plan/use-draft-places'
+import { SparkIcon } from '@/features/favorite/spark-icon'
+import { PageBack, PageHead, PageShell } from '@/features/plan/page-shell'
 import { invalidatePlanBriefing } from '@/features/plan/plan-briefing-invalidation'
 import { PlanDayDiff, type PlanDayDiffRow } from '@/features/plan/plan-day-diff'
 import { PlanDayRegenerateConfirm } from '@/features/plan/plan-day-regenerate-confirm'
@@ -41,7 +42,7 @@ import { todayFromDay } from '@/lib/date/day'
 import { messages } from '@/lib/messages'
 import { groupItemsByDay } from '@/lib/plan/detail'
 import { type PlanDaySaveError, toPlanDaySaveError } from '@/lib/plan/save-error'
-import { INSET_CLASS } from '@/lib/ui/inset'
+import { fillTemplate } from '@/lib/text/template'
 import { cn } from '@/lib/utils/cn'
 import type { AiPlanDraft } from '@/types/ai-plan'
 import type { PlanDetail, PlanItemDetail, PlanItemRequest } from '@/types/plan'
@@ -106,9 +107,10 @@ export function PlanDayRegenerateView({
   if (detail.isPending) {
     return (
       <RegenerateShell day={day} backHref={backHref}>
-        <div aria-hidden className={cn('flex flex-col gap-3 py-6', INSET_CLASS.card)}>
-          <Skeleton className="h-6 w-24" />
-          <Skeleton className="h-24 w-full" />
+        <div aria-hidden className="flex flex-col gap-4">
+          <Skeleton className="h-32 w-full" />
+          <Skeleton className="h-13 w-full" />
+          <Skeleton className="h-13 w-full" />
         </div>
       </RegenerateShell>
     )
@@ -122,7 +124,8 @@ export function PlanDayRegenerateView({
     return (
       <RegenerateShell day={day} backHref={backHref}>
         <ErrorState
-          inset="card"
+          full
+          inset="main"
           title={messages.plan.detailErrorTitle}
           description={messages.plan.errorDescription}
           onRetry={() => void detail.refetch()}
@@ -151,9 +154,11 @@ export function PlanDayRegenerateView({
   const block = dayRegenerateBlock(plan, todayFromDay(today))
   if (jobId === null && block !== null) {
     return (
-      <RegenerateShell day={day} backHref={backHref} planTitle={plan.title}>
+      <RegenerateShell day={day} backHref={backHref} planTitle={plan.title} stage>
         <EmptyState
-          inset="card"
+          inset="main"
+          headingLevel={1}
+          character="sitLookup"
           title={
             block === 'START_DATE_IN_PAST'
               ? messages.plan.regenerateDayPastPlan
@@ -177,86 +182,52 @@ export function PlanDayRegenerateView({
     )
   }
 
-  /*
-    **껍데기를 `RegenerateJob` 안으로 넘긴다** (#451). 대기·실패·오류는 카드 하나지만
-    **완료(비교)만 카드를 스스로 그린다** — 두 열이 각자 L1 카드이고 확정 블록은 액션이라
-    카드가 아니다. 그 갈래를 여기서 알 수 없으므로 껍데기를 씌우는 자리를 상태를 아는
-    쪽으로 옮겼다. `bare` 플래그 하나를 뷰까지 끌어올리는 것보다 짧다.
-  */
   return <RegenerateJob plan={plan} day={day} jobId={jobId} backHref={backHref} />
 }
 
 /**
- * 모든 상태가 공유하는 껍데기 — 뒤로가기 · `h1` + L1 카드 하나.
- *
- * **오류·대기에도 `h1` 이 있어야 한다.** 없으면 문서의 최상위 제목이 진행 표시의
- * `h2` 가 되어 스크린리더 사용자가 무슨 화면인지 알 수 없다 (담기 화면과 같은 판단).
- *
- * **3층 표면이다** (`DESIGN.md §0`, #451). 페이지가 `Canvas` 로 L0 바닥을 깔고 여기서
- * `SurfaceStack` 이 그 위에 쌓는다. **머리는 카드가 아니다** — 페이지 머리(h1)는 카드
- * 판정에서 빠진다 (장소 상세 #443 · 일정 상세 #447 과 같은 결정). 인셋만 카드 안 글줄과
- * 같은 축으로 둬서 아래 카드의 첫 글자와 세로선이 맞는다 (테두리 1px 만큼 어긋나는 것도
- * 두 화면과 같다).
- *
- * **본문은 카드 하나다.** 제출 폼 · 대기 · 작업 실패 · 조회 오류 · 빈 초안이 전부 같은
- * 화자("이 날을 다시 만드는 일")가 이어 말하는 것이라 한 카드에 든다 (§0 "카드 경계는
- * 이야기 단위"). 상태마다 카드를 따로 그리면 하나를 빠뜨렸을 때 카드가 생겼다 사라진다
- * (#440 판단). 머리가 이름을 이미 그리므로 카드는 `aria-label` 만 갖는다.
+ * 이 화면의 틀. 양식과 확인은 제목이 왼쪽 위에 서고, 진행 · 실패 · 막힘(`stage`)은 가운데에 선
+ * 그림이 제목을 갖는다. 뒤로 가기는 두 갈래 모두 그 일차로 돌아간다.
  */
 function RegenerateShell({
   day,
   backHref,
   planTitle,
-  bare = false,
+  stage = false,
+  wide = false,
   children,
 }: {
   day: number
   backHref: string
-  /** 아직 못 받았으면 생략한다 — 제목은 `day` 만으로 쓸 수 있다 */
   planTitle?: string
-  /**
-   * `children` 이 **이미 자기 카드를 그린다** — 껍데기가 다시 감싸지 않는다.
-   *
-   * 완료(비교) 상태 하나뿐이다: 두 비교 열이 각자 L1 카드이고 확정 블록은 액션이라
-   * 카드가 아니다. 카드 안에 카드를 넣으면 §0 의 "층마다 다른 채널" 이 깨진다.
-   */
-  bare?: boolean
+  stage?: boolean
+  /** 지금과 새 일정을 나란히 놓는 확인 단계 */
+  wide?: boolean
   children: ReactNode
 }) {
-  return (
-    <SurfaceStack>
-      {/* 데스크톱 세로 여백은 `SurfaceStack` 의 `md:p-6` 이 준다 (#447 개요 패널과 같은 값) */}
-      {/* 헤더 배치는 `plan-emergency-section` 주석이 정본이다 (#539) */}
-      <header
-        className={cn(
-          'flex flex-wrap items-start gap-x-1 pt-4 pb-4 md:block md:pt-0 md:pb-0',
-          INSET_CLASS.card,
-        )}
-      >
-        {/*
-          **`addPlaceBack` 을 그대로 쓴다** — 문구가 `일정으로 돌아가기` 로 화면에
-          매이지 않았고 목적지도 같다. 같은 말을 위한 키를 새로 만들지 않는다.
-        */}
-        <BackLink href={backHref} label={messages.plan.addPlaceBack} variant="titleRow" />
-        <div className="min-w-0 flex-1 md:flex-none">
-          <h1 className="text-title-1 text-fg lg:text-display font-bold md:mt-1 lg:font-extrabold">
-            {/* 화면 제목과 탭 제목이 같은 키를 쓴다 (R7) */}
-            {messages.plan.regenerateDayPageTitle.replace('{day}', String(day))}
-          </h1>
-          {planTitle !== undefined && (
-            <p className="text-caption text-fg-muted mt-1 font-medium">{planTitle}</p>
-          )}
-        </div>
-      </header>
+  const back = { label: messages.plan.backToPlan, href: backHref }
+  if (stage) {
+    return (
+      <PageShell>
+        <PageBack back={back} />
+        {children}
+      </PageShell>
+    )
+  }
 
-      {bare ? (
-        children
-      ) : (
-        <Surface aria-label={messages.plan.regenerateDayPageTitle.replace('{day}', String(day))}>
-          {children}
-        </Surface>
-      )}
-    </SurfaceStack>
+  return (
+    <PageShell narrow={!wide}>
+      <PageHead
+        back={back}
+        title={messages.plan.regenerateDayPageTitle.replace('{day}', String(day))}
+        lead={
+          planTitle === undefined
+            ? undefined
+            : fillTemplate(messages.plan.regenerateDayLead, { title: planTitle })
+        }
+      />
+      <div className={cn('mt-6', !wide && 'px-6 md:px-0')}>{children}</div>
+    </PageShell>
   )
 }
 
@@ -304,27 +275,29 @@ function RegenerateSubmit({ plan, day }: { plan: PlanDetail; day: number }) {
   }
 
   return (
-    /* 카드 안이라 인셋이 `card`(16/20)다 — 페이지 값 40 을 쓰면 내용이 두 번 밀린다 (§0) */
-    <div className={cn('flex flex-col items-start gap-4 py-5', INSET_CLASS.card)}>
-      <Field id="regenerateNote" label={messages.plan.regenerateDayNoteLabel} className="w-full">
+    <div className="flex flex-col gap-4">
+      <Field id="regenerateNote" label={messages.plan.regenerateDayNoteLabel}>
         <Textarea
           id="regenerateNote"
           rows={3}
           value={note}
           onValueChange={setNote}
           placeholder={messages.plan.regenerateDayNotePlaceholder}
-          /*
-            **길이를 여기서 막는다.** `toDayRegeneratePayload` 는 자르지 않고
-            (`toAiPlanSubmitPayload` 와 같은 분담) 서버는 500자 초과를 400 으로 돌려준다.
-          */
           maxLength={500}
         />
       </Field>
-
-      <FormAlert className="w-full" message={error} />
-
-      <Button onClick={() => void submit()} loading={submitting}>
-        {messages.plan.regenerateDaySubmit}
+      <p className="bg-band text-body-2 text-fg rounded-md px-4 py-4 break-keep">
+        {messages.plan.regenerateDaySubmitNote}
+      </p>
+      <FormAlert message={error} />
+      <Button
+        size="lg"
+        className="mt-2 w-full"
+        leading={<SparkIcon size={20} />}
+        onClick={() => void submit()}
+        loading={submitting}
+      >
+        {messages.plan.regenerateDaySubmit.replace('{day}', String(day))}
       </Button>
     </div>
   )
@@ -483,14 +456,16 @@ function RegenerateJob({
     */
     if (query.error instanceof ApiError && query.error.status === 404) {
       return (
-        <RegenerateShell day={day} backHref={backHref} planTitle={plan.title}>
+        <RegenerateShell day={day} backHref={backHref} planTitle={plan.title} stage>
           <EmptyState
-            inset="card"
+            inset="main"
+            headingLevel={1}
+            character="sitLookup"
             title={messages.aiPlan.jobNotFoundTitle}
             description={messages.aiPlan.jobNotFoundDescription}
             action={
               <ButtonLink href={submitHref} variant="secondary">
-                {messages.plan.regenerateDaySubmit}
+                {messages.plan.regenerateDaySubmit.replace('{day}', String(day))}
               </ButtonLink>
             }
           />
@@ -499,13 +474,8 @@ function RegenerateJob({
     }
 
     return (
-      <RegenerateShell day={day} backHref={backHref} planTitle={plan.title}>
-        <ErrorState
-          inset="card"
-          title={messages.aiPlan.jobErrorTitle}
-          description={messages.aiPlan.jobErrorDescription}
-          onRetry={() => void query.refetch()}
-        />
+      <RegenerateShell day={day} backHref={backHref} stage>
+        <AiPlanJobError onRetry={() => void query.refetch()} />
       </RegenerateShell>
     )
   }
@@ -523,9 +493,8 @@ function RegenerateJob({
       만드는 것은 사용자가 하려던 일이 아니다.
     */
     return (
-      <RegenerateShell day={day} backHref={backHref} planTitle={plan.title}>
+      <RegenerateShell day={day} backHref={backHref} planTitle={plan.title} stage>
         <AiPlanFailed
-          inset="card"
           /*
             **`일정을 만들지 못했어요` 가 아니다.** 하루가 실패했을 뿐 일정은 그대로 있다 —
             없어지지 않은 것을 없어졌다고 말하면 확정 전에 사실을 말하는 이 화면의 원칙(R5)이
@@ -555,9 +524,8 @@ function RegenerateJob({
 
   if (job === null || polling) {
     return (
-      <RegenerateShell day={day} backHref={backHref} planTitle={plan.title}>
+      <RegenerateShell day={day} backHref={backHref} planTitle={plan.title} stage>
         <AiPlanProgress
-          inset="card"
           status={job?.status ?? null}
           /*
             **세부 단계는 여기서도 그린다** (#250). 재생성도 같은 `ai-plans` 작업이라 계약이
@@ -608,13 +576,15 @@ function RegenerateJob({
       **버튼을 잠그는 것으로 대신하지 않는다** — 새는 지점이 하나뿐이어야 한다.
     */
     return (
-      <RegenerateShell day={day} backHref={backHref} planTitle={plan.title}>
+      <RegenerateShell day={day} backHref={backHref} planTitle={plan.title} stage>
         <EmptyState
-          inset="card"
+          inset="main"
+          headingLevel={1}
+          character="sitLookup"
           title={messages.plan.regenerateDayMissing}
           action={
             <ButtonLink href={submitHref} variant="secondary">
-              {messages.plan.regenerateDaySubmit}
+              {messages.plan.regenerateDaySubmit.replace('{day}', String(day))}
             </ButtonLink>
           }
         />
@@ -624,16 +594,8 @@ function RegenerateJob({
 
   const currentItems = groupItemsByDay(plan.items, plan.totalDays).days[day - 1]?.items ?? []
 
-  /*
-    **이 상태만 카드를 스스로 그린다** (#451). 비교 두 열이 각자 L1 카드이고 확정 블록은
-    액션이라 카드가 아니다 — 껍데기가 한 번 더 감싸면 카드 안에 카드가 된다.
-
-    **둘을 `SurfaceStack` 의 직접 자식으로 내보낸다.** 래퍼(`px-4 pb-8 md:px-10`)로 묶으면
-    카드 사이 간격을 스택이 주지 못하고 인셋도 카드 값과 갈린다 (#447 `PlanOverviewPanel` 이
-    fragment 를 돌려주는 것과 같은 이유).
-  */
   return (
-    <RegenerateShell day={day} backHref={backHref} planTitle={plan.title} bare>
+    <RegenerateShell day={day} backHref={backHref} planTitle={plan.title} wide>
       <PlanDayDiff current={toDiffRows(currentItems)} next={toNextDiffRows(nextItems)} />
 
       {/*

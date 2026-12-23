@@ -11,6 +11,7 @@ import type { PlanBriefingCurve } from '@/features/plan/plan-briefing-section'
 import { PlanBriefingHeader, PlanBriefingSection } from '@/features/plan/plan-briefing-section'
 import { mockWalkTimes } from '@/lib/api/mock/insight-data'
 import { messages } from '@/lib/messages'
+import { fillTemplate } from '@/lib/text/template'
 import {
   planBriefing,
   planBriefingItem,
@@ -23,12 +24,12 @@ import {
 import type { PlanBriefingResponse, PlanDayWeatherItem } from '@/types/plan'
 
 /**
- * 곡선이 그려졌는지 세는 표식 — `HourCell` 의 칸 폭이다.
+ * 곡선이 그려졌는지 세는 표식 — 곡선에만 있는 지표 칩 묶음의 접근 이름이다.
  *
  * 문구로 세지 않는다: 행 라벨 `노면` 은 기준 캡션의 `노면(아스팔트)` 와 겹치고, 스크롤
  * 화살표 라벨은 클라이언트 측정을 거쳐야 나와 SSR 마크업에 없다.
  */
-const CURVE_CELL = 'min-width:3.5rem'
+const CURVE_CELL = messages.home.curveModeLabel
 
 /**
  * 지도 기준 줄 — **줄 전체로 센다.** `협재해수욕장 기준` 은 골든타임 각주
@@ -223,15 +224,33 @@ describe('PlanBriefingSection — 산책하기 좋은 시간 (명세 D5-4)', () 
     expect(markup).not.toContain(CURVE_CELL)
   })
 
-  it('AVAILABLE 이면 창을 시각으로 적는다', () => {
-    const markup = render()
-
-    expect(markup).toContain('18:00 – 21:00')
+  /** 서버 창(18:00~21:00)을 낱말로 적는다 */
+  const SERVER_WINDOW = fillTemplate(messages.plan.briefingWalkRangeLabel, {
+    from: '18시',
+    to: '21시',
   })
 
-  /** en dash 를 "에서" 로 읽지 못하는 보조기기에 낱말로도 준다 (명세 D6) */
-  it('시각 범위를 sr-only 낱말로도 말한다', () => {
-    expect(render()).toContain('18:00부터 21:00까지')
+  it('AVAILABLE 이면 창을 시각으로 적는다', () => {
+    expect(render()).toContain(`>${SERVER_WINDOW}</p>`)
+  })
+
+  /** en dash 를 "에서" 로 읽지 못하는 보조기기가 있어 화면 글자부터 낱말이다 (명세 D6) */
+  it('시각 범위를 en dash 가 아니라 낱말로 말한다', () => {
+    const markup = render()
+
+    expect(markup).toContain('18시부터 21시까지')
+    expect(markup).not.toContain('18:00 – 21:00')
+  })
+
+  it('분이 있는 시각은 분까지 읽는다', () => {
+    const markup = render({
+      walkTimes: planBriefingWalkTimes({
+        goldenStart: '2026-09-13T18:30:00',
+        goldenEnd: '2026-09-13T21:00:00',
+      }),
+    })
+
+    expect(markup).toContain('18시 30분부터 21시까지')
   })
 
   /*
@@ -263,7 +282,7 @@ describe('PlanBriefingSection — 산책하기 좋은 시간 (명세 D5-4)', () 
   it('헤드라인이 창 전체를 한 등급으로 칠하지 않는다', () => {
     const line = headlineLine(render(CAUTION_GOLDEN))
 
-    expect(line).toContain('18:00')
+    expect(line).toContain('18시')
     expect(line).not.toContain('text-metric-')
   })
 
@@ -353,7 +372,7 @@ describe('PlanBriefingSection — 산책하기 좋은 시간 (명세 D5-4)', () 
     expect(markup).toContain(messages.plan.briefingCurveErrorTitle)
     expect(markup).toContain(messages.common.retry)
     // 창은 브리핑 응답의 것이라 곡선 실패와 무관하게 그대로 있다
-    expect(markup).toContain('18:00 – 21:00')
+    expect(markup).toContain(SERVER_WINDOW)
   })
 
   it('곡선이 오면 그린다', () => {
@@ -386,24 +405,23 @@ describe('PlanBriefingSection — 산책하기 좋은 시간 (명세 D5-4)', () 
         hour(21, 'SAFE', '안전'),
       ])
 
-      expect(markup).toContain('19:00 – 21:00')
-      expect(markup).toContain('19:00부터 21:00까지')
-      expect(markup).not.toContain('18:00 – 21:00')
+      expect(markup).toContain('>19시부터 21시까지</p>')
+      expect(markup).not.toContain(SERVER_WINDOW)
     })
 
     it('전부 안전이면 서버 창 그대로다', () => {
       const markup = withCurve([18, 19, 20, 21].map((hh) => hour(hh, 'SAFE', '안전')))
 
-      expect(markup).toContain('18:00 – 21:00')
+      expect(markup).toContain(SERVER_WINDOW)
     })
 
     it('안전 0칸이면 서버 창 그대로다', () => {
       const markup = withCurve([18, 19, 20, 21].map((hh) => hour(hh, 'CAUTION', '주의')))
 
-      expect(markup).toContain('18:00 – 21:00')
+      expect(markup).toContain(SERVER_WINDOW)
     })
 
-    /* 0분짜리 구간(`19:00 – 19:00`)을 만들지 않는다 (#200) */
+    /* 0분짜리 구간(`19시부터 19시까지`)을 만들지 않는다 (#200) */
     it('안전 한 칸이면 시각 하나만 적는다', () => {
       const markup = withCurve([
         hour(18, 'CAUTION', '주의'),
@@ -412,8 +430,8 @@ describe('PlanBriefingSection — 산책하기 좋은 시간 (명세 D5-4)', () 
         hour(21, 'CAUTION', '주의'),
       ])
 
-      expect(markup).toContain('>19:00</p>')
-      expect(markup).not.toContain('19:00 – 19:00')
+      expect(markup).toContain('>19시</p>')
+      expect(markup).not.toContain('19시부터 19시까지')
     })
   })
 
@@ -610,7 +628,7 @@ describe('PlanBriefingSection — 좌표 폴백 (명세 D9-3)', () => {
       { hourly: mockWalkTimes(null).hourly, failed: false, onRetry: () => undefined },
     )
 
-    expect(markup).not.toContain('18:00 – 21:00')
+    expect(markup).not.toContain('18시부터 21시까지')
   })
 
   /*
@@ -653,11 +671,22 @@ describe('PlanBriefingSection — 좌표 폴백 (명세 D9-3)', () => {
   })
 })
 
+function basisLineOf(title: string): string {
+  return fillTemplate(messages.plan.briefingScheduleBasisPlace, { title })
+}
+
+/** 그날 일정의 `ol` 만 잘라 온다 */
+function scheduleList(markup: string): string {
+  return /<ol\b.*?<\/ol>/.exec(markup)?.[0] ?? ''
+}
+
 describe('PlanBriefingSection — 그날 일정 (명세 D5-1)', () => {
   it('일정 수와 다녀온 수를 적는다 — 0 도 정보다', () => {
     const markup = render({ schedule: planBriefingSchedule({ itemCount: 4, visitedCount: 0 }) })
 
-    expect(markup).toContain('일정 4개 · 다녀온 곳 0곳')
+    expect(markup).toContain(
+      fillTemplate(messages.plan.briefingScheduleCounts, { count: '4', visited: '0' }),
+    )
   })
 
   it('항목이 0개면 빈 상태와 담기 링크를 내고 동선을 그리지 않는다', () => {
@@ -697,8 +726,8 @@ describe('PlanBriefingSection — 그날 일정 (명세 D5-1)', () => {
 
     expect(markup).toContain('10:30')
     expect(markup).toContain('협재해수욕장')
-    // 동선 마디의 표식 — 판정 근거 목록의 `li` 와 섞이지 않게 마디 클래스로 센다
-    expect(markup.split('last:pb-0').length - 1).toBe(1)
+    // 판정 근거 목록의 `li` 와 섞이지 않게 일정 `ol` 안에서만 센다
+    expect(scheduleList(markup).match(/<li\b/g)).toHaveLength(1)
   })
 
   it('처음과 마지막 사이에 낀 항목 수를 센다 — 거리는 응답에 없다', () => {
@@ -758,7 +787,7 @@ describe('PlanBriefingSection — 그날 일정 (명세 D5-1)', () => {
     const markup = render()
 
     expect(markup).toContain(messages.plan.briefingScheduleBasisTag)
-    expect(markup).not.toContain('이 날 기준 장소 · 협재해수욕장')
+    expect(markup).not.toContain(basisLineOf('협재해수욕장'))
   })
 
   it('기준 장소가 처음·마지막 어느 쪽도 아니면 예전처럼 줄로 남는다', () => {
@@ -766,7 +795,7 @@ describe('PlanBriefingSection — 그날 일정 (명세 D5-1)', () => {
       schedule: planBriefingSchedule({ representativePlaceTitle: '성산일출봉' }),
     })
 
-    expect(markup).toContain('>이 날 기준 장소 · 성산일출봉</a>')
+    expect(markup).toContain(`>${basisLineOf('성산일출봉')}</a>`)
   })
 
   it('대표 장소 id 가 없으면 링크를 만들지 않는다', () => {
@@ -778,8 +807,8 @@ describe('PlanBriefingSection — 그날 일정 (명세 D5-1)', () => {
     })
 
     // 링크가 아니라 글자로만 남는다. `/places/` 자체는 날씨 카드의 산책 버튼이 쓴다
-    expect(plain).toContain('이 날 기준 장소 · 성산일출봉')
-    expect(plain).not.toContain('>이 날 기준 장소 · 성산일출봉</a>')
+    expect(plain).toContain(basisLineOf('성산일출봉'))
+    expect(plain).not.toContain(`>${basisLineOf('성산일출봉')}</a>`)
   })
 
   it('그 일차 앵커로 돌아가는 링크를 준다', () => {
@@ -801,7 +830,7 @@ describe('PlanBriefingSection — 그날 일정 전체 (#1415 D15)', () => {
     })
 
     expect(markup).not.toContain('사이 ')
-    expect(markup.match(/data-route-order=/g)?.length).toBe(3)
+    expect(scheduleList(markup).match(/<li\b/g)).toHaveLength(3)
   })
 
   it('dayPlan 이 null 이면 예전 요약 카드다 — 폴백 (#1415 D15-6)', () => {
@@ -811,9 +840,14 @@ describe('PlanBriefingSection — 그날 일정 전체 (#1415 D15)', () => {
 
 describe('PlanBriefingSection — 날씨와 적합도 (명세 D5-2)', () => {
   it('일정 상세와 같은 판정 컴포넌트를 쓴다', () => {
-    const markup = render()
+    expect(render()).toContain(
+      fillTemplate(messages.plan.verdictBasisPlace, { title: '김창열미술관' }),
+    )
+  })
 
-    expect(markup).toContain('여행 적합')
+  /* 절 제목이 `날씨와 적합도` 다 — 적합도 등급이 어딘가에 글자로 서야 그 말이 참이 된다 */
+  it('적합도 등급 이름을 서버 name 그대로 보여 준다', () => {
+    expect(render()).toContain(planVerdict.suitabilityLevel!.name)
   })
 
   it('weather 가 null 이면 자리를 비우지 않고 못 받았다고 말한다', () => {
@@ -1040,12 +1074,13 @@ describe('PlanBriefingSection — 접근성 계약 (명세 D6)', () => {
     return headings.map((heading) => markup.indexOf(`>${heading}<`))
   }
 
-  it('카드 순서는 날씨 → 특보 → 골든타임 → 일정이다', () => {
+  /** 넓은 열(걷기 → 날씨 → 일정)이 먼저고 특보는 곁 열의 맨 위다 — 좁은 폭에서는 이 순서로 쌓인다 */
+  it('특보가 없는 날의 순서는 골든타임 → 날씨 → 일정 → 특보다', () => {
     const order = headingOrder(render(), [
-      messages.plan.briefingWeatherTodayHeading,
-      messages.plan.briefingWarningHeading,
       messages.plan.briefingWalkHeading,
+      messages.plan.briefingWeatherTodayHeading,
       messages.plan.briefingScheduleTodayHeading,
+      messages.plan.briefingWarningHeading,
     ])
 
     expect(order.every((at) => at >= 0)).toBe(true)
@@ -1056,16 +1091,47 @@ describe('PlanBriefingSection — 접근성 계약 (명세 D6)', () => {
     **발효 중인 특보만 맨 위로 올라간다** (D13-2). 자리를 고정하지 않는 이유는 D8-6 이 그대로
     맞기 때문이다 — 특보 없는 날까지 맨 위에 두면 화면이 "없음" 으로 시작한다.
   */
-  it('발효 중인 특보가 있으면 특보 카드가 맨 위다', () => {
+  it('발효 중인 특보가 있으면 특보가 맨 위다', () => {
     const order = headingOrder(render({ weatherWarning: planBriefingWarning() }), [
       messages.plan.briefingWarningHeading,
-      messages.plan.briefingWeatherTodayHeading,
       messages.plan.briefingWalkHeading,
+      messages.plan.briefingWeatherTodayHeading,
       messages.plan.briefingScheduleTodayHeading,
     ])
 
     expect(order.every((at) => at >= 0)).toBe(true)
     expect(order).toEqual([...order].sort((a, b) => a - b))
+  })
+
+  /* 준비물 · 병원 자리(`extras`)는 곁 열이다 — 특보가 없으면 특보 뒤, 있으면 일정 뒤에 선다 */
+  it('준비물 · 병원 자리는 특보 뒤에 선다', () => {
+    for (const weatherWarning of [null, planBriefingWarning()]) {
+      const markup = renderToStaticMarkup(
+        createElement(PlanBriefingSection, {
+          briefing: planBriefing({ weatherWarning }),
+          kind: 'TODAY',
+          basisPetName: null,
+          curve: NO_CURVE,
+          onRetry: () => undefined,
+          dayPlan: null,
+          extras: createElement('p', null, 'EXTRAS-SLOT'),
+        }),
+      )
+      const at = markup.indexOf('EXTRAS-SLOT')
+
+      expect(at).toBeGreaterThan(markup.indexOf(`>${messages.plan.briefingWarningHeading}<`))
+      expect(at).toBeGreaterThan(markup.indexOf(`>${messages.plan.briefingScheduleTodayHeading}<`))
+    }
+  })
+
+  /** 시각 헤드라인이 제목 노릇을 해서 눈에는 감추되, 제목 목록에는 남는다 */
+  it('골든타임 h2 는 sr-only 이고 절의 이름이 된다', () => {
+    const markup = render()
+
+    expect(markup).toContain('<section aria-labelledby="briefing-walk">')
+    expect(markup).toContain(
+      `<h2 id="briefing-walk" class="sr-only">${messages.plan.briefingWalkHeading}</h2>`,
+    )
   })
 
   it('확인하지 못한 특보는 맨 위로 올리지 않는다 — 값이 있을 때만 올린다', () => {
@@ -1112,19 +1178,13 @@ describe('PlanBriefingSection — 접근성 계약 (명세 D6)', () => {
     expect(warning).toBeLessThan(weather)
   })
 
-  /*
-    **각주는 머리 카드 안이다** (D14-1). 예전에는 카드 사이 회색 바닥 위 글줄이었다 — 태블릿 ·
-    데스크톱에서 어느 카드의 말인지 흐렸다. 머리(`</header>`) 안, 날씨 카드 앞에 선다.
-  */
-  it('전날 각주는 머리 카드 안에 있다 — 바닥 위 글줄이 아니다', () => {
+  /* 각주는 머리(제목 · 날짜 줄) 바로 아래다 — 첫 절보다 앞에 서야 어느 말인지 흐리지 않다 */
+  it('전날 각주는 제목 뒤, 첫 절 앞에 선다', () => {
     const markup = renderEve()
     const footnote = markup.indexOf(messages.plan.briefingEveFootnote)
-    const headerEnd = markup.indexOf('</header>')
 
-    expect(footnote).toBeGreaterThanOrEqual(0)
-    expect(footnote).toBeGreaterThan(markup.indexOf('<h1'))
-    expect(footnote).toBeLessThan(headerEnd)
-    expect(headerEnd).toBeLessThan(markup.indexOf(`>${messages.plan.briefingWeatherEveHeading}<`))
+    expect(footnote).toBeGreaterThan(markup.indexOf('</h1>'))
+    expect(footnote).toBeLessThan(markup.indexOf('<h2'))
   })
 
   it('당일에는 머리에 각주가 없다', () => {
@@ -1154,36 +1214,26 @@ describe('PlanBriefingHeader — h1 은 어느 갈래에도 있다 (명세 D6)',
     expect(markup).toContain('href="/plans/p-1"')
   })
 
-  /*
-    **머리는 카드다** (D14-1). 회색 바닥 위 글줄이던 것을 일정 상세 개요 카드처럼 L1 면에 담았다.
-    `Surface` 의 면 · 테두리 클래스로 본다 — 여는 태그가 `<header` 보다 앞이어야 한다.
-  */
-  it('머리를 카드 면에 담는다', () => {
-    const markup = renderToStaticMarkup(createElement(PlanBriefingHeader, { planId: 'p-1' }))
-    const surfaceTag = markup.slice(0, markup.indexOf('<header'))
+  const lead = (date: string, day: string, title: string) =>
+    fillTemplate(messages.plan.briefingLead, { date, day, title })
 
-    expect(surfaceTag).toContain('bg-bg ')
-    expect(surfaceTag).toContain('border-border')
-  })
-
-  /* 일정 이름과 날짜를 두 줄로 — 예전 부제 한 줄은 셋이 같은 캡션 무게였다 */
-  it('일정 이름과 날짜 줄을 따로 세운다', () => {
-    const markup = renderToStaticMarkup(
-      createElement(PlanBriefingHeader, {
-        planId: 'p-1',
-        kind: 'TODAY',
-        trip: { title: '몽실이와 제주 2박 3일', dateLine: '9월 13일 (일) · 2일차' },
-      }),
+  it('lead 를 주면 제목 아래에 세우고, 없으면 줄을 만들지 않는다', () => {
+    const text = lead('9월 13일(일)', '2', '몽실이와 제주 2박 3일')
+    const withLead = renderToStaticMarkup(
+      createElement(PlanBriefingHeader, { planId: 'p-1', kind: 'TODAY', lead: text }),
+    )
+    const without = renderToStaticMarkup(
+      createElement(PlanBriefingHeader, { planId: 'p-1', kind: 'TODAY' }),
     )
 
-    expect(markup).toContain('>몽실이와 제주 2박 3일</p>')
-    expect(markup).toContain('>9월 13일 (일) · 2일차</p>')
+    expect(withLead.indexOf(text)).toBeGreaterThan(withLead.indexOf('</h1>'))
+    expect(without).not.toContain('몽실이')
+    expect(without.endsWith('</h1></div></div>')).toBe(true)
   })
 
-  it('응답의 날짜와 일차로 날짜 줄을 만든다', () => {
+  it('응답의 날짜 · 일차 · 일정 이름으로 lead 를 만든다', () => {
     const markup = render({ planTitle: '초코와 가을 서귀포', date: '2026-09-13', day: 2 })
 
-    expect(markup).toContain('>초코와 가을 서귀포</p>')
-    expect(markup).toContain('>9월 13일 (일) · 2일차</p>')
+    expect(markup).toContain(`>${lead('9월 13일(일)', '2', '초코와 가을 서귀포')}</div>`)
   })
 })

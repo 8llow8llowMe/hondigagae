@@ -37,9 +37,7 @@ function renderDaySection(overrides: Record<string, unknown> = {}) {
       basisPetName: null,
       verdictFailed: false,
       onRetryVerdict: () => undefined,
-      editing: false,
       onStartEdit: () => undefined,
-      editor: null,
       add: planDayAdd,
       visit: planDayVisit,
       walkSafety: planDayWalkSafety,
@@ -53,6 +51,7 @@ function renderDaySection(overrides: Record<string, unknown> = {}) {
 function renderEditor(overrides: Record<string, unknown> = {}) {
   return renderToStaticMarkup(
     createElement(PlanDayEditor, {
+      day: 1,
       items: toEditItems(planDetail.items),
       dirty: true,
       saving: false,

@@ -34,12 +34,12 @@ function render(place: PlanItemPlace | null) {
 
 describe('PlanItemRow — 메타 줄 (#112)', () => {
   it('주소와 실내 여부를 한 줄로 붙인다 (명세 D2)', () => {
-    expect(render(planItemPlace())).toContain(`제주시 한림읍 · ${messages.place.rowIndoor}`)
+    expect(render(planItemPlace())).toContain(`제주시 한림읍, ${messages.place.rowIndoor}`)
   })
 
   it('야외면 야외라고 쓴다', () => {
     expect(render(planItemPlace({ indoor: false }))).toContain(
-      `제주시 한림읍 · ${messages.place.rowOutdoor}`,
+      `제주시 한림읍, ${messages.place.rowOutdoor}`,
     )
   })
 
@@ -54,7 +54,7 @@ describe('PlanItemRow — 메타 줄 (#112)', () => {
     const markup = render(planItemPlace({ addr1: null }))
 
     expect(markup).toContain(messages.place.rowIndoor)
-    expect(markup).not.toContain(`· ${messages.place.rowIndoor}`)
+    expect(markup).not.toContain(`, ${messages.place.rowIndoor}`)
   })
 
   it('place 가 통째로 비어도 행을 지우지 않는다 — 일정 자료는 우리 DB 고 장소는 다른 서비스다', () => {
@@ -114,17 +114,6 @@ describe('PlanItemRow — 방문 체크 토글 (#124)', () => {
     expect(markup).toContain(`aria-label="${messages.plan.visitAction}"`)
   })
 
-  /*
-    **WCAG 2.5.3 Label in Name** (#653). 토글이 `iconOnly` 를 벗으면서 보이는 글자가
-    생겼다 — 접근 가능한 이름이 그 글자를 **포함하지 않으면** 음성 제어 사용자가 화면에
-    보이는 그대로 말했을 때 버튼이 잡히지 않는다. 아이콘만이던 시절에는 없던 제약이라
-    글자를 붙이면서 새로 생겼고, 이 단언이 그 관계를 잠근다.
-  */
-  it('보이는 글자가 접근 가능한 이름에 들어 있다 — 양쪽 상태 모두', () => {
-    expect(messages.plan.visitAction).toContain(messages.plan.visitToggleLabel)
-    expect(messages.plan.visitedAction).toContain(messages.plan.visitedLabel)
-  })
-
   it('체크된 항목은 aria-pressed=true 이고 이름이 "해제" 다 — 누르면 일어날 일을 말한다', () => {
     const markup = renderWithVisit({ visited: true, visit: idleVisit })
 
@@ -133,36 +122,8 @@ describe('PlanItemRow — 방문 체크 토글 (#124)', () => {
   })
 
   /*
-    낱말로도 말한다는 요구는 그대로이고(#124), **그 일을 하는 요소가 배지에서 토글 버튼으로
-    옮겨 갔다** (#653 · 진단 PL-5 · 명세 D11-5). 버튼이 `iconOnly` 를 벗으면서 같은 낱말이
-    한 행에 두 번 서서 배지를 걷었다.
-
-    **`aria-label` 에 걸리지 않게 닫는 태그까지 묶어 본다.** `다녀옴` 은 토글 이름
-    (`다녀옴으로 표시`)의 substring 이라 낱낱으로 찾으면 꺼진 행에서도 걸린다.
-  */
-  it('체크된 항목은 낱말로도 말한다 — 색·투명도만으로 전달하지 않는다', () => {
-    const visited = `${messages.plan.visitedLabel}</button>`
-
-    expect(renderWithVisit({ visited: true, visit: idleVisit })).toContain(visited)
-    expect(renderWithVisit({ visited: false, visit: idleVisit })).not.toContain(visited)
-  })
-
-  /*
-    **체크 전에 `다녀옴` 이라고 적지 않는다.** 아직 안 간 행에 그 낱말이 있으면 훑는
-    사람에게 그 행이 이미 다녀온 것으로 읽힌다 — 모르는 것보다 틀리게 아는 것이 나쁘다.
-  */
-  it('체크 전에는 상태가 아니라 할 일을 적는다', () => {
-    const markup = renderWithVisit({ visited: false, visit: idleVisit })
-
-    expect(markup).toContain(`${messages.plan.visitToggleLabel}</button>`)
-    expect(markup).not.toContain(`>${messages.plan.visitedLabel}</button>`)
-  })
-
-  /* 같은 사실을 배지와 버튼이 두 번 말하지 않는다 — 배지를 걷은 근거 */
-  /*
-    **누를 행동은 버튼처럼, 상태는 표시처럼 보인다** (#911). 예전에는 다녀온 행이 테두리
-    버튼, 안 간 행이 회색 글자라 같은 날 안에서 상태가 버튼으로 · 행동이 비활성 라벨로
-    읽혔다. 토글 버튼의 **여는 태그만** 잘라 본다 — 행 전체를 훑으면 다른 칩의 테두리에 속는다.
+    버튼은 글자 없는 동그라미다. 상태는 `aria-pressed` · 접근 이름이 말하고, 눈에는 면의
+    반전(밝은 면 ↔ 먹색 면)으로 갈린다 — 색상 차이가 아니라 밝기 차이다.
   */
   function toggleTag(markup: string): string {
     const at = markup.indexOf('aria-pressed=')
@@ -170,57 +131,24 @@ describe('PlanItemRow — 방문 체크 토글 (#124)', () => {
     return markup.slice(start, markup.indexOf('</button>', at))
   }
 
-  it('안 간 행은 테두리 버튼이고 체크가 없다 — 아직 안 한 일이 한 일처럼 보이지 않는다', () => {
-    const tag = toggleTag(renderWithVisit({ visited: false, visit: idleVisit }))
+  it('안 간 행은 밝은 면이고 다녀온 행은 먹색으로 찬다', () => {
+    const before = toggleTag(renderWithVisit({ visited: false, visit: idleVisit }))
+    const after = toggleTag(renderWithVisit({ visited: true, visit: idleVisit }))
 
-    expect(tag).toContain('border-border-strong')
-    expect(tag).not.toContain('<svg')
-    expect(tag).toContain(messages.plan.visitToggleLabel)
+    expect(before).toContain('bg-band')
+    expect(before).not.toMatch(/bg-fg[ "]/)
+    expect(after).toMatch(/bg-fg text-fg-inverse/)
   })
 
-  it('다녀온 행은 테두리 없는 표시다 — 브랜드색 체크 + 다녀옴', () => {
-    const tag = toggleTag(renderWithVisit({ visited: true, visit: idleVisit }))
-
-    expect(tag).not.toContain('border-border-strong')
-    expect(tag).toMatch(/<svg[^>]*class="[^"]*text-brand-600/)
-    expect(tag).toContain(`>${messages.plan.visitedLabel}`)
+  it('토글은 44px 이상 누르는 자리를 갖는다', () => {
+    expect(toggleTag(renderWithVisit({ visit: idleVisit }))).toContain('size-11.5')
   })
 
-  it('출발 전 아이콘 전용은 테두리 없는 체크 아이콘 그대로다 (#732)', () => {
-    const tag = toggleTag(
-      renderWithVisit({ visited: false, visit: { ...idleVisit, compact: true } }),
-    )
+  it('저장 중에는 aria-busy 이고 다시 눌리지 않는다', () => {
+    const tag = toggleTag(renderWithVisit({ visit: { ...idleVisit, pending: true } }))
 
-    expect(tag).not.toContain('border-border-strong')
-    expect(tag).toContain('<svg')
-    expect(tag).not.toContain('text-brand-600')
-  })
-
-  it('체크된 행에서 다녀옴이 한 번만 보인다', () => {
-    const markup = renderWithVisit({ visited: true, visit: idleVisit })
-    const visible = markup.match(new RegExp(`>${messages.plan.visitedLabel}<`, 'g')) ?? []
-
-    expect(visible).toHaveLength(1)
-  })
-
-  /*
-    **출발 전에는 `다녀옴 표시` 가 D-1 화면에서 가장 많이 반복되는 문자열이었다** (#732 ·
-    진단 665-7). 아무도 다녀오지 않은 일정의 모든 항목에 붙어 있었다. 기능은 그대로 두고
-    글자만 접는다 — 접근 가능한 이름은 양쪽 갈래 모두 그대로다.
-  */
-  it('출발 전 미체크 행은 체크 아이콘만 남는다 — 기능과 이름은 그대로다', () => {
-    const markup = renderWithVisit({ visited: false, visit: { ...idleVisit, compact: true } })
-
-    expect(markup).not.toContain(`${messages.plan.visitToggleLabel}</button>`)
-    expect(markup).toContain(`aria-label="${messages.plan.visitAction}"`)
-    expect(markup).toContain('aria-pressed="false"')
-  })
-
-  /* `다녀옴` 은 상태를 말하는 유일한 낱말이다 — 접으면 색과 아이콘만 남는다 (DESIGN.md §7) */
-  it('출발 전이어도 체크된 행은 낱말을 지킨다', () => {
-    const markup = renderWithVisit({ visited: true, visit: { ...idleVisit, compact: true } })
-
-    expect(markup).toContain(`${messages.plan.visitedLabel}</button>`)
+    expect(tag).toContain('aria-busy="true"')
+    expect(tag).toContain('disabled=""')
   })
 
   /*
@@ -245,7 +173,6 @@ describe('PlanItemRow — 방문 체크 토글 (#124)', () => {
 
     expect(markup).toContain('aria-pressed="true"')
     expect(markup).toContain(`aria-label="${messages.plan.visitedAction}"`)
-    expect(markup).toContain(`${messages.plan.visitedLabel}</button>`)
   })
 
   it('출발 당일(D-DAY)의 미체크 행은 체크 아이콘 토글이다 — #732 의 접기 그대로다', () => {
@@ -256,7 +183,6 @@ describe('PlanItemRow — 방문 체크 토글 (#124)', () => {
 
     expect(markup).toContain('aria-pressed="false"')
     expect(markup).toContain(`aria-label="${messages.plan.visitAction}"`)
-    expect(markup).not.toContain(`${messages.plan.visitToggleLabel}</button>`)
   })
 
   it('토글이 없어도 이 행의 실패 문구는 남는다 — 서버 PLAN_027 문구를 그대로 보여 준다', () => {
@@ -418,7 +344,7 @@ describe('PlanItemRow — 항목 산책 위험도 (#625)', () => {
     )
 
     expect(markup).toContain(`${messages.plan.walkSafetyFeelsLikeLabel} 33.5℃`)
-    expect(markup).not.toContain(messages.plan.verdictFeelsLikeLabel)
+    expect(markup).not.toContain('최고 체감온도')
   })
 
   /*
@@ -516,7 +442,7 @@ describe('PlanItemRow — 항목 산책 위험도 (#625)', () => {
     expect(markup).toContain(description)
   })
 
-  it('DANGER 는 critical 톤이고 낱말로도 위험을 말한다 — 색만으로 전달하지 않는다', () => {
+  it('DANGER 는 위험(danger) 점 배지이고 낱말로도 위험을 말한다 — 색만으로 전달하지 않는다', () => {
     const markup = renderWithWalkSafety(
       planItemWalkSafety({
         planItemId: 'i-1',
@@ -529,7 +455,7 @@ describe('PlanItemRow — 항목 산책 위험도 (#625)', () => {
       }),
     )
 
-    expect(markup).toContain('metric-critical')
+    expect(markup).toContain('text-danger-700')
     expect(markup.replace(/<[^>]*>/g, '')).toContain('산책 위험')
   })
 
@@ -599,28 +525,6 @@ describe('PlanItemRow — WALK 항목 (#620)', () => {
 
     expect(markup).toContain('1코스 시흥-광치기')
     expect(markup).not.toContain('조회되지')
-  })
-
-  it('요약이 있고 firstImage 가 있으면 img 가 있다', () => {
-    // 허용 호스트만 next/image 에 넘어간다 (`lib/image/remote-host.ts`) — 실제 코스
-    // fixture(`walk-course-data.ts`)와 같은 호스트를 쓴다
-    const withImage = planItemWalkCourse({
-      firstImage: 'http://tong.visitkorea.or.kr/cms/resource/60/2666460_image2_1.jpg',
-    })
-
-    expect(renderWalk(withImage)).toContain('<img')
-  })
-
-  /*
-    **`img` 가 없다 → 사진이 없다 로 바뀌었다** (#842). 예전에는 사진이 없으면 타일이
-    회색 아이콘이라 `img` 자체가 사라졌는데, 이제 유형 일러스트가 그 자리를 `img` 로
-    채운다. 잠가야 할 것은 태그 유무가 아니라 **원격 사진을 그리지 않는다**는 쪽이다.
-  */
-  it('firstImage 가 null 이면 원격 사진 대신 WALK 일러스트가 선다', () => {
-    const markup = renderWalk(planItemWalkCourse({ firstImage: null }))
-
-    expect(markup).toContain('/illustrations/plan-item-walk.webp')
-    expect(markup).not.toContain('tong.visitkorea.or.kr')
   })
 
   /** 코스를 걷는 길이와 직전 항목까지의 직선거리는 다른 값이다 (D12-5) */
@@ -725,124 +629,13 @@ describe('PlanItemRow — 항목만 반려견 특성이 빠진 경우 (#758)', (
   })
 })
 
-/**
- * 썸네일 폴백 — 사진 → 유형 일러스트 → 회색 타일 (#842).
- *
- * **`itemType` 을 갈아 끼우는 헬퍼가 따로 필요하다.** 위쪽 `render(place)` 는 fixture 의
- * `PLACE` 유형에 고정돼 있어 유형별 갈래를 볼 수 없다.
- */
-function renderThumbnail({
-  firstImage,
-  itemTypeCode,
-}: {
-  firstImage: string | null
-  itemTypeCode: string
-}) {
-  const model: PlanItemRowModel = {
-    item: {
-      ...planDetail.items[0]!,
-      itemType: { code: itemTypeCode, name: '유형', description: null },
-      place: planItemPlace({ firstImage }),
-    },
-    distanceMeters: null,
-    distanceKind: null,
-  }
+/* 사진 · 순번은 두지 않는다 — 순서는 시간 줄이 말하고 사진은 장소 화면에 있다 */
+describe('PlanItemRow — 시간 줄', () => {
+  it('장소 사진이 있어도 그리지 않고 순번 배지를 세우지 않는다', () => {
+    const markup = render(planItemPlace({ firstImage: 'https://tong.visitkorea.or.kr/a.jpg' }))
 
-  return renderToStaticMarkup(createElement(PlanItemRow, { model }))
-}
-
-/* 회색 타일은 예외여야 한다 — dev 실측으로 이미지 없는 장소가 70% 다 (#842) */
-describe('PlanItemRow — 썸네일 폴백', () => {
-  it('사진이 없으면 항목 유형 일러스트가 선다', () => {
-    const html = renderThumbnail({ firstImage: null, itemTypeCode: 'LODGING' })
-
-    expect(html).toContain('/illustrations/place-lodging.webp')
-  })
-
-  it('WALK · MOVE 도 자기 자산을 갖는다 — 장소 카테고리에 없는 둘이다', () => {
-    expect(renderThumbnail({ firstImage: null, itemTypeCode: 'WALK' })).toContain(
-      '/illustrations/plan-item-walk.webp',
-    )
-    expect(renderThumbnail({ firstImage: null, itemTypeCode: 'MOVE' })).toContain(
-      '/illustrations/plan-item-move.webp',
-    )
-  })
-
-  it('사진이 있으면 사진이 이긴다', () => {
-    const html = renderThumbnail({
-      firstImage: 'https://tong.visitkorea.or.kr/a.jpg',
-      itemTypeCode: 'LODGING',
-    })
-
-    expect(html).not.toContain('/illustrations/')
-  })
-
-  /* 유형을 지어내지 않는다 — 모르는 코드는 예전 그대로 회색 타일이다 */
-  it('모르는 유형은 회색 타일 그대로다', () => {
-    const html = renderThumbnail({ firstImage: null, itemTypeCode: 'SOMETHING_NEW' })
-
-    expect(html).not.toContain('/illustrations/')
-  })
-
-  /*
-    **장식이라 이름을 갖지 않는다.** 무엇인지는 제목과 유형 배지가 이미 낱말로 말한다 —
-    `alt` 를 채우면 같은 사실이 스크린 리더에서 두 번 들린다 (`place-row.tsx` 와 같은 판단).
-  */
-  it('일러스트는 alt 가 비어 있다', () => {
-    const html = renderThumbnail({ firstImage: null, itemTypeCode: 'MEAL' })
-
-    expect(html).toMatch(/<img[^>]*src="\/illustrations\/place-restaurant\.webp"[^>]*alt=""/)
-  })
-})
-
-/**
- * 순번 칩 (#856).
- *
- * **자료가 아니라 순서 표시다** — `aria-hidden` 이고 행 순서는 목록 구조가 이미 말한다.
- * 그런데 예전에는 `bg-fg`(#15181d) 검정 사각이라, 장식이 화면에서 가장 진한 면을 쓰고
- * 있었다. #842 의 일러스트 폴백(밝은 파스텔 타일)이 들어오며 더 도드라졌다.
- */
-describe('PlanItemRow — 순번 칩 (#856)', () => {
-  /*
-    **칩의 여는 태그만 추린다.** 마크업 전체에서 클래스를 세면 썸네일 컨테이너·일러스트가
-    쓰는 같은 문자열(`rounded-md` · `absolute`)에 속아 통과한다.
-  */
-  function chipTag(html: string): string {
-    const match = /<span aria-hidden="true" class="([^"]*)">1<\/span>/.exec(html)
-
-    if (match === null) throw new Error('순번 칩을 찾지 못했다')
-
-    return match[1] ?? ''
-  }
-
-  it('검정 사각이 아니라 흰 원형이다', () => {
-    const chip = chipTag(renderThumbnail({ firstImage: null, itemTypeCode: 'MEAL' }))
-
-    expect(chip).toContain('bg-bg')
-    expect(chip).toContain('rounded-full')
-    expect(chip).not.toContain('bg-fg')
-    expect(chip).not.toContain('rounded-sm')
-  })
-
-  /*
-    **그림자가 아니라 1px 테두리다.** 흰 칩이 밝은 타일 위에 서면 경계가 사라지는데,
-    그림자는 이 저장소에서 떠 있는 것 전용이다 (`token-usage.test.ts` 의 `FLOATING`).
-    순번 칩은 썸네일에 붙어 있지 떠 있지 않다.
-  */
-  it('경계를 테두리로 낸다 — 그림자를 쓰지 않는다', () => {
-    const chip = chipTag(renderThumbnail({ firstImage: null, itemTypeCode: 'MEAL' }))
-
-    expect(chip).toMatch(/\bborder\b/)
-    expect(chip).toContain('border-border-strong')
-    expect(chip).not.toContain('shadow')
-  })
-
-  /* 모양만 바꾼다 — 스페이싱 스케일 밖 값을 새로 들이지 않는다 (DESIGN.md §4) */
-  it('크기와 자리는 그대로다', () => {
-    const chip = chipTag(renderThumbnail({ firstImage: null, itemTypeCode: 'MEAL' }))
-
-    expect(chip).toContain('size-5')
-    expect(chip).toContain('top-1')
-    expect(chip).toContain('left-1')
+    expect(markup).not.toContain('<img')
+    expect(markup).not.toMatch(/<span aria-hidden="true"[^>]*>\d+<\/span>/)
+    expect(markup).toContain(`>${planDetail.items[0]!.title}</a></h3>`)
   })
 })

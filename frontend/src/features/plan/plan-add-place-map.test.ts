@@ -257,28 +257,24 @@ describe('담기 화면의 검색 자리 (#1012)', () => {
   const code = readSourceWithoutComments('src/features/plan/plan-add-place-view.tsx')
   const listPage = readSourceWithoutComments('app/(main)/places/(list)/page.tsx')
 
-  /** `tools={` 부터 그 prop 을 닫는 `}` 까지 — 프래그먼트 하나라 `</>` 로 끊는다 */
+  /** 검색부터 칩 태그가 끝날 때까지 — 두 화면이 검색 · 칩을 한 묶음으로 세운다 */
   function toolsOf(source: string): string {
-    const start = source.indexOf('tools={')
-    return source.slice(start, source.indexOf('</>', start))
+    return /<PlaceSearchField\b[\s\S]*?<PlaceFilterChips\b[^>]*\/>/.exec(source)?.[0] ?? ''
   }
 
-  it('목록 갈래 머리 도구에 검색이 칩보다 먼저 선다 — /places 목록과 같은 순서다', () => {
-    const tools = toolsOf(code)
-    const search = tools.indexOf('<PlaceSearchField filters={filters} />')
-    const chips = tools.indexOf('<PlaceFilterChips')
+  it('목록 갈래 머리 도구에 검색이 칩보다 먼저 선다 — 칩은 모든 폭에서 선다', () => {
+    const start = code.indexOf('tools={')
+    const tools = code.slice(start, code.indexOf('</>', start))
 
-    expect(search).toBeGreaterThan(-1)
-    expect(chips).toBeGreaterThan(search)
-    // 칩만 1024 미만이다 — 검색은 모든 폭에서 이 자리다
-    expect(tools.slice(chips)).toContain('lg:hidden')
+    expect(start).toBeGreaterThan(-1)
+    expect(toolsOf(tools)).not.toBe('')
+    expect(tools).not.toContain('lg:hidden')
   })
 
   it('/places 목록 머리와 같은 모양이다 — 검색에 따로 준 속성이 없다', () => {
-    const tools = toolsOf(listPage)
-
-    expect(tools).toContain('<PlaceSearchField filters={filters} />')
-    expect(toolsOf(code)).toContain('<PlaceSearchField filters={filters} />')
+    for (const source of [code, listPage]) {
+      expect(toolsOf(source)).toContain('<PlaceSearchField filters={filters} />')
+    }
   })
 
   it('지도 갈래가 PlaceMapView 에 searchable 을 켠다', () => {
@@ -361,9 +357,10 @@ describe('담기 목록 보기의 거리순 (#1217)', () => {
   it('목록 보기가 검색어를 넘긴다 — 0건 문구가 검색어를 말한다', () => {
     const listStart = code.lastIndexOf('<PlaceListSection')
 
-    expect(
-      code.slice(listStart, code.indexOf('/>', code.indexOf('renderRow', listStart))),
-    ).toContain('keyword={filters.keyword}')
+    expect(listStart).toBeGreaterThan(-1)
+    expect(/<PlaceListSection\b[\s\S]*?\/>/.exec(code.slice(listStart))?.[0]).toContain(
+      'keyword={filters.keyword}',
+    )
   })
 
   it('지도 보기의 서버 프리페치는 좌표 없는 key 그대로다', () => {

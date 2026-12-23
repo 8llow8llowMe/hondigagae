@@ -35,17 +35,23 @@ function renderText(memo: PlanItemMemoView, expanded = false) {
   )
 }
 
+/** 메모 글을 감싼 span 의 class. 주소 줄도 두 줄에서 자르므로 메모 쪽만 본다 */
+function memoClassOf(markup: string): string {
+  return /<span id="[^"]*" class="([^"]*)"/.exec(markup)?.[1] ?? ''
+}
+
 describe('PlanItemRow — 항목 메모 (#1448)', () => {
   it('메모가 있으면 행에 보인다', () => {
     expect(renderRow(SHORT)).toContain(SHORT)
   })
 
-  it('제목보다 아래 · 보조 글자 등급이다 — 이름 > 보조 설명', () => {
+  it('제목보다 아래 · 작은 글자 등급이다 — 이름 > 보조 설명', () => {
     const markup = renderRow(SHORT)
     const title = planDetail.items[0]!.title
 
     expect(markup.indexOf(title)).toBeLessThan(markup.indexOf(SHORT))
-    expect(markup).toMatch(new RegExp(`text-body-2 text-fg-muted[^"]*">${SHORT}</p>`))
+    expect(markup).toMatch(/<h3 class="[^"]*text-title-2 font-bold/)
+    expect(markup).toMatch(new RegExp(`<div class="text-body-2[^"]*"><span[^>]*>${SHORT}</span>`))
   })
 
   it('메모가 없으면 메모 줄도 펴기 버튼도 없다', () => {
@@ -62,14 +68,14 @@ describe('PlanItemRow — 항목 메모 (#1448)', () => {
   it('짧은 메모는 접지 않고 버튼도 없다', () => {
     const markup = renderRow(SHORT)
 
-    expect(markup).not.toContain('line-clamp-2')
+    expect(memoClassOf(markup)).not.toContain('line-clamp-2')
     expect(markup).not.toContain('aria-expanded')
   })
 
   it('긴 메모는 두 줄에서 접고 더 보기를 세운다', () => {
     const markup = renderRow(LONG)
 
-    expect(markup).toContain('line-clamp-2')
+    expect(memoClassOf(markup)).toContain('line-clamp-2')
     expect(markup).toContain('aria-expanded="false"')
     expect(markup).toContain(`>${messages.plan.itemMemoMore}</button>`)
   })
@@ -94,7 +100,7 @@ describe('PlanItemMemoText', () => {
 
   it('버튼이 메모 문단을 가리킨다', () => {
     const markup = renderText(planItemMemoView(LONG)!)
-    const id = /<p id="([^"]+)"/.exec(markup)?.[1]
+    const id = /<span id="([^"]+)"/.exec(markup)?.[1]
 
     expect(id).toBeDefined()
     expect(markup).toContain(`aria-controls="${id}"`)

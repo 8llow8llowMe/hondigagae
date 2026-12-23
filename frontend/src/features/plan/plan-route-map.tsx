@@ -87,7 +87,7 @@ export function PlanRouteMap({
       {...(onSelect === undefined ? {} : { onSelect })}
       camera={camera}
       onFailure={onFailure}
-      className={cn('h-56 w-full overflow-hidden rounded-md md:h-64', className)}
+      className={cn('h-55 w-full overflow-hidden rounded-md', className)}
     />
   )
 }

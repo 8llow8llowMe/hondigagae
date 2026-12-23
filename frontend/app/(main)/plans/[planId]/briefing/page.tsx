@@ -2,7 +2,6 @@ import { notFound } from 'next/navigation'
 
 import { dehydrate, HydrationBoundary } from '@tanstack/react-query'
 
-import { Canvas } from '@/components/surface'
 import { PlanBriefingOutOfRange, PlanBriefingView } from '@/features/plan/plan-briefing-view'
 import { planKeys } from '@/features/plan/queries'
 import { ApiError } from '@/lib/api/error'
@@ -86,23 +85,13 @@ export default async function PlanBriefingPage({ params }: { params: Params }) {
   const target = pickBriefingDate(plan.startDate, plan.endDate, serviceTodayDay(new Date()))
 
   /*
-    **3층 표면** (`DESIGN.md §0`). 바닥(`Canvas`)만 여기서 칠하고 **배치는 뷰가 정한다** (D14-2) —
-    정상 · 대기는 일정 상세와 같은 두 열(`rail-layout`), 오류 · 기간 밖은 `max-w-2xl` 한 줄
-    가운데다. 머리 카드의 일정 이름 · 날짜는 응답에서 오므로 머리도 뷰가 그린다.
+    바닥(`Canvas`)만 여기서 칠하고 **배치는 뷰가 정한다** (D14-2). 머리의 일정 이름 · 날짜는 응답에서 오므로 머리도 뷰가 그린다.
   */
+  if (target === null) return <PlanBriefingOutOfRange planId={planId} />
+
   return (
-    <Canvas as="main" id="main-content">
-      {target === null ? (
-        <PlanBriefingOutOfRange planId={planId} />
-      ) : (
-        /*
-          **상세를 넘긴다** (#1415 D15-2) — 404 판정용으로 이미 받은 것을 버리고 있었다. 그날
-          일정 전체 카드가 이 캐시로 선다. 브리핑 응답은 여전히 프리페치하지 않는다.
-        */
-        <HydrationBoundary state={dehydrate(queryClient)}>
-          <PlanBriefingView planId={planId} target={target} />
-        </HydrationBoundary>
-      )}
-    </Canvas>
+    <HydrationBoundary state={dehydrate(queryClient)}>
+      <PlanBriefingView planId={planId} target={target} />
+    </HydrationBoundary>
   )
 }

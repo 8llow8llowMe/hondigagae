@@ -3,9 +3,17 @@ import { renderToStaticMarkup } from 'react-dom/server'
 
 import { describe, expect, it } from 'vitest'
 
+import { PlanDaySection } from '@/features/plan/plan-day-section'
 import { PlanDayVerdict } from '@/features/plan/plan-day-verdict'
 import { messages } from '@/lib/messages'
-import { planVerdict } from '@/test/fixtures/plan'
+import {
+  planDayAdd,
+  planDayItemTime,
+  planDayVisit,
+  planDayWalkSafety,
+  planVerdict,
+} from '@/test/fixtures/plan'
+import type { PlaceDetail } from '@/types/place'
 import type { PlanDailyWeatherItem, PlanDayWeatherItem } from '@/types/plan'
 
 function weather(overrides: Partial<PlanDailyWeatherItem>): PlanDailyWeatherItem {
@@ -30,40 +38,41 @@ function render(
   )
 }
 
+/** 등급은 일차 제목 줄의 배지가 말한다 — 판정 본문은 되풀이하지 않는다 */
+function renderSection(overrides: Partial<PlanDayWeatherItem> = {}) {
+  return renderToStaticMarkup(
+    createElement(PlanDaySection, {
+      day: 1,
+      date: '2026-09-12',
+      rows: [],
+      places: new Map<string, PlaceDetail>(),
+      verdict: { ...planVerdict, ...overrides },
+      petConditionApplied: true,
+      basisPetName: null,
+      verdictFailed: false,
+      onRetryVerdict: () => undefined,
+      onStartEdit: () => undefined,
+      add: planDayAdd,
+      visit: planDayVisit,
+      walkSafety: planDayWalkSafety,
+      itemTime: planDayItemTime,
+      regenerateHref: null,
+    }),
+  )
+}
+
 /* 일정 화면의 등급어도 같은 축 어휘를 쓴다 — 화면마다 갈리면 배운 규칙이 깨진다 (#652) */
 describe('PlanDayVerdict — 판정이 축을 밝힌다 (#652 · #856)', () => {
-  /*
-    **축 이름이 배지 접두어에서 캡션으로 옮겼다** (#856). 배지를 걷고 등급어를 `MetricWord`
-    로 올리면서 `axis` 접두어가 하던 일을 이 캡션이 맡는다 — 좌 레일 목차가 섹션 머리에
-    맡긴 것과 같은 방식이다. **무엇이 그리든 축은 화면에 남아야 한다**: 떼면 `보통` 이
-    혼잡도의 `보통` 과 구분되지 않는다.
-  */
-  it('판정이 적합도 축임을 말한다', () => {
-    const html = render()
-    const axis = messages.common.metricAxisSuitability
+  const axis = messages.common.metricAxisSuitability
+  const name = planVerdict.suitabilityLevel!.name
 
-    expect(html).toContain(`>${axis}</span>`)
-    expect(html).toContain(`>${planVerdict.suitabilityLevel?.name}</span>`)
+  it('등급 배지가 적합도 축임을 말한다', () => {
+    expect(renderSection()).toContain(`<span class="sr-only">${axis} </span>${name}`)
   })
 
-  /* 등급어는 서버 값 그대로다 — 라벨이 어휘를 다시 쓰는 일이 되면 안 된다 */
-  it('축 라벨과 등급어가 한 문자열로 붙지 않는다', () => {
-    expect(render()).not.toContain(
-      `${messages.common.metricAxisSuitability} ${planVerdict.suitabilityLevel?.name}`,
-    )
-  })
-
-  /*
-    **등급어와 축 캡션이 다른 줄에 선다** (#856) — 캡션이 위, 등급어가 아래인 한 기둥이다.
-    오른쪽 온도 기둥도 `캡션 + 값` 이라 좌우가 같은 리듬을 갖는다.
-  */
-  it('축 캡션이 등급어보다 앞에 온다', () => {
-    const html = render()
-    const axis = html.indexOf(`>${messages.common.metricAxisSuitability}</span>`)
-    const word = html.indexOf(`>${planVerdict.suitabilityLevel?.name}</span>`)
-
-    expect(axis).toBeGreaterThan(-1)
-    expect(axis).toBeLessThan(word)
+  it('등급어는 서버 값을 한 번만 말한다 — 본문이 되풀이하지 않는다', () => {
+    expect(renderSection().split(name)).toHaveLength(2)
+    expect(render()).not.toContain(name)
   })
 })
 
@@ -72,71 +81,61 @@ describe('PlanDayVerdict — 판정이 축을 밝힌다 (#652 · #856)', () => {
   않으면 그 장소의 사정(`소형견만 가능` · 추가 요금)이 하루 전체의 판정으로 읽힌다.
 */
 describe('PlanDayVerdict — 기준 장소를 밝힌다', () => {
-  it('판정을 낸 장소 이름을 축 캡션 옆에 붙인다', () => {
-    const html = render({ representativePlaceTitle: '포시즌펜션' })
+  const sentence = messages.plan.verdictBasisPlace.replace('{title}', '포시즌펜션')
 
-    expect(html).toContain(messages.plan.verdictBasisPlace.replace('{title}', '포시즌펜션'))
+  it('판정을 낸 장소 이름을 문장으로 붙인다', () => {
+    expect(render({ representativePlaceTitle: '포시즌펜션' })).toContain(sentence)
   })
 
-  it('기준 장소가 축 캡션보다 뒤, 등급어보다 앞에 온다 — 근거를 읽기 전에 안다', () => {
+  it('기준 장소는 접힌 근거가 아니라 바로 읽는 문장에 선다', () => {
     const html = render({ representativePlaceTitle: '포시즌펜션' })
-    const axis = html.indexOf(`>${messages.common.metricAxisSuitability}</span>`)
-    const place = html.indexOf('포시즌펜션')
-    const word = html.indexOf(`>${planVerdict.suitabilityLevel?.name}</span>`)
 
-    expect(axis).toBeLessThan(place)
-    expect(place).toBeLessThan(word)
+    expect(html.indexOf(sentence)).toBeGreaterThan(-1)
+    expect(html.indexOf(sentence)).toBeLessThan(html.indexOf('<details'))
   })
 
-  it('기준 장소가 없으면 축 캡션만 선다 — 빈 `기준` 을 남기지 않는다', () => {
+  it('기준 장소가 없으면 빈 `기준` 을 남기지 않는다', () => {
     const html = render({ representativePlaceTitle: null })
 
     expect(html).not.toContain(messages.plan.verdictBasisPlace.replace('{title}', ''))
   })
 })
 
-describe('PlanDayVerdict — 판정 옆 큰 숫자 (#253)', () => {
-  it('체감온도를 그 이름으로 보여 준다', () => {
+/* 문장에 쓰는 온도 — `{value}` 를 채운 문장 전체를 견준다 */
+function feelsLikeSentence(value: string): string {
+  return messages.plan.verdictFeelsLikeSentence.replace('{value}', value)
+}
+function maxSentence(value: string): string {
+  return messages.plan.verdictMaxSentence.replace('{value}', value)
+}
+
+describe('PlanDayVerdict — 온도 문장 (#253)', () => {
+  it('체감온도를 그 이름으로 말한다', () => {
     const html = render({ weather: weather({ maxFeelsLikeTemperature: 33.4 }) })
 
-    expect(html).toContain('33.4')
-    expect(html).toContain(messages.plan.verdictFeelsLikeLabel)
+    expect(html).toContain(feelsLikeSentence('33.4'))
   })
 
-  /*
-    #1067 — 일자 카드마다 하나씩 서는 **혼자 서는 값**이다. 카드 사이에 칸을 맞춘 열이 없어
-    `.0` 이 자릿수를 맞춰 주지 않는다. 소수가 의미 있는 값(`33.4`)은 위 테스트가 지킨다.
-  */
-  it('정수 값은 소수점을 떼어 그린다', () => {
+  /* #1067 — 혼자 서는 값이라 `.0` 을 떼고, 소수가 의미 있는 값은 위 테스트가 지킨다 */
+  it('정수 값은 소수점을 떼어 말한다', () => {
     const html = render({ weather: weather({ maxFeelsLikeTemperature: 33 }) })
 
-    expect(html).toContain('>33</span>')
+    expect(html).toContain(feelsLikeSentence('33'))
     expect(html).not.toContain('33.0')
   })
 
-  /*
-    **최고기온과 나란히 세우지 않는다.** 둘 다 ℃ 라 숫자가 두 개 붙으면 어느 쪽이
-    무엇인지 라벨을 읽어야 알 수 있고, "큰 숫자 하나" 라는 이 자리의 성격이 사라진다.
-  */
-  it('체감온도가 있으면 최고기온을 함께 세우지 않는다', () => {
+  /* **최고기온과 나란히 세우지 않는다.** 숫자가 두 개면 어느 쪽이 무엇인지 헷갈린다 */
+  it('체감온도가 있으면 최고기온을 함께 말하지 않는다', () => {
     const html = render({
       weather: weather({ maxFeelsLikeTemperature: 33.4, maxTemperature: 26 }),
     })
 
-    expect(html).not.toContain(messages.plan.verdictTemperatureLabel)
-    // 혼자 서는 값은 `.0` 을 떼므로(#1067) 두 모양을 다 막는다
-    expect(html).not.toContain('26.0')
-    expect(html).not.toContain('>26</span>')
+    expect(html).not.toContain(maxSentence('26'))
+    expect(html).not.toContain('최고기온')
   })
 
-  /*
-    중기예보 구간은 체감온도가 **언제나 null** 이다. 그 자리를 비우면 11일 예보의 뒤쪽
-    날들이 통째로 숫자를 잃으므로 최고기온을 세우되 **이름을 바꿔 말하지 않는다.**
-
-    **라벨이 아니라 값 옆 단서가 그 이름을 말한다** (#732) — 나란한 두 일자가 다른 라벨을
-    쓰면 값의 차이가 아니라 화면의 오류로 읽혔다.
-  */
-  it('체감온도가 없으면 최고기온을 세우되 라벨 기둥은 그대로다', () => {
+  /* 중기예보 구간은 체감온도가 **언제나 null** 이다 — 최고기온을 체감온도라고 부르지 않는다 */
+  it('체감온도가 없으면 최고기온이라고 말하고 중기예보임을 밝힌다', () => {
     const html = render({
       weather: weather({
         maxFeelsLikeTemperature: null,
@@ -146,13 +145,15 @@ describe('PlanDayVerdict — 판정 옆 큰 숫자 (#253)', () => {
       }),
     })
 
-    expect(html).toContain('>24</span>')
-    expect(html).toContain(messages.plan.verdictFeelsLikeLabel)
-    // 단서가 값 옆에서 무엇이 섰는지 말한다 — 최고기온을 체감온도라고 부르지 않는다
-    expect(html).toContain(messages.plan.verdictFallbackMetric.replace('{source}', '중기예보'))
+    expect(html).toContain(
+      messages.plan.verdictForecastSource
+        .replace('{source}', '중기예보')
+        .replace('{sentence}', maxSentence('24')),
+    )
+    expect(html).not.toContain(feelsLikeSentence('24'))
   })
 
-  it('예보 출처를 몰라도 무엇이 섰는지는 말한다 — 라벨이 고정이라 여기뿐이다', () => {
+  it('예보 출처를 몰라도 무엇이 섰는지는 말한다', () => {
     const html = render({
       weather: weather({
         maxFeelsLikeTemperature: null,
@@ -162,24 +163,14 @@ describe('PlanDayVerdict — 판정 옆 큰 숫자 (#253)', () => {
       }),
     })
 
-    expect(html).toContain(messages.plan.verdictTemperatureLabel)
+    expect(html).toContain(maxSentence('24'))
   })
 
-  it('체감온도가 선 날에는 단서를 붙이지 않는다 — 기본값이라 말할 차이가 없다', () => {
-    const html = render({
-      weather: weather({ maxFeelsLikeTemperature: 33.4, forecastSourceCode: 'SHORT_TERM' }),
-    })
-
-    expect(html).not.toContain(messages.plan.verdictTemperatureLabel)
-  })
-
-  it('예보가 없으면 숫자 자리를 비운다 — 판정 자체는 남는다', () => {
+  it('예보가 없으면 온도 문장이 없다 — 등급 배지는 남는다', () => {
     const html = render({ weather: null })
 
-    expect(html).not.toContain(messages.plan.verdictFeelsLikeLabel)
-    expect(html).not.toContain(messages.plan.verdictTemperatureLabel)
-    // 등급 배지는 그대로다 — 예보가 없다고 판정을 지우지 않는다
-    expect(html).toContain(planVerdict.suitabilityLevel?.name ?? '')
+    expect(html).not.toContain('℃')
+    expect(renderSection({ weather: null })).toContain(planVerdict.suitabilityLevel!.name)
   })
 })
 
@@ -279,87 +270,20 @@ describe('PlanDayVerdict — 판정 불가 사유마다 말이 다르다 (#497)'
   })
 })
 
-/**
- * 판정 배지의 **여는 태그 class** 만 추린다 (#842).
- *
- * 배지와 밴드가 같은 톤 문자열을 쓰므로 마크업 전체를 `toContain` 으로 보면 어느 쪽이
- * 그것을 냈는지 구분하지 못한다. 구조는 `<span class=배지><span class=축>축 </span>등급어</span>`.
- */
-/**
- * 판정이 자기 영역을 갖는다 (#842).
- *
- * 예전에는 판정 덩어리가 일자 헤더와 **같은 인셋 · 같은 바닥**이라, 근거 문장이 `1일차` 의
- * 설명인지 첫 항목의 설명인지 시각적으로 갈리지 않았다.
- */
-describe('PlanDayVerdict — 등급 tint 밴드', () => {
-  it('등급 tint 면과 -500 실선이 짝으로 선다', () => {
-    const html = render()
-
-    expect(html).toContain('bg-metric-high-100')
-    expect(html).toContain('border-metric-high-500')
-  })
-
-  /*
-    **면만 깔지 않는다** (DESIGN.md §2-3 · #709). tint 는 바닥과 밝기로 갈리지
-    않아(1.01~1.06:1) 면만으로는 적록색약에게 칠하지 않은 것과 같다 — `-500` 실선이 짝이다.
-    선만 빼도 위 단언이 통과하므로 **`border` 유틸리티까지 함께 잠근다.**
-  */
-  it('면에 실선 테두리가 실제로 붙는다', () => {
-    expect(render()).toMatch(/class="[^"]*\bborder\b[^"]*border-metric-high-500/)
-  })
-
-  /*
-    **밴드 머리에 배지를 세우지 않는다** (#856). 12px 배지 하나와 22px 큰 숫자가 한 줄에
-    서던 자리다 — 배지는 `MetricBadge` 의 기본 크기를 그대로 쓴 값이라 이 자리를 위해 고른
-    것이 아니었다. 등급어는 `MetricWord`(20/800)로 올라가 오른쪽 온도와 같은 리듬이 된다.
-
-    **등급어 색은 `-700` 층이다** (`METRIC_WORD_TONE`) — tint 면 위 텍스트는 4.5:1 을
-    넘어야 하고 `-500` 은 그 기준 밖이다 (DESIGN.md §2-3).
-  */
-  it('밴드 머리는 배지가 아니라 등급어로 판정을 말한다', () => {
-    const html = render()
-    const name = planVerdict.suitabilityLevel?.name ?? ''
-
-    expect(html).toMatch(new RegExp(`class="[^"]*text-metric-high-700[^"]*">${name}</span>`))
-    expect(html).not.toContain('bg-bg border-metric-high-500')
-  })
-
-  /*
-    **등급 색 막대는 `-500` 면이다** (`METRIC_FILL_TONE`) — 글자가 얹히지 않는 비텍스트라
-    3:1 기준이고, 그 층이 tint 면 위에서 눈에 잡히는 유일한 층이다.
-  */
-  it('등급어 옆에 -500 색 막대가 선다', () => {
-    expect(render()).toMatch(/class="[^"]*\bw-1\b[^"]*bg-metric-high-500/)
-  })
-
-  /*
-    **근거를 접지 않는다** (#840). 그리고 **불릿을 달지 않는다** — `ReasonList` 의 `ul` 이
-    `flex` 라 `list-disc` 가 조용히 무시되고, 나머지 네 근거 목록이 전부 평범한 문장
-    스택이라 일차 카드만 불릿이면 #840 이 없앤 분기가 되살아난다.
-  */
-  it('근거를 전부 문장 스택으로 세운다 — 접지도 불릿을 달지도 않는다', () => {
-    const html = render()
-
-    expect(html).toContain('<ul')
-    expect(html).not.toContain('aria-expanded')
-    expect(html).not.toContain('list-disc')
-  })
-
-  /* 판정을 못 낸 날을 낮은 등급으로 칠하지 않는다 — 중립 면이라 밴드가 사라지지도 않는다 */
-  it('판정을 못 낸 날은 중립 면에 문장만 든다', () => {
+/* 판정 본문은 면 · 테두리 · 등급 색 없이 문장으로만 선다. 등급은 제목 줄 배지가 말한다 */
+describe('PlanDayVerdict — 문장과 접힌 근거', () => {
+  it('판정을 못 낸 날은 문장만 든다 — 낮은 등급으로 칠하지 않는다', () => {
     const html = render({
       score: null,
       suitabilityLevel: null,
       unavailableReasonCode: 'PAST_DATE',
     })
 
-    expect(html).toContain('bg-band')
     expect(html).toContain(messages.plan.verdictPastDate)
-    expect(html).not.toContain('bg-metric-high-100')
+    expect(html).not.toMatch(/metric-|danger/)
   })
 
-  /* 말할 것이 없으면 자리도 만들지 않는다 — 빈 밴드가 서면 안 된다 */
-  it('할 말이 없는 날은 밴드 자체가 없다', () => {
+  it('할 말이 없는 날은 아무것도 그리지 않는다', () => {
     const html = render(
       { score: null, suitabilityLevel: null, unavailableReasonCode: 'NO_PLACE_ITEM' },
       { dayHasItems: false },
@@ -368,9 +292,26 @@ describe('PlanDayVerdict — 등급 tint 밴드', () => {
     expect(html).toBe('')
   })
 
-  /* 체감온도는 중립 수치다 — 등급 색을 숫자에 쓰지 않는다 (DESIGN.md §2-3) */
   it('온도 값에 등급 색을 쓰지 않는다', () => {
-    expect(render()).not.toContain('text-metric-high-500')
+    expect(render()).not.toContain('text-metric-')
+  })
+
+  it('나머지 근거는 이름이 있는 펼침 안에 서고 펼침은 44px 높이다', () => {
+    const html = render()
+
+    expect(html).toMatch(
+      new RegExp(
+        `<summary class="[^"]*min-h-11[^"]*">${messages.plan.verdictMoreReasons}</summary>`,
+      ),
+    )
+    expect(html.indexOf(planVerdict.reasons[0]!.description)).toBeGreaterThan(
+      html.indexOf('<summary'),
+    )
+    expect(html).not.toContain('list-disc')
+  })
+
+  it('남은 근거가 없으면 펼침을 만들지 않는다', () => {
+    expect(render({ reasons: [] })).not.toContain('<details')
   })
 
   /*
@@ -416,44 +357,29 @@ describe('PlanDayVerdict — 등급 tint 밴드', () => {
   })
 })
 
-/*
-  **좋은 판정의 감점은 "살펴볼 점" 이다** (#1179). 초록 `여행 적합` 아래 가장 큰 문장이 감점 하나라
-  판정과 반대 방향의 말이 이유처럼 읽혔다. 순서 · 문장은 서버 그대로이고 이름만 붙인다.
-*/
-describe('PlanDayVerdict — 좋은 판정의 감점 근거 (#1179)', () => {
+/* 좋은 날의 감점을 첫 문장으로 세우면 판정과 반대 말이 이유처럼 읽힌다 (#1179) */
+describe('PlanDayVerdict — 감점 근거의 자리 (#1179)', () => {
   const crowded = {
     code: 'CROWDED',
     name: '혼잡',
     description: '관광객 집중률 74% 로 붐빌 것으로 예상됩니다.',
     scoreDelta: -8,
   }
-  const petAllowed = planVerdict.reasons[0]
-  if (petAllowed === undefined) throw new Error('fixture 에 근거가 있어야 한다')
+  const petAllowed = planVerdict.reasons[0]!
+  const low = { code: 'LOW', name: '여행 주의', description: null, scoreDescription: null }
 
-  it('여행 적합인데 감점이 있으면 근거 위에 살펴볼 점이 선다', () => {
+  it('여행 적합인 날의 감점은 문장에 앞세우지 않고 펼침에 그대로 담는다', () => {
     const html = render({ reasons: [crowded, petAllowed] })
+    const summary = html.indexOf('<summary')
 
-    expect(html).toContain(messages.plan.verdictCaveatsLabel)
-    expect(html.indexOf(messages.plan.verdictCaveatsLabel)).toBeLessThan(
-      html.indexOf(crowded.description),
-    )
+    expect(html.indexOf(crowded.description)).toBeGreaterThan(summary)
+    expect(html.indexOf(petAllowed.description)).toBeGreaterThan(summary)
   })
 
-  it('감점이 없으면 서지 않는다', () => {
-    expect(render({ reasons: [petAllowed] })).not.toContain(messages.plan.verdictCaveatsLabel)
-  })
+  it('낮은 판정의 날에는 감점이 바로 읽는 문장이다 — 한 번만 선다', () => {
+    const html = render({ reasons: [crowded, petAllowed], suitabilityLevel: low })
 
-  it('낮은 판정의 날에는 서지 않는다 — 감점이 곧 이유다', () => {
-    const html = render({
-      reasons: [crowded],
-      suitabilityLevel: {
-        code: 'LOW',
-        name: '여행 주의',
-        description: null,
-        scoreDescription: null,
-      },
-    })
-
-    expect(html).not.toContain(messages.plan.verdictCaveatsLabel)
+    expect(html.indexOf(crowded.description)).toBeLessThan(html.indexOf('<details'))
+    expect(html.split(crowded.description)).toHaveLength(2)
   })
 })
