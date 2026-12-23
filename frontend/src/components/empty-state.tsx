@@ -104,7 +104,9 @@ export function EmptyState({
       )}
     >
       <StateCharacter pose={character} className="mb-4" />
-      <Heading className="text-display text-fg font-bold tracking-tight">{title}</Heading>
+      <Heading className="text-display text-fg font-bold tracking-tight text-balance">
+        {title}
+      </Heading>
       {description !== undefined && (
         <p className="text-body-1 text-fg-muted font-normal">{description}</p>
       )}
