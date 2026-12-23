@@ -72,6 +72,7 @@ public class FavoriteQueryProcessor {
         return FavoritePlaceInfo.builder()
             .placeId(summary.placeId())
             .title(summary.title())
+            .contentTypeCode(summary.contentTypeCode())
             .contentTypeName(summary.contentTypeName())
             .addr(summary.addr())
             .petAllowanceName(summary.petAllowanceName())

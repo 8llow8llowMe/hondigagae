@@ -22,4 +22,13 @@ class FavoritePresenterTest {
         assertThat(response.places().get(0).placeId()).isEqualTo("100");
         assertThat(response.places().get(0).savedAt()).isEqualTo(savedAt);
     }
+
+    @Test
+    void toFavoritePlacesResponse_carriesContentTypeCodeAndName() {
+        var response = presenter.toFavoritePlacesResponse(List.of(
+            FavoritePlaceInfo.builder().placeId(100L).contentTypeCode("FESTIVAL").contentTypeName("축제공연행사").build()));
+
+        assertThat(response.places().get(0).contentTypeCode()).isEqualTo("FESTIVAL");
+        assertThat(response.places().get(0).contentTypeName()).isEqualTo("축제공연행사");
+    }
 }
