@@ -208,14 +208,16 @@ describe('로딩 골격 넷 — 폴백 중에도 랜드마크와 이름이 선�
     const loading = code('app/(main)/(home)/loading.tsx')
     const hero = code('src/features/home/home-hero.tsx')
     const view = code('src/features/home/home-view.tsx')
-    const HERO = 'content-container home-hero-grid md:gap-x-8 md:px-10 md:pt-3 lg:gap-x-12 lg:pt-5'
+    const HERO = 'content-container home-hero-grid md:gap-x-8 md:px-10 md:pt-6 lg:gap-x-12 lg:pt-8'
     const BODY =
-      'content-container flex flex-col gap-11 pt-6 pb-12 md:gap-14 md:px-10 md:pt-8 md:pb-16'
-    const PAIR = 'grid gap-11 md:gap-14 lg:grid-cols-2 lg:gap-16'
+      'content-container flex flex-col gap-11 pt-6 pb-8 md:gap-14 md:px-10 md:pt-8 md:pb-14'
+    const BAND = 'content-container flex flex-col gap-2 pt-2 md:gap-5 md:px-10 md:py-14'
+    const PAIR = 'home-panel-pair grid gap-2 md:gap-5 lg:grid-cols-2'
+    const PANEL = 'py-8 md:rounded-lg md:p-6'
 
     expect(hero).toContain(HERO)
     expect(loading).toContain(HERO)
-    for (const classes of [BODY, PAIR]) {
+    for (const classes of [BODY, BAND, PAIR, PANEL]) {
       expect(view).toContain(classes)
       expect(loading).toContain(classes)
     }
@@ -232,8 +234,8 @@ describe('로딩 골격 넷 — 폴백 중에도 랜드마크와 이름이 선�
     ['RegionalWeatherSkeleton', 'src/features/home/regional-weather-section.tsx'],
     ['SuitabilityListSkeleton', 'src/features/home/home-view.tsx'],
   ] as const)('홈 — %s 를 실화면(%s)과 함께 쓴다', (name, realSource) => {
-    expect(code('app/(main)/(home)/loading.tsx')).toContain(`<${name} />`)
-    expect(code(realSource)).toContain(`<${name} />`)
+    expect(code('app/(main)/(home)/loading.tsx')).toMatch(new RegExp(`<${name}[ />]`))
+    expect(code(realSource)).toMatch(new RegExp(`<${name}[ />]`))
   })
 
   it('홈 — 권역 카드는 응답 전이라 제목이 없다 (실화면 골격과 같다)', () => {

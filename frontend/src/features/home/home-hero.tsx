@@ -73,9 +73,9 @@ export function HomeHero({
   return (
     <section
       aria-label={messages.home.walkTodayLabel}
-      className="content-container home-hero-grid md:gap-x-8 md:px-10 md:pt-3 lg:gap-x-12 lg:pt-5"
+      className="content-container home-hero-grid md:gap-x-8 md:px-10 md:pt-6 lg:gap-x-12 lg:pt-8"
     >
-      <div className="relative flex min-h-32 flex-col px-6 pt-2 pb-6 md:px-0 md:pt-2 md:pb-0">
+      <div className="relative flex min-h-32 flex-col px-6 pt-5 pb-6 md:px-0 md:pt-0 md:pb-0">
         {loading ? (
           <>
             <h1 className="sr-only">{messages.home.walkTodayLabel}</h1>

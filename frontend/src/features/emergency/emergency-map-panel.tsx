@@ -40,7 +40,7 @@ export function EmergencyMapPanel({
   }, [selectedId])
 
   return (
-    <ul className={cn('divide-border divide-y', className)}>
+    <ul className={className}>
       {facilities.map((entry) => {
         const selected = entry.facilityId === selectedId
         return (
@@ -48,7 +48,11 @@ export function EmergencyMapPanel({
             key={entry.facilityId}
             ref={selected ? selectedRef : null}
             data-facility={entry.facilityId}
-            className={cn('-mx-3 px-3', selected && 'bg-row-selected')}
+            className={cn(
+              // 고른 면은 글보다 12 넓고, 가르는 선은 제목과 같은 폭이다
+              '[&+li>div]:border-border -mx-3 px-3 [&+li>div]:border-t',
+              selected && 'bg-row-selected',
+            )}
           >
             <div className="flex items-center gap-4 py-4">
               <button

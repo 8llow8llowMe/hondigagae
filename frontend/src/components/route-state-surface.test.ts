@@ -281,7 +281,7 @@ const LOADING_FILES: LoadingFile[] = [
     layout: {
       on: 'div',
       className:
-        'content-container flex flex-col gap-11 pt-6 pb-12 md:gap-14 md:px-10 md:pt-8 md:pb-16',
+        'content-container flex flex-col gap-11 pt-6 pb-8 md:gap-14 md:px-10 md:pt-8 md:pb-14',
     },
     layoutSource: 'src/features/home/home-view.tsx',
   },

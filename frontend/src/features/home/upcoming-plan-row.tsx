@@ -39,7 +39,7 @@ export function UpcomingPlanRow({ plan, today }: { plan: PlanSummaryItem; today:
     <li className={INSET_CLASS.card}>
       <Link
         href={`/plans/${plan.planId}`}
-        className="focus-visible:ring-brand-500 flex items-center gap-3 pt-3 pb-5 focus-visible:ring-2 focus-visible:-outline-offset-2 focus-visible:outline-none md:gap-8 md:pt-5 md:pb-8"
+        className="focus-visible:ring-brand-500 flex items-center gap-3 py-4 focus-visible:ring-2 focus-visible:-outline-offset-2 focus-visible:outline-none md:gap-8 md:py-6"
       >
         <span className="min-w-0 flex-1">
           <span className="text-body-1 text-fg md:text-title-2 block font-semibold">
@@ -75,7 +75,7 @@ export function UpcomingPlanRow({ plan, today }: { plan: PlanSummaryItem; today:
             {phaseLabel}
           </span>
         )}
-        <ChevronRightIcon size={20} className="text-fg-subtle shrink-0 md:hidden" />
+        <ChevronRightIcon size={20} className="text-fg-subtle shrink-0" />
       </Link>
     </li>
   )

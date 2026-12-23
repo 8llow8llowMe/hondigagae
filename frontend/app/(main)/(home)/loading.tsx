@@ -27,9 +27,9 @@ export default function HomeLoading() {
       {/* 첫 문장과 사진 — `HomeHero` 의 두 칸 */}
       <div
         aria-hidden
-        className="content-container home-hero-grid md:gap-x-8 md:px-10 md:pt-3 lg:gap-x-12 lg:pt-5"
+        className="content-container home-hero-grid md:gap-x-8 md:px-10 md:pt-6 lg:gap-x-12 lg:pt-8"
       >
-        <div className="flex min-h-32 flex-col gap-2 px-6 pt-2 pb-6 md:px-0">
+        <div className="flex min-h-32 flex-col gap-2 px-6 pt-5 pb-6 md:px-0 md:pt-0">
           <Skeleton className="h-9 w-36 md:h-12 md:w-48" />
           <Skeleton className="h-9 w-44 md:h-12 md:w-60" />
           <Skeleton className="mt-6 hidden h-13 md:block" />
@@ -37,7 +37,7 @@ export default function HomeLoading() {
         <Skeleton className="h-54 rounded-none md:h-auto md:min-h-90 md:rounded-t-xl lg:min-h-100" />
       </div>
 
-      <div className="content-container flex flex-col gap-11 pt-6 pb-12 md:gap-14 md:px-10 md:pt-8 md:pb-16">
+      <div className="content-container flex flex-col gap-11 pt-6 pb-8 md:gap-14 md:px-10 md:pt-8 md:pb-14">
         <div aria-hidden className="-mb-3 px-6 md:hidden">
           <Skeleton className="h-13" />
         </div>
@@ -45,13 +45,21 @@ export default function HomeLoading() {
         <Surface title={<Skeleton className="h-7 w-48" />} aria-busy>
           <SuitabilityListSkeleton />
         </Surface>
+      </div>
 
-        <div className="grid gap-11 md:gap-14 lg:grid-cols-2 lg:gap-16">
-          <Surface title={<Skeleton className="h-7 w-40" />} aria-busy>
-            <WalkVerdictSkeleton todayLabel={null} />
-            <WalkTimesSkeleton />
-          </Surface>
-          <RegionalWeatherSkeleton />
+      <div className="bg-band">
+        <div className="content-container flex flex-col gap-2 pt-2 md:gap-5 md:px-10 md:py-14">
+          <WalkTimesSkeleton inset="panel" />
+          <div className="home-panel-pair grid gap-2 md:gap-5 lg:grid-cols-2">
+            <Surface
+              title={<Skeleton className="h-7 w-40" />}
+              className="py-8 md:rounded-lg md:p-6"
+              aria-busy
+            >
+              <WalkVerdictSkeleton todayLabel={null} />
+            </Surface>
+            <RegionalWeatherSkeleton className="py-8 md:rounded-lg md:p-6" />
+          </div>
         </div>
       </div>
     </Canvas>

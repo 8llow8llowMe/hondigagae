@@ -21,8 +21,8 @@ function item(markup: string, href: string): string {
 }
 
 /*
-  `바로 가기` 네 줄 — AI 일정 · 제주올레 · 병원·약국 · 서비스 소개. 모바일 한 줄씩, 768 두 칸,
-  1024 네 칸이고 아이콘 없이 이름 · 설명 · 꺾쇠만 선다.
+  `바로 가기` 네 줄 — AI 일정 · 제주올레 · 병원·약국 · 서비스 소개. 모바일과 768 은 두 칸,
+  1024 는 네 칸이고 아이콘 · 이름 · 설명이 선다.
 */
 describe('HomeShortcuts', () => {
   it('네 칸이 이 순서로 선다 — AI 일정 · 제주올레 · 병원 · 서비스 소개', () => {
@@ -88,8 +88,8 @@ describe('HomeShortcuts', () => {
     const link = /<a[^>]*href="\/olle"[^>]*>/.exec(render())?.[0] ?? ''
 
     expect(item(render(), '/olle')).toMatch(/^<li><a /)
-    expect(link).toContain('flex items-center')
-    expect(link).toContain('py-4')
+    expect(link).toContain('h-full')
+    expect(link).toContain('p-4')
     expect(link).toContain('focus-visible:ring-2')
   })
 })
