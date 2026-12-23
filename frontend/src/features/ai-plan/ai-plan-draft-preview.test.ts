@@ -418,7 +418,9 @@ describe('AiPlanDraftPreview — 빼기 · 다시 넣기 버튼', () => {
 describe('AiPlanDraftPreview — 줄에는 사진을 두지 않는다', () => {
   it('사진이 있어도 시간 줄에는 그리지 않는다 — 사진은 요약 시트에 있다', () => {
     const html = render({
-      thumbnails: new Map([['212481712381923328', 'https://tong.visitkorea.or.kr/1.jpg']]),
+      thumbnails: new Map([
+        ['212481712381923328', { src: 'https://tong.visitkorea.or.kr/1.jpg', cpyrhtDivCd: null }],
+      ]),
     })
 
     expect(html).not.toContain('<img')

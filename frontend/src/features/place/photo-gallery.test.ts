@@ -379,3 +379,19 @@ describe('PhotoGallery — 미리보기의 사진 출처 (#1233 D3)', () => {
     expect(markup).toContain(messages.place.photoSource)
   })
 })
+
+describe('PhotoGallery — 변경 금지 사진 (#1544)', () => {
+  it('섞여 있으면 그 장만 전체를 넣고 출처 · 장수 자리를 비운다', () => {
+    const markup = renderToStaticMarkup(
+      createElement(PhotoGallery, {
+        images: [{ ...image(1), cpyrhtDivCd: 'Type3' }, image(2)],
+        title: '장소',
+        layout: 'carousel',
+      }),
+    )
+    const [first, second] = markup.match(/<img[^>]*>/g) ?? []
+
+    expect(first).toContain('object-contain p-1 pb-10')
+    expect(second).toContain('object-cover')
+  })
+})

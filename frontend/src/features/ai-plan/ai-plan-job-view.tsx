@@ -32,6 +32,7 @@ import { formatBudget } from '@/lib/ai-plan/budget'
 import { toAiPlanCommitErrors } from '@/lib/ai-plan/commit-error'
 import { requestNoteOf, snapshotFromConditions } from '@/lib/ai-plan/conditions'
 import { draftLead, tripDates } from '@/lib/ai-plan/draft-lead'
+import type { DraftPhoto } from '@/lib/ai-plan/draft-thumbnail'
 import { defaultPlanTitle } from '@/lib/ai-plan/draft-title'
 import { draftToPlanPayload } from '@/lib/ai-plan/draft-to-plan'
 import {
@@ -536,7 +537,7 @@ function AiPlanCommitContainer({
   stored: AiPlanRequestSnapshot | null
   metaLines: ReadonlyMap<string, string>
   coords: ReadonlyMap<string, LatLng>
-  thumbnails: ReadonlyMap<string, string | null>
+  thumbnails: ReadonlyMap<string, DraftPhoto | null>
   delistedPlaceIds: ReadonlySet<string>
 }) {
   const router = useRouter()

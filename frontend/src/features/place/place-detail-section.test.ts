@@ -852,3 +852,32 @@ describe('PlaceDetailSection — 반려견은 야외만 되는 곳 (#1513)', () 
     )
   })
 })
+
+describe('PlaceDetailSection — 변경 금지 사진 (#1544)', () => {
+  const SRC = 'http://tong.visitkorea.or.kr/cms/resource/01/'
+  const photo = (id: number, cpyrhtDivCd: string | null) => ({
+    originImgUrl: `${SRC}${id}.jpg`,
+    smallImageUrl: null,
+    imgName: null,
+    cpyrhtDivCd,
+  })
+  const fits = (place: Partial<PlaceDetail>) =>
+    (render({ place: { ...placeDetail, ...place } }).match(/<img[^>]*>/g) ?? []).map((tag) =>
+      tag.includes('object-contain') ? 'whole' : 'fill',
+    )
+
+  it('장소가 아니라 그 사진의 값으로 정한다', () => {
+    const images = [photo(1, 'Type1'), photo(2, 'Type3'), photo(3, null)]
+
+    expect(fits({ cpyrhtDivCd: 'Type3', images })).toEqual(['fill', 'whole', 'fill'])
+  })
+
+  it.each([
+    ['Type3', 'whole'],
+    ['Type4', 'whole'],
+    ['Type1', 'fill'],
+    [null, 'fill'],
+  ])('사진 목록이 비어 대표 사진을 쓰면 장소의 값(%s)을 쓴다', (cpyrhtDivCd, expected) => {
+    expect(fits({ images: [], firstImage: `${SRC}1.jpg`, cpyrhtDivCd })).toEqual([expected])
+  })
+})

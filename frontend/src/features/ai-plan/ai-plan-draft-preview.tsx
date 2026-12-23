@@ -11,7 +11,7 @@ import {
 } from '@/features/ai-plan/ai-plan-draft-place-sheet'
 import { draftDayCoverage, isVisitDay } from '@/lib/ai-plan/draft-days'
 import { draftItemDistances } from '@/lib/ai-plan/draft-distance'
-import { draftItemThumbnail } from '@/lib/ai-plan/draft-thumbnail'
+import { draftItemThumbnail, type DraftPhoto } from '@/lib/ai-plan/draft-thumbnail'
 import { draftDayPreviewTimes } from '@/lib/ai-plan/draft-to-plan'
 import type { LatLng } from '@/lib/geo/coord'
 import { messages } from '@/lib/messages'
@@ -36,7 +36,7 @@ export type AiPlanDraftPreviewProps = {
    * `placeId` → 썸네일 src. 같은 보강 결과에서 나온다 (#1127). **`null` 은 사진 없음(확정),
    * 키가 없으면 보강 중이다** — 행이 둘을 다르게 그린다 (`lib/ai-plan/draft-thumbnail.ts`).
    */
-  thumbnails: ReadonlyMap<string, string | null>
+  thumbnails: ReadonlyMap<string, DraftPhoto | null>
   /**
    * 담을 수 없는 `placeId` — `PLAN_004` 원인 후보. 상세 응답의 `delisted: true`(200)와
    * 병합(404)이 함께 들어 있다 (#146)
