@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 
 import { EmergencyFilterChips } from '@/features/emergency/emergency-filter-chips'
+import { EmergencySource } from '@/features/emergency/emergency-section'
 import {
   countsAreComplete,
   facilityCounts,
@@ -25,6 +26,10 @@ function render(result: NearbyFacilityResult | null, overrides: Partial<Props> =
     onFiltersChange: () => undefined,
     radius: RADIUS_OPTIONS[0],
     onRadiusChange: () => undefined,
+    regionCode: null,
+    onRegionChange: () => undefined,
+    basisLabel: '현재 위치',
+    regionNoneLabel: messages.emergency.regionNoneCurrent,
     counts: facilityCounts(result?.facilities ?? []),
     showCounts: result !== null && countsAreComplete(result),
     ...overrides,
@@ -80,19 +85,21 @@ describe('EmergencyFilterChips — 개수', () => {
   })
 
   /*
-    **켰을 때가 아니라 늘 선다** (#654 E-3). `24시간 1` 이 "제주에 한 곳뿐" 으로 읽히는
-    오해는 칩을 켜기 전에 이미 자리를 잡는다 — 숫자가 보이는 내내 한계도 보여야 한다.
+    `24시간 1` 은 "제주에 한 곳뿐" 으로 읽힌다. 한계 문장은 칩 줄이 아니라 화면 아랫줄
+    (`EmergencySource`)이 갖는다 — 칩을 켜지 않아도 늘 선다 (#654 E-3).
   */
-  it('24시간 개수 옆에 데이터 한계를 늘 적는다 (백엔드 스키마 지침)', () => {
-    expect(render(ONE)).toContain(open24Note(1, true))
-    expect(render(ONE, { filters: { ...DEFAULT_FACILITY_FILTERS, open24Only: true } })).toContain(
-      open24Note(1, true),
+  it('24시간 데이터 한계는 화면 아랫줄이 개수와 함께 적는다', () => {
+    const note = renderToStaticMarkup(
+      createElement(EmergencySource, { providerName: '출처', open24Note: open24Note(1, true) }),
     )
+
+    expect(note).toContain(open24Note(1, true))
   })
 
   /** 잘린 목록에서는 칩이 숫자를 빼므로 이 줄도 숫자를 뺀다 — 한쪽만 말하면 서로를 부정한다 */
   it('개수를 쓸 수 없으면 한계도 숫자 없이 말한다', () => {
-    expect(render(null)).toContain(messages.emergency.open24NoteUnknown)
+    expect(open24Note(1, false)).toBe(messages.emergency.open24NoteUnknown)
+    expect(render(null)).not.toContain(`${messages.emergency.open24} 0`)
   })
 })
 
@@ -129,147 +136,106 @@ describe('EmergencyFilterChips — 유형 칩 라벨 (#205)', () => {
   })
 })
 
-/*
-  **3층 표면** (`DESIGN.md §0`, #460). 칩은 목록을 좁히는 도구라 카드 밖이다 — 그래서 인셋은
-  담는 곳이 정한다: 목록 갈래는 `SurfaceStack` 안이라 `card`, 지도 SDK 폴백은 카드도 스택도
-  없어 `main`.
-*/
-describe('EmergencyFilterChips — 인셋 (#460)', () => {
-  it('기본은 card(16/20) — 768 에서 스택 24 + 20 = 44, 카드 제목 45 와 1px 차이다', () => {
-    const markup = render(ONE)
-
-    expect(markup).toContain('px-4 md:px-5')
-    expect(markup).not.toContain('md:px-10')
-  })
-
-  it('inset="main" 이면 페이지 값 40 — 폴백의 안내 줄과 같은 축', () => {
-    const markup = render(ONE, { inset: 'main' })
-
-    expect(markup).toContain('px-4 md:px-10')
-    expect(markup).not.toContain('md:px-5')
-  })
-
-  /* `lg:hidden` 은 호출부가 건다 — 폴백은 레일이 없어 데스크톱에서도 칩이 남아야 한다 */
+describe('EmergencyFilterChips — 배치', () => {
+  /* 칩은 모든 폭에 선다 — 데스크톱에서 숨기는 클래스를 스스로 걸지 않는다 */
   it('스스로 lg:hidden 을 걸지 않고 className 을 그대로 받는다', () => {
     expect(render(ONE)).not.toContain('lg:hidden')
-    expect(render(ONE, { className: 'lg:hidden' })).toContain('lg:hidden')
-  })
-
-  /* 선은 `className` 이 아니라 `divider` 로 — className 은 배치 유틸리티만 (component-guide §3) */
-  it('기본은 배경도 선도 없고, divider 를 켜면 아래 1px 선을 스스로 긋는다', () => {
-    const plain = render(ONE)
-    const plainWrapper = plain.slice(0, plain.indexOf('>'))
-
-    expect(plainWrapper).not.toContain('bg-')
-    expect(plainWrapper).not.toContain('border-')
-
-    const divided = render(ONE, { divider: true })
-    expect(divided.slice(0, divided.indexOf('>'))).toContain('border-border border-b')
+    const custom = render(ONE, { className: 'mt-2' })
+    expect(custom.slice(0, custom.indexOf('>'))).toContain('mt-2')
   })
 })
 
 /*
-  **#537 — 두 축이 생김새로 갈린다.**
-
-  예전에는 칩 다섯 개가 두 줄이었다. 윗줄(전체·병원·약국)은 **택일**, 아랫줄(24시간·지금
-  진료중)은 **다중**인데 컨트롤이 똑같아, 사용자가 병원과 약국을 함께 켤 수 있다고 기대했다.
-  `components/chip.tsx` 가 "축의 성격이 컨트롤 종류를 정한다" 고 적은 규칙을 화면 층에서
-  한 번 더 적용한 것이다.
-*/
+ **#537 — 두 축이 생김새로 갈린다.** 유형(택일)은 탭 한 줄, 조건(다중)은 칩 한 줄이다.
+ */
 describe('EmergencyFilterChips — 축 분리 (#537)', () => {
-  it('택일 축은 radiogroup 한 덩어리다 — 칩이 아니다', () => {
+  const typeGroup = (markup: string) => {
+    const start = markup.indexOf('role="radiogroup"')
+    expect(start).toBeGreaterThan(-1)
+    return markup.slice(start, markup.indexOf('</div>', start))
+  }
+
+  it('택일 축은 radiogroup 한 덩어리다 — 토글이 아니다', () => {
     const markup = render(ONE)
 
     expect(markup).toContain(`role="radiogroup" aria-label="${messages.emergency.typeGroupLabel}"`)
-    // 택일 칸은 radio 셋 — 전체 · 병원 · 약국
-    expect(markup.match(/role="radio"/g)?.length).toBe(3)
-    // 택일 축이 토글로 새지 않는다. 다중 축(24시간 · 진료중) 둘만 aria-pressed 다
-    expect(markup.match(/aria-pressed=/g)?.length).toBe(2)
+    // 택일 칸은 radio 셋 — 병원 · 약국 · 전체
+    expect(typeGroup(markup).match(/role="radio"/g)?.length).toBe(3)
+    expect(typeGroup(markup)).not.toContain('aria-pressed')
+    // 다중 축(진료중 · 24시간)과 둘을 함께 끄는 `전체` 만 aria-pressed 다
+    expect(markup.match(/aria-pressed=/g)?.length).toBe(3)
   })
 
-  /* 폭이 라벨 길이를 따라가면 택일 축에서 특정 값이 시각적으로 우대된다 */
-  it('세그먼트가 전폭이고 칸이 균등하다', () => {
-    const markup = render(ONE)
-    const group = markup.slice(markup.indexOf('role="radiogroup"'))
+  it('고른 유형만 checked 이고 탭 정지가 하나다', () => {
+    const group = typeGroup(render(ONE))
 
-    expect(group.slice(0, group.indexOf('>'))).toContain('w-full')
-    expect(group.match(/flex-1/g)?.length).toBe(3)
+    expect(group.match(/aria-checked="true"/g)?.length).toBe(1)
+    expect(group.match(/tabindex="0"/gi)?.length).toBe(1)
+    expect(group.match(/tabindex="-1"/gi)?.length).toBe(2)
   })
 
-  /*
-    **반경이 모바일에 올라왔다.** 이전에는 목록에서 반경을 바꾸려면 지도 갈래로 갔다 와야
-    했다 — 0건 화면의 "더 넓게 찾기" 뿐이라 결과가 있는데 부족한 사용자는 넓힐 수 없었다.
-  */
-  it('반경 축이 다중 선택 줄에 칩으로 선다', () => {
-    const markup = render(ONE, { radius: RADIUS_OPTIONS[0] })
-
-    expect(markup).toContain(
+  it('반경 축이 조건 줄에 칩으로 선다', () => {
+    expect(render(ONE, { radius: RADIUS_OPTIONS[0] })).toContain(
       messages.emergency.radiusLabel.replace('{radius}', formatDistance(RADIUS_OPTIONS[0])),
     )
   })
 
-  /*
-    **반경은 필터가 아니라 조회 파라미터다.** 기본값이 아니면 사용자가 손댄 축이라 tint 가
-    붙는다 — `초기화` 가 이 축을 되돌리지 않는 것과 짝이다.
-  */
-  it('기본 반경이 아니면 칩에 tint 가 붙는다', () => {
-    // 튜플 리터럴 인덱스다 — `length - 1` 은 number 로 넓어져 `| undefined` 가 붙는다
-    const widened = RADIUS_OPTIONS[1]
+  /* 시트를 여는 트리거라 aria-expanded 다 — aria-pressed 면 "이미 적용됨" 으로 들린다 */
+  it('기본 반경이 아니면 칩이 채워진다', () => {
+    const tagOf = (radius: (typeof RADIUS_OPTIONS)[number]) => {
+      const markup = render(ONE, { radius })
+      const at = markup.indexOf(
+        messages.emergency.radiusLabel.replace('{radius}', formatDistance(radius)),
+      )
+      expect(at).toBeGreaterThan(-1)
+      return markup.slice(markup.lastIndexOf('<button', at), at)
+    }
 
-    expect(render(ONE, { radius: widened })).toContain(
-      messages.emergency.radiusLabel.replace('{radius}', formatDistance(widened)),
-    )
-    // 시트를 여는 트리거라 aria-expanded 다 — aria-pressed 면 "이미 적용됨" 으로 들린다
-    expect(render(ONE, { radius: widened })).toContain('aria-expanded="false"')
+    expect(tagOf(RADIUS_OPTIONS[0])).not.toContain('bg-fg ')
+    expect(tagOf(RADIUS_OPTIONS[1])).toContain('bg-fg ')
+    expect(tagOf(RADIUS_OPTIONS[1])).toContain('aria-expanded="false"')
+  })
+
+  /* 지역은 여기서 고른다 — 지금 어디 기준인지 칩이 말한다 */
+  it('기준 칩이 지금 기준을 말하고 시트를 연다', () => {
+    const markup = render(ONE, { basisLabel: '서귀포' })
+    const at = markup.indexOf('서귀포')
+    const tag = markup.slice(markup.lastIndexOf('<button', at), at)
+
+    expect(tag).toContain('aria-expanded="false"')
+    expect(tag).toContain('aria-haspopup="dialog"')
   })
 })
 
-/*
-  **E-3 — 급할 때 필요한 축이 먼저 온다** (#654).
-
-  감사 실측(390)에서 이 줄은 `전체 135 · 병원 50 · 약국 85 / 반경 10.0km · 24시간 1 ·
-  지금 진료중 100` 이었다 — 이 화면을 여는 사람의 과업이 *"지금 갈 수 있는 곳에 전화"*
-  하나인데 그 축이 **여섯 번째**였다.
-
-  **시안(§3 ③)은 `전체` 를 첫 줄에 올려 두었지만 따르지 않았다.** 그러면 택일 축
-  (`전체 · 병원 · 약국`)이 두 줄로 갈라지는데, 그것은 #537 이 칩에서 세그먼트로 올린
-  **한 덩어리**다 — 갈라 두면 사용자는 `전체` 를 진료중·24시간과 함께 켜는 토글로 읽는다.
-  순서만 따르고 묶음은 지킨다.
-*/
-describe('EmergencyFilterChips — 축 순서 (#654 E-3)', () => {
-  const ORDER = ['지금 진료중', '24시간', '전체', '병원', '약국', '반경']
-
-  it('지금 진료중이 첫 컨트롤이고 반경이 마지막이다', () => {
+describe('EmergencyFilterChips — 조건 줄의 순서 (#654 E-3)', () => {
+  it('지금 진료중이 첫 조건 칩이고 반경이 마지막이다', () => {
     const markup = render(ONE)
-    const positions = ORDER.map((label) => markup.indexOf(label))
+    const row = markup.slice(markup.indexOf(`aria-label="${messages.emergency.narrowGroupLabel}"`))
+    const positions = [messages.emergency.openNow, messages.emergency.open24, '반경'].map((label) =>
+      row.indexOf(label),
+    )
 
     expect(positions.some((index) => index < 0)).toBe(false)
     expect(positions).toEqual([...positions].sort((left, right) => left - right))
-  })
-
-  /** 줄 수는 그대로 둘이다 — 급한 화면에서 세로를 더 쓰지 않는다 */
-  it('택일 축은 한 덩어리로 남는다 — 세그먼트를 칩으로 되돌리지 않는다', () => {
-    expect(render(ONE)).toContain('role="radiogroup"')
+    expect(row.indexOf('<button')).toBeLessThan(positions[0]!)
+    expect(row.indexOf('<button', row.indexOf('<button') + 1)).toBeGreaterThan(positions[0]!)
   })
 })
 
-/*
-  #891 2단계 — **잰 화면만 내린다.** 375×812 mock 실측에서 이 화면은 컨트롤 줄이 다섯
-  쌓여 첫 시설 행이 **y=561**(뷰포트의 69%)에서 시작했다. 공개·보호 화면 열여섯 곳 중
-  이 화면 하나만 그랬다 (`/places?view=list` 256 · `/olle` 327 · `/plans` 286).
+describe('EmergencyFilterChips — 초기화', () => {
+  it('기본 조건에서는 없고 조건을 바꾸면 선다', () => {
+    expect(render(ONE)).not.toContain(messages.place.resetFilters)
+    expect(render(ONE, { filters: { ...DEFAULT_FACILITY_FILTERS, openNowOnly: false } })).toContain(
+      messages.place.resetFilters,
+    )
+  })
+})
 
-  **높이만 내렸다.** 검색 입력(폼 컨트롤 높이)과 `내 위치로 가까운 병원 찾기`(화면의 주
-  행동)는 그대로다. 실측 결과 **561 → 537**. 나머지는 구조(줄 수)라 별도 판단이 필요하다.
+describe('EmergencyFilterChips — 누르는 자리', () => {
+  it('조건 칩은 44, 유형 탭은 46 이다', () => {
+    const tags = render(ONE).match(/<button[^>]*>/g) ?? []
 
-  **마크업 전체에 클래스를 단언하지 않는다** — 여는 태그로 범위를 좁힌다.
-*/
-describe('EmergencyFilterChips — 모바일 컨트롤 높이 (#891)', () => {
-  it('조건 칩이 모바일 36 이고 768 이상에서 44 다', () => {
-    const markup = render(ONE)
-    const open = markup.indexOf('<button')
-    const tag = markup.slice(open, markup.indexOf('>', open) + 1)
-
-    expect(tag).toContain('h-9')
-    expect(tag).toContain('md:h-11')
+    expect(tags.length).toBeGreaterThan(3)
+    for (const tag of tags) expect(tag).toMatch(/\bh-11(\.5)?\b/)
   })
 })

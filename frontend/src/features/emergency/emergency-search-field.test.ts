@@ -17,7 +17,7 @@ import { DEFAULT_FACILITY_FILTERS, type FacilityFilters } from '@/types/emergenc
  */
 function render(
   filters: FacilityFilters = DEFAULT_FACILITY_FILTERS,
-  extra: { compact?: boolean; id?: string } = {},
+  extra: { floating?: boolean; id?: string } = {},
 ) {
   return renderToStaticMarkup(
     createElement(EmergencySearchField, { filters, onFiltersChange: vi.fn(), ...extra }),
@@ -59,37 +59,25 @@ describe('EmergencySearchField', () => {
   })
 })
 
-/**
- * 지도 위 오버레이 변형 — 375 실측으로 입력에 173px 밖에 없다
- * (보기 전환 110 · 좌우 여백 16×2 · 아이콘 버튼 44 · 간격 — #1125 에서 토글이 90 → 110 의
- * 글자 버튼이 됐다). 글자 제출 버튼이면 157 로 줄어 placeholder 가 잘리고, **잘린 문구는 짧은
- * 문구보다 나쁘다.** 지금 placeholder(`이름·주소 검색`)는 91px 이라 안쪽 147 에 들어간다.
- */
-describe('EmergencySearchField — compact (지도 오버레이)', () => {
-  it('제출 버튼이 글자 대신 아이콘이고 이름은 그대로 검색이다', () => {
-    const markup = render(DEFAULT_FACILITY_FILTERS, { compact: true })
+/** 지도 위에 뜨는 변형 */
+describe('EmergencySearchField — floating (지도 위)', () => {
+  /* 아직 반영하지 않은 글자가 없으면 버튼을 세우지 않는다 — 엔터(`enterKeyHint`)로 제출한다 */
+  it('반영할 글자가 없으면 제출 버튼이 없고 키보드 검색 키를 부른다', () => {
+    const markup = render({ ...DEFAULT_FACILITY_FILTERS, keyword: '한라' })
 
-    expect(markup).toContain('aria-label="검색"')
-    // 글자 `검색` 버튼은 사라진다 — 라벨은 `aria-label` 로만 남는다
-    expect(markup).not.toContain('>검색</button>')
-    expect(markup).toContain('<svg')
+    expect(markup).not.toContain('<button')
+    expect(markup).toMatch(/enterKeyHint="search"/i)
+    expect(markup).toContain(messages.emergency.searchPlaceholder)
   })
 
-  it('짧은 placeholder 를 쓴다', () => {
-    const markup = render(DEFAULT_FACILITY_FILTERS, { compact: true })
-
-    expect(markup).toContain(messages.emergency.searchPlaceholderShort)
-    expect(markup).not.toContain(messages.emergency.searchPlaceholder)
+  it('지도 위에서만 흰 면과 그림자로 뜬다', () => {
+    expect(render(DEFAULT_FACILITY_FILTERS, { floating: true })).toContain('shadow-md')
+    expect(render()).not.toContain('shadow-md')
   })
 
-  /*
-    같은 줄의 보기 토글·내 위치 버튼이 `shadow-md` 다. `box-shadow` 가 아니라 `drop-shadow`
-    인 것이 핵심 — 배경 없는 `flex gap-2` 폼이라 `shadow-md` 면 입력과 버튼 **사이 틈까지**
-    한 덩어리로 깔린다.
-  */
-  it('지도 위에서 뜨도록 drop-shadow 를 건다 — 카드 안 변형에는 없다', () => {
-    expect(render(DEFAULT_FACILITY_FILTERS, { compact: true })).toContain('drop-shadow')
-    expect(render()).not.toContain('drop-shadow')
+  it('입력 자리는 44px 이상이다', () => {
+    expect(render(DEFAULT_FACILITY_FILTERS, { floating: true })).toContain('h-11')
+    expect(render()).toContain('h-13')
   })
 
   /*

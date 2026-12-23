@@ -8,7 +8,27 @@ import type { FacilityTypeCode } from '@/types/emergency'
  * 어미는 해요체로 통일한다 (DESIGN.md §1).
  */
 export const emergencyMessages = {
-  pageTitle: '병원 · 약국',
+  pageTitle: '병원·약국',
+  /** 화면 제목은 고른 조건을 그대로 읽는다 — `지금 문 연 ` + `동물병원` */
+  titleOpen24: '24시간 여는 ',
+  titleOpenNow: '지금 문 연 ',
+  titleNoun: {
+    ANIMAL_HOSPITAL: '동물병원',
+    ANIMAL_PHARMACY: '동물약국',
+    ALL: '병원·약국',
+  },
+  backHome: '홈으로',
+  viewMap: '지도',
+  viewList: '목록',
+  /** 맨 앞에 크게 세우는 한 곳 */
+  featuredOpen24: '24시간 진료',
+  featuredOpenNow: '지금 진료 중',
+  call: '전화하기',
+  listTitleLate: '늦게까지 여는 {noun}',
+  listTitleNear: '가까운 {noun}',
+  listTitleOther: '{noun} 목록',
+  listNoun: { ANIMAL_HOSPITAL: '병원', ANIMAL_PHARMACY: '약국', ALL: '곳' },
+  listOnlyOne: '이 조건으로는 한 곳만 찾았어요.',
   pageDescription: '반려견이 아플 때 갈 수 있는 제주 동물병원과 동물약국을 찾아보세요.',
 
   // ── 좁히기 ─────────────────────────────────────────────────────────────
@@ -37,7 +57,7 @@ export const emergencyMessages = {
   } satisfies Record<FacilityTypeCode, string>,
   narrowGroupLabel: '영업 조건',
   open24: '24시간',
-  openNow: '지금 진료중',
+  openNow: '지금 진료 중',
 
   /**
    * 시설명 · 주소 검색 (#584).
@@ -46,7 +66,7 @@ export const emergencyMessages = {
    * 이 화면에서는 병원·약국을 "장소" 라고 부르게 된다. 문구만 겹칠 뿐 화자가 다르다.
    */
   searchLabel: '시설 이름·주소로 찾기',
-  searchPlaceholder: '이름이나 주소로 찾기',
+  searchPlaceholder: '시설 이름·주소로 찾기',
   /**
    * 지도 위에 뜨는 검색창용 짧은 placeholder.
    *
@@ -79,7 +99,8 @@ export const emergencyMessages = {
   open24NoteUnknown: '24시간 진료가 확인된 곳은 제주에 몇 곳뿐이에요',
 
   /** `{radius}` 치환. 서버가 준 `radius` 를 그대로 쓴다 */
-  sortNote: '가까운 순 · 반경 {radius}',
+  sortNote: '반경 {radius}, 가까운 순',
+  sortNoteLate: '반경 {radius}, 늦게 닫는 순',
   basisCurrent: '현재 위치 기준',
   /**
    * 재검색으로 기준점을 지도 중심으로 옮겼을 때 (#396).
@@ -104,7 +125,7 @@ export const emergencyMessages = {
   // ── 행 ─────────────────────────────────────────────────────────────────
 
   /** `openNow === true`. 채운 태그 */
-  statusOpen: '진료중',
+  statusOpen: '진료 중',
   /**
    * `openNow === false`. **시점을 말하지 않는다** (#1160) — 개점 전에도 마감 후에도 맞아야 한다.
    * 예전 `영업 종료` 는 개점 전 시설을 "오늘은 끝났다" 로 읽혔다. 다시 여는 시각은 오늘 한 줄
@@ -166,10 +187,8 @@ export const emergencyMessages = {
 
   /** `{name}` 치환 — icon-only 버튼의 접근성 이름 */
   callLabel: '{name} 전화하기',
-  /** 전화 버튼 아이콘 아래 글자 (#1406) — `callLabel` 이 이 낱말을 품는다 */
-  callShort: '전화',
   /** `tel === null`. **버튼을 숨기지 않고 이유와 다음 방법을 준다** */
-  telMissing: '등록된 전화번호가 없어요 — 주소로 위치를 확인해 주세요.',
+  telMissing: '등록된 전화번호가 없어요. 주소로 위치를 확인해 주세요.',
 
   /**
    * `{name}` 치환 — 목록 행의 icon-only 길찾기 버튼 (#537).
@@ -180,13 +199,8 @@ export const emergencyMessages = {
    * 바로 옆 `callLabel` 이 같은 이유로 `{name}` 을 갖는다.
    */
   directionsLabel: '{name} 길찾기',
-  /** 길찾기 버튼 아이콘 아래 글자 (#1406) — 종이비행기 아이콘이 "보내기" 로 읽혔다 */
-  directionsShort: '길찾기',
 
   // ── 지도 ───────────────────────────────────────────────────────────────
-
-  /** `MapSheet` 의 접근성 이름. **`/places` 와 달라야 한다** */
-  sheetLabel: '병원 · 약국 목록',
 
   /**
    * 지도를 반경 밖으로 옮겨 영역 안이 0건일 때.
@@ -202,7 +216,7 @@ export const emergencyMessages = {
   /** 반경 선택 시트의 축 이름 */
   radiusGroupLabel: '검색 반경',
   /** 반경 선택 시트 제목 */
-  radiusSheetTitle: '반경 고르기',
+  radiusSheetTitle: '반경',
 
   // ── 상태 ───────────────────────────────────────────────────────────────
 
@@ -210,10 +224,12 @@ export const emergencyMessages = {
   emptyTitle: '반경 안에 병원·약국이 없어요',
   /** `{radius}` 치환 */
   emptyDescription: '반경 {radius} 안에서 찾지 못했어요. 반경을 넓혀 보세요.',
-  widenRadius: '반경 넓히기',
+  widenRadius: '{radius}로 넓히기',
 
   /** 조건을 켜서 0건이 된 경우 — 아트보드 03 */
   narrowedTitle: '조건에 맞는 곳이 없어요',
+  narrowedTitleOpenNow: '{radius} 안에 문 연 {noun}이 없어요',
+  narrowedDescription: '반경을 넓히면 더 찾을 수 있어요.',
   /**
    * 검색어가 걸린 채 0건일 때 (#584). `{keyword}` 치환.
    *
@@ -224,7 +240,7 @@ export const emergencyMessages = {
    */
   searchNarrowedTitle: '‘{keyword}’ 로 찾은 곳이 없어요',
   /** `{n}` 치환. 끄면 몇 개가 되는지 실제로 세어 말한다 */
-  reliefOpenNow: '“지금 진료중” 끄면 {n}곳',
+  reliefOpenNow: '“지금 진료 중” 끄면 {n}곳',
   reliefOpen24: '“24시간” 끄면 {n}곳',
   /**
    * 유형 칩을 `전체` 로 되돌리는 제안 (#671 F-4).
@@ -236,7 +252,7 @@ export const emergencyMessages = {
    *
    * `시설 유형` 은 화면에 선 칩 묶음의 이름(`typeGroupLabel`)이고 `전체` 는 그 묶음의
    * 첫 칩(`typeAll`)이다 — 버튼이 **눌러서 가 닿을 자리**를 그대로 가리킨다.
-   * 이웃 갈래(`“지금 진료중” 끄면 {n}곳`)가 칩 이름을 따옴표로 들고 오는 것과 같은 결이다.
+   * 이웃 갈래(`“지금 진료 중” 끄면 {n}곳`)가 칩 이름을 따옴표로 들고 오는 것과 같은 결이다.
    */
   reliefType: '시설 유형 전체 보기 {n}곳',
   reliefKeyword: '검색어 지우면 {n}곳',
@@ -267,9 +283,9 @@ export const emergencyMessages = {
    * (지도 보기 375px 시트에서는 그 한 줄이 전화 버튼을 화면 밖으로 미는 원인이었다).
    * 네 갈래를 가르는 이유(권한 · 미지원 · 제주 밖 · 시간 초과)만 여기 남긴다.
    */
-  positionDenied: '위치 권한이 없어 거리를 계산할 수 없어요.',
-  positionTimeout: '위치를 확인하지 못했어요.',
-  positionUnsupported: '이 브라우저에서는 현재 위치를 쓸 수 없어요.',
+  positionDenied: '위치 권한이 없어 {where}에서 찾았어요.',
+  positionTimeout: '위치를 확인하지 못해 {where}에서 찾았어요.',
+  positionUnsupported: '이 브라우저에서는 현재 위치를 쓸 수 없어 {where}에서 찾았어요.',
   /**
    * 좌표는 받았는데 **제주 밖**일 때 (`reason: 'outside'`).
    *
@@ -280,15 +296,7 @@ export const emergencyMessages = {
    * **다시 시도 버튼을 붙이지 않는다** — 서울에서 다시 눌러도 서울이다
    * (`positionUnsupported` 와 같은 판단).
    */
-  positionOutside: '지금 제주 밖에 있어요.',
-  /**
-   * 지도 갈래 패널·시트의 **문장 안 인라인** 다시 시도 (`emergency-map-view.tsx`).
-   *
-   * 목록 갈래는 이것을 쓰지 않는다 — 거기서는 `locateCta` 가 전폭 primary 버튼이다.
-   * 두 자리의 위계가 다르기 때문이다: 지도는 위치가 없어도 마커가 보이지만, 목록은
-   * 위치가 없으면 거리 줄이 통째로 사라진다.
-   */
-  retryPosition: '현재 위치로 다시 찾기',
+  positionOutside: '지금 제주 밖에 있어 {where}에서 찾았어요.',
 
   // ── 위치 폴백 머리 (목록 갈래 · #639) ─────────────────────────────────
 
@@ -301,7 +309,7 @@ export const emergencyMessages = {
    */
   locateCta: '내 위치로 가까운 병원 찾기',
   /** 버튼 아래 caption — 위치를 못 켜는 사람에게 남은 길을 준다 */
-  regionPickHint: '위치를 켤 수 없으면 지역을 골라 주세요',
+  regionPickHint: '지역을 고르면 그곳 기준으로 다시 찾아요.',
   /**
    * `denied` 갈래의 caption — **`regionPickHint` 를 대신한다** (#671 F-6).
    *
@@ -323,7 +331,7 @@ export const emergencyMessages = {
    * `Range.getClientRects().length === 1` · 높이 18(= line-height) 로 **한 줄이다.**
    * 24자로 더 줄이는 대안은 쓰지 않는다 — 회수분은 예상대로다.
    */
-  regionPickHintDenied: '브라우저 설정에서 권한을 켜거나 지역을 골라 주세요',
+  regionPickHintDenied: '브라우저 설정에서 권한을 켜거나 지역을 골라 주세요.',
   /**
    * 권역 세그먼트 라벨 (#639).
    *
@@ -339,6 +347,9 @@ export const emergencyMessages = {
   } satisfies Record<JejuRegionCode, string>,
   /** 세그먼트 `ChipGroup` 의 축 이름 — 없으면 무엇을 고르는 축인지 읽히지 않는다 */
   regionGroupLabel: '기준 지역',
+  regionSheetTitle: '지역',
+  regionNone: '제주 중심',
+  regionNoneCurrent: '현재 위치',
 
   /**
    * 카드 부제 (#639 · #675). `{region}` · `{total}` · `{openNow}` 치환.
@@ -352,7 +363,7 @@ export const emergencyMessages = {
    * 기본값 `subtitleRegionAll`)를 쓴다 — 같은 화면의 두 줄이 "서귀포 기준" /
    * "제주 18곳" 으로 갈리던 자리다 (#675 D16-1 ②).
    */
-  subtitle: '{region} {total}곳 · 지금 진료중 {openNow}곳',
+  subtitle: '{region} {total}곳, 지금 진료 중 {openNow}곳',
   /**
    * 검색 중일 때의 부제 (#675). `{keyword}` · `{total}` · `{openNow}` 치환.
    *
@@ -363,7 +374,7 @@ export const emergencyMessages = {
    * 결과 수(`narrowByKeyword` 를 통과한 배열의 길이)를 쓴다. 따옴표는
    * `searchNarrowedTitle`(`‘{keyword}’ 로 찾은 곳이 없어요`)과 같은 `‘ ’` 다.
    */
-  subtitleKeyword: '‘{keyword}’ {total}곳 · 지금 진료중 {openNow}곳',
+  subtitleKeyword: '‘{keyword}’ {total}곳, 지금 진료 중 {openNow}곳',
   /**
    * 목록이 잘려 진료중 수를 셀 수 없을 때의 부제 (#671 F-2). `{region}` · `{total}` 치환.
    *
@@ -378,7 +389,7 @@ export const emergencyMessages = {
    * **받아 온 목록에서 센** 진료중 수 하나뿐이고, 그 절만 숫자를 뺀다 — 틀린 개수는 없는
    * 개수보다 나쁘다.
    */
-  subtitleUnknown: '{region} {total}곳 · 지금 진료중은 세지 못했어요',
+  subtitleUnknown: '{region} {total}곳, 지금 진료 중은 세지 못했어요',
   /** `subtitle` 의 `{region}` 기본 치환값 — 권역을 고르지 않았을 때 (#675) */
   subtitleRegionAll: '제주',
 

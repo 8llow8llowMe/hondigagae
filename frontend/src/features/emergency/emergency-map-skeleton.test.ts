@@ -15,12 +15,18 @@ describe('EmergencyMapSkeleton', () => {
     expect(markup).not.toContain('w-28')
   })
 
-  it('패널 자신의 16px 한 축이다 — md:/lg: 로 뷰포트 기준 여백을 주지 않는다', () => {
+  it('좌우 여백은 담는 칸이 준다 — 스스로 뷰포트 기준 여백을 갖지 않는다', () => {
     const markup = renderToStaticMarkup(createElement(EmergencyMapSkeleton))
 
-    expect(markup).toContain('px-4')
-    expect(markup).not.toContain('md:px-')
-    expect(markup).not.toContain('lg:px-')
+    expect(markup).not.toMatch(/\bpx-/)
+  })
+
+  it('행 자리는 실제 행처럼 글 오른쪽에 원 버튼 둘이다', () => {
+    const markup = renderToStaticMarkup(createElement(EmergencyMapSkeleton))
+    const rows = markup.match(/<li /g)?.length ?? 0
+
+    expect(rows).toBeGreaterThan(0)
+    expect(markup.match(/size-11\.5 shrink-0 rounded-full/g)).toHaveLength(rows * 2)
   })
 
   it('행 자리(스켈레톤 블록)를 그린다', () => {

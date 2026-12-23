@@ -3,7 +3,7 @@ import type { EmergencyBasis } from '@/features/emergency/resolve-anchor'
 import type { JejuRegionCode } from '@/lib/geo/jeju-regions'
 import { messages } from '@/lib/messages'
 import { fillTemplate } from '@/lib/text/template'
-import type { NearbyFacilityResult } from '@/types/emergency'
+import type { FacilityFilters, NearbyFacilityResult } from '@/types/emergency'
 
 /**
  * 긴급 시설 카드 머리의 문자열 둘 — 기준 줄과 부제.
@@ -33,15 +33,31 @@ export function emergencyBasisLabel(
 ): string {
   if (basis === 'map') return messages.emergency.basisMap
   if (basis === 'current') return messages.emergency.basisCurrent
-
   if (basis === 'region' && regionCode !== null) {
     return messages.emergency.basisRegion.replace(
       '{region}',
       messages.emergency.regionLabel[regionCode],
     )
   }
-
   return messages.emergency.basisJeju
+}
+
+/** 기준 칩에 서는 짧은 이름 — `현재 위치 기준` 에서 `기준` 을 덜어 낸 말이다 */
+export function emergencyBasisPlace(
+  basis: EmergencyBasis,
+  regionCode: JejuRegionCode | null,
+): string {
+  return emergencyBasisLabel(basis, regionCode).replace(/ 기준$/, '')
+}
+
+/** 화면 제목 — 고른 조건을 그대로 읽는다 (`지금 문 연 동물병원`) */
+export function emergencyTitle(filters: FacilityFilters): string {
+  const prefix = filters.open24Only
+    ? messages.emergency.titleOpen24
+    : filters.openNowOnly
+      ? messages.emergency.titleOpenNow
+      : ''
+  return `${prefix}${messages.emergency.titleNoun[filters.type ?? 'ALL']}`
 }
 
 /**
