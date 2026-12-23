@@ -17,9 +17,9 @@ export type PetAvatarSize = 'sm' | 'md' | 'lg' | 'xl' | 'hero'
  * `illustrations/about/` 이 아니다 (§0-5 "사진 자리의 기본값" 예외).
  */
 export const PET_AVATAR_DEFAULT = {
-  src: '/illustrations/pet-avatar-default.svg',
-  width: 1000,
-  height: 1000,
+  src: '/illustrations/dog/face.webp',
+  width: 228,
+  height: 336,
 } as const
 
 /**
@@ -122,7 +122,7 @@ export function PetAvatar({
       aria-hidden
       draggable={false}
       className={cn(
-        'bg-band shrink-0 rounded-full select-none',
+        'bg-avatar shrink-0 rounded-full object-contain object-bottom pt-1 select-none',
         muted && 'opacity-60 grayscale',
         SIZE[size],
         className,

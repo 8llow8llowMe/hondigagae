@@ -94,10 +94,21 @@ export function EmptyState({
     **`justify-between` 을 쓰지 않는다.** 전폭 카드(1440 캡)에서 개가 오른쪽 끝으로 가면 글과
     수백 px 떨어져 무엇을 연기하는지 끊긴다. 글 바로 옆(`gap-6`)이다.
   */
+  // 화면 전체가 비었을 때만 강아지가 선다. 가운데로 모아 다음에 누를 것을 바로 찾게 한다
   return (
-    <div className={cn('flex items-end gap-6', placement, className)}>
-      <div className="flex min-w-0 flex-col items-start gap-2">{body}</div>
-      <StateCharacter pose={character} />
+    <div
+      className={cn(
+        'mx-auto flex max-w-md flex-col items-center gap-2 text-center break-keep md:py-16',
+        placement,
+        className,
+      )}
+    >
+      <StateCharacter pose={character} className="mb-4" />
+      <Heading className="text-display text-fg font-bold tracking-tight">{title}</Heading>
+      {description !== undefined && (
+        <p className="text-body-1 text-fg-muted font-normal">{description}</p>
+      )}
+      {action !== undefined && <div className="mt-5 [&>div]:justify-center">{action}</div>}
     </div>
   )
 }

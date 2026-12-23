@@ -39,7 +39,7 @@ export type FormFailureProps = {
    * 일시 장애 제목의 heading 레벨 — **제목을 가진 `Surface` 안이면 `3`** 이다 (#1101 · #456①).
    *
    * 인증 폼은 화면 `h1` 바로 아래라 기본값 `2` 다. 반려견 폼은 등록 · 수정 둘 다
-   * `<Surface lead title=...>` 의 `h2` 안이라 `3` 을 준다 — 카드 내용의 제목이 카드 자신의
+   * `<Surface title=...>` 의 `h2` 안이라 `3` 을 준다 — 카드 내용의 제목이 카드 자신의
    * 제목과 형제가 되면 안 된다. 값과 이유의 정본은 `ErrorState.headingLevel` 이다.
    */
   headingLevel?: 2 | 3

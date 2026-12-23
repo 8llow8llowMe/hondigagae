@@ -240,7 +240,7 @@ export function Calendar({
                 // 고른 것인지가 먼저 읽혀야 한다
                 inRange && !selected && 'bg-band',
                 selected
-                  ? 'bg-brand-600 text-fg-inverse rounded-md font-bold'
+                  ? 'bg-fg text-fg-inverse rounded-md font-bold'
                   : cell.inMonth
                     ? 'text-fg hover:bg-band font-medium'
                     : 'text-fg-subtle hover:bg-band',
@@ -255,7 +255,7 @@ export function Calendar({
                   aria-hidden
                   className={cn(
                     'absolute bottom-1 size-1 rounded-full',
-                    selected ? 'bg-fg-inverse' : 'bg-brand-600',
+                    selected ? 'bg-fg-inverse' : 'bg-fg',
                   )}
                 />
               )}

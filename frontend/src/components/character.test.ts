@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
 import { Banner } from '@/components/banner'
-import { CHARACTER, type StateCharacterPose } from '@/components/character'
+import { type StateCharacterPose } from '@/components/character'
 import { EmptyState } from '@/components/empty-state'
 import { openingTags, readSourceWithoutComments } from '@/test/source'
 
@@ -20,37 +20,41 @@ import { openingTags, readSourceWithoutComments } from '@/test/source'
  * 깨지고, 목록에서 빠진 자리가 생겨도 깨진다.
  */
 const ALLOWED: Record<string, StateCharacterPose[]> = {
-  // A — 전역 404 · AI 생성 중 · 반려견 없음 · 첫 일정 없음 · 공유 링크
+  // 화면 전체가 실패한 자리 (`ErrorState full`) · 루트 오류 · 전역 404
+  'src/components/error-state.tsx': ['sitLookup'],
+  'app/error.tsx': ['sitLookup'],
   'app/not-found.tsx': ['sitLookup'],
-  'src/features/ai-plan/ai-plan-progress.tsx': ['leash'],
+  // 비어 있다 — 반려견 · 일정 · 저장한 곳
   'src/features/pet/pet-list-section.tsx': ['sitFront'],
   'src/features/plan/plan-list-section.tsx': ['sitFront', 'leash'],
   'src/features/ai-plan/ai-plan-create-view.tsx': ['sitFront'],
+  'src/features/favorite/favorite-list-section.tsx': ['stand'],
+  // 찾는 것이 없다 · 만료 · 소셜 로그인 실패
   'src/features/plan/shared-plan-expired.tsx': ['sitLookup'],
   'src/features/plan/shared-plan-not-found.tsx': ['sitLookup'],
-  // B — 인증 폼 카드 옆 · 저장한 곳 없음 · 세그먼트 404 · AI 취소
-  // (홈 올레 배너의 `leash` 는 #1356 에서 배너가 바로가기 칸이 되며 걷혔다)
-  'src/features/auth/auth-card-dog.tsx': ['sitFront'],
-  'src/features/favorite/favorite-list-section.tsx': ['stand'],
+  'src/features/auth/oauth-callback-view.tsx': ['sitLookup', 'sitLookup'],
   'app/(main)/places/[placeId]/not-found.tsx': ['sitLookup'],
   'app/(main)/plans/[planId]/not-found.tsx': ['sitLookup'],
   'app/(main)/pets/[petId]/not-found.tsx': ['sitLookup'],
   'src/features/walk-course/walk-course-detail-section.tsx': ['sitLookup'],
-  'src/features/ai-plan/ai-plan-canceled.tsx': ['stand'],
+  'src/features/ai-plan/ai-plan-job-view.tsx': ['sitLookup', 'sitLookup'],
+  'src/features/place/place-detail-section.tsx': ['sitLookup', 'sitLookup'],
+  'src/features/plan/plan-briefing-view.tsx': ['sitLookup'],
+  'src/features/plan/plan-day-regenerate-view.tsx': ['sitLookup', 'sitLookup', 'sitLookup'],
 }
 
 /** 자세를 식으로 넘겨 받아 그리기만 하는 배관 — 자리가 아니다 */
 const PLUMBING = ['src/components/empty-state.tsx', 'src/components/banner.tsx']
 
 /**
- * 인증 카드 옆 개(`AuthCardDog`)가 서는 페이지 — **폼 화면 넷이다.** 셸(`layout.tsx`)에 두면
- * 같은 그룹의 OAuth 콜백(교환 중 · 실패 상태 화면)에도 서므로 페이지마다 부른다.
+ * `<Dog>` 를 직접 세우는 곳 (4차, §0-5) — 홈 첫 화면 · 로그인 · 소개 · AI 작업 장면. 나머지는 `StateCharacter` 를 거친다.
  */
-const AUTH_CARD_DOG_PAGES = [
+const DIRECT_DOG = [
   'app/(auth)/login/page.tsx',
-  'app/(auth)/password/reset/page.tsx',
-  'app/(auth)/signup/page.tsx',
-  'app/(auth)/signup/social/[provider]/page.tsx',
+  'src/components/character.tsx',
+  'src/features/about/about-view.tsx',
+  'src/features/ai-plan/ai-plan-job-frame.tsx',
+  'src/features/home/home-hero.tsx',
 ]
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url))
@@ -107,11 +111,26 @@ describe('캐릭터 — 허용 자리 (DESIGN.md §0-5)', () => {
     expect([...new Set(dynamic)].sort()).toEqual([...PLUMBING].sort())
   })
 
-  it('인증 카드 옆 개는 폼 화면 넷에만 선다 — 셸 · OAuth 콜백에는 없다', () => {
-    const pages = sourceFiles.filter((file) =>
-      /<AuthCardDog\b/.test(readSourceWithoutComments(file)),
-    )
-    expect(pages.sort()).toEqual([...AUTH_CARD_DOG_PAGES].sort())
+  it('3D 강아지를 직접 세우는 곳은 홈 · 로그인 · 소개 · AI 작업 · 공용 모듈뿐이다 — 병원 · 지도에 없다', () => {
+    const direct = sourceFiles.filter((file) => /<Dog\b/.test(readSourceWithoutComments(file)))
+
+    expect(direct.sort()).toEqual([...DIRECT_DOG].sort())
+  })
+
+  /*
+    `ErrorState full` 은 강아지를 세운다. 병원·약국은 급한 순간이라 들이지 않는다 (§0-5) —
+    호출부에는 `character` 가 적히지 않아 위 표로는 잡히지 않는다.
+  */
+  it('병원·약국 화면은 전체 오류(full)로도 강아지를 세우지 않는다', () => {
+    const offenders = sourceFiles
+      .filter((file) => file.includes('emergency'))
+      .filter((file) =>
+        openingTags(readSourceWithoutComments(file), /<ErrorState\b/g).some((tag) =>
+          /\sfull\b(?!=\{false\})/.test(tag),
+        ),
+      )
+
+    expect(offenders).toEqual([])
   })
 
   it('CharacterImage 를 직접 쓰는 곳은 공용 모듈과 /about 뿐이다', () => {
@@ -132,11 +151,9 @@ describe('캐릭터 — 허용 자리 (DESIGN.md §0-5)', () => {
   })
 })
 
-/** 캐릭터 `img` — `next/image` 가 감싼 URL 을 풀어 본다 (테스트 환경은 `unoptimized` 가 꺼져 있다) */
+/** 캐릭터 `img` — 3D 강아지의 정지 그림 (첫 렌더는 늘 정지다) */
 const characterImages = (html: string) =>
-  (html.match(/<img [^>]*>/g) ?? [])
-    .map((tag) => decodeURIComponent(tag))
-    .filter((tag) => tag.includes('/illustrations/about/'))
+  (html.match(/<img [^>]*>/g) ?? []).filter((tag) => tag.includes('/illustrations/dog/'))
 
 /** `data-character` 래퍼의 여는 태그 */
 const wrapper = (html: string) => html.match(/<span [^>]*data-character="[^"]*"[^>]*>/)?.[0] ?? ''
@@ -154,18 +171,31 @@ describe('EmptyState — character 슬롯', () => {
     const html = renderToStaticMarkup(createElement(EmptyState, { ...base, character: 'stand' }))
     const images = characterImages(html)
     expect(images).toHaveLength(1)
-    expect(images[0]).toContain(CHARACTER.stand.src)
+    expect(images[0]).toContain('/illustrations/dog/idle-still.webp')
     expect(images[0]).toContain('alt=""')
     expect(wrapper(html)).toContain('aria-hidden="true"')
     expect(wrapper(html)).toContain('data-character="stand"')
   })
 
-  it('글 묶음이 먼저, 개가 뒤다 — 제목이 왼쪽 기준선에 남는다', () => {
+  it('상태 화면은 가운데로 모은다 — 개 · 제목 · 설명 순서 (§0-5)', () => {
     const html = renderToStaticMarkup(createElement(EmptyState, { ...base, character: 'stand' }))
-    expect(html.indexOf(base.title)).toBeLessThan(html.indexOf('data-character'))
-    // 가운데로 모으거나 양 끝으로 벌리지 않는다
-    expect(html).not.toMatch(/justify-(?:center|between)/)
-    expect(html).not.toContain('text-center')
+
+    expect(html.indexOf('data-character')).toBeLessThan(html.indexOf(base.title))
+    expect(html.indexOf(base.title)).toBeLessThan(html.indexOf(base.description))
+    expect(html).toContain('items-center')
+    expect(html).toContain('text-center')
+    expect(html).toMatch(/<h2 class="text-display[^"]*">/)
+  })
+
+  it.each([
+    ['sitLookup', 'tilt'],
+    ['sitFront', 'sit'],
+    ['stand', 'idle'],
+    ['leash', 'walk'],
+  ] as const)('%s 자리에는 %s 자세가 선다', (character, pose) => {
+    const html = renderToStaticMarkup(createElement(EmptyState, { ...base, character }))
+
+    expect(characterImages(html)[0]).toContain(`/illustrations/dog/${pose}-still.webp`)
   })
 
   it('래퍼에 등급 색 · danger 가 없다', () => {
@@ -200,7 +230,7 @@ describe('Banner — character 슬롯', () => {
     const html = renderToStaticMarkup(createElement(Banner, { ...base, character: 'leash' }))
     expect(wrapper(html)).toMatch(/-mb-4/)
     expect(wrapper(html)).toMatch(/self-end/)
-    expect(wrapper(html)).toMatch(/\bh-16\b/)
+    expect(characterImages(html)[0]).toMatch(/\bh-16\b/)
   })
 
   /*

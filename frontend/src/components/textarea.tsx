@@ -54,7 +54,7 @@ export function Textarea({
       aria-invalid={invalid ? true : undefined}
       aria-describedby={describedBy}
       className={cn(
-        'text-body-1 min-h-11 w-full rounded-md border px-3 py-2',
+        'text-body-1 min-h-13 w-full rounded-md border px-4 py-3 font-normal',
         'placeholder:text-fg-subtle',
         'focus-visible:ring-1 focus-visible:ring-offset-0 focus-visible:outline-none',
         'disabled:cursor-not-allowed disabled:opacity-50',

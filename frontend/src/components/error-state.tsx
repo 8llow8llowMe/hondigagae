@@ -2,7 +2,8 @@
 
 import type { ReactNode } from 'react'
 
-import { Button } from '@/components/button'
+import { Button, ButtonLink } from '@/components/button'
+import { EmptyState } from '@/components/empty-state'
 import { useOnline } from '@/lib/hooks/use-online'
 import { messages } from '@/lib/messages'
 import { type StatePlacement, statePlacementClass } from '@/lib/ui/inset'
@@ -42,6 +43,11 @@ export type ErrorStateProps = StatePlacement & {
    * 하므로 넘기지 않는다 — 출구가 둘이면 재시도가 덜 눌린다.
    */
   action?: ReactNode
+  /**
+   * 화면 하나가 통째로 실패했을 때만 켠다. 강아지와 함께 가운데 서고 `다시 시도` 와 `홈으로` 를 낸다.
+   * 화면의 한 구획만 실패했으면 끄고 그 자리에 왼쪽 정렬로 둔다.
+   */
+  full?: boolean
   className?: string
 }
 
@@ -76,9 +82,36 @@ export function ErrorStateView({
   flush,
   headingLevel = 2,
   action,
+  full = false,
   className,
   offline,
 }: ErrorStateProps & { offline: boolean }) {
+  if (full) {
+    return (
+      <EmptyState
+        {...(inset !== undefined ? { inset } : { flush: true as const })}
+        className={cn('py-16', className)}
+        headingLevel={headingLevel}
+        character="sitLookup"
+        title={offline ? messages.common.offlineTitle : title}
+        description={offline ? messages.common.offlineDescription : description}
+        action={
+          <div className="flex flex-wrap gap-2">
+            {!offline && (
+              <Button size="lg" onClick={onRetry}>
+                {retryLabel}
+              </Button>
+            )}
+            {action}
+            <ButtonLink href="/" variant="secondary" size="lg">
+              {messages.common.notFoundHomeAction}
+            </ButtonLink>
+          </div>
+        }
+      />
+    )
+  }
+
   const Heading = `h${headingLevel}` as const
 
   return (

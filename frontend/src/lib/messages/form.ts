@@ -8,6 +8,8 @@ import { formatRemaining, formatWait } from '@/lib/format/wait'
  * 서버가 내려준 문구는 여기에 넣지 않는다. 그대로 렌더한다.
  */
 export const formMessages = {
+  requiredMark: '필수',
+
   // AUTH_101 / MEMBER_101
   emailRequired: '이메일은 필수입니다.',
   // AUTH_102 / MEMBER_102
@@ -46,7 +48,7 @@ export const formMessages = {
 
     틀리면 이 줄 대신 오류가 선다 (`Field` 는 hint 와 error 를 함께 그리지 않는다).
   */
-  passwordRule: '8~20자, 영문 · 숫자 · 특수문자 각 1자 이상',
+  passwordRule: '8~20자, 영문·숫자·특수문자 각 1자 이상',
 
   /** 응답 형태를 해석하지 못했을 때의 최후 문구 */
   submitFailed: '요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.',
@@ -97,6 +99,7 @@ export const authMessages = {
   */
   loginDivider: '또는 이메일로 로그인',
   // 락업 아래 한 줄. 소개 화면 히어로(`about.ts` `heading`)와 같은 말이다 — 서비스 이름 하나만 다르게 부르지 않는다
+  backHome: '홈으로',
   loginTagline: '반려견과 함께하는 제주 여행',
   /*
     "이메일이 기억나지 않나요?" 안내 시트 (#1283 F1). **아이디 찾기 화면이 아니다** — 아이디가 곧

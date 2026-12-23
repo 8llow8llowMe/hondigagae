@@ -231,8 +231,6 @@ describe('토큰 사용 — 표면 규칙 (DESIGN.md §0 · 3a)', () => {
       // 긴급 시설 지도 보기 — `place-map-view.tsx` 와 같은 구조다(#353) - 지도가
       // 바탕이고 왼쪽 도킹 패널 · 손잡이가 그 위에 얹힌다 (#1232 D10)
       'src/features/emergency/emergency-map-view.tsx',
-      // 지도 아일랜드 헤더 (#1287 · #1300) — 흰 띠 대신 지도 위에 뜨는 알약이다. 다른 지도 위 컨트롤과 같은 그림자
-      'src/features/nav/island-header.tsx',
       // 지도 우상단에 얹히는 현재 위치 버튼 — 보기 전환 토글과 같은 스택에 뜬다
       'src/features/map/map-locate-button.tsx',
       // 지도 우측 아이콘 묶음 카드 (#1300) — 병원·약국 층 · 내 위치 칸을 담고 지도 위에 뜬다
@@ -251,6 +249,10 @@ describe('토큰 사용 — 표면 규칙 (DESIGN.md §0 · 3a)', () => {
       // 갤러리 캐러셀의 이전/다음 원형 버튼 (#1233) — 사진 위에 `absolute` 로 뜬다. 밝은 사진
       // 위에서 흰 원의 경계가 사라져 그림자로 되찾는다. 갤러리 타일 자체에는 그림자가 없다
       'src/features/place/photo-gallery.tsx',
+      // 지도 위에 뜨는 검색칸 — `floating` 일 때만 그림자를 갖는다
+      'src/features/emergency/emergency-search-field.tsx',
+      // 사진 전체 보기 다이얼로그 — 화면 위에 뜨는 모달 면이다
+      'src/features/place/photo-viewer.tsx',
     ]
 
     const found = FILES.filter(({ path }) => !FLOATING.includes(path.replace(/\\/g, '/'))).flatMap(
@@ -267,12 +269,9 @@ describe('토큰 사용 — 표면 규칙 (DESIGN.md §0 · 3a)', () => {
     #1232 — 도킹 스택의 그림자는 `clip-path` 음수 때문에 이름 있는 클래스(`.map-dock-shadow`)라 위
     `shadow-(md|lg)` 리터럴 검사에 걸리지 않는다. 쓰는 곳을 두 지도 보기(`/places` · `/emergency`, D10)와 그 골격으로 따로 묶는다.
   */
-  it('도킹 스택 그림자는 지도 보기 두 화면과 그 골격만 쓴다', () => {
-    const OWNERS = [
-      'src/features/emergency/emergency-map-view.tsx',
-      'src/features/place/place-map-skeleton.tsx',
-      'src/features/place/place-map-view.tsx',
-    ]
+  it('도킹 스택 그림자는 장소 지도 보기만 쓴다', () => {
+    // 병원·약국 지도는 패널을 그림자 대신 1px 선(`border-r`)으로 가른다
+    const OWNERS = ['src/features/place/place-map-view.tsx']
     const users = FILES.filter(({ text }) => /\bmap-dock-shadow\b/.test(text))
       .map(({ path }) => path.replace(/\\/g, '/'))
       .filter((path) => !path.endsWith('.test.ts'))
@@ -405,13 +404,13 @@ describe('토큰 사용 — --brand-500 위에 글자를 얹지 않는다 (이�
 /**
  * 스페이싱 스케일 — `DESIGN.md` §4 (#306).
  *
- * `4 · 6 · 8 · 12 · 16 · 20 · 24 · 32 · 40 · 48 · 64`. 문서는 *"스케일 밖 값을 쓰지 않는다"*
+ * `4 · 6 · 8 · 12 · 16 · 20 · 24 · 32 · 40 · 44 · 48 · 56 · 64`. 문서는 *"스케일 밖 값을 쓰지 않는다"*
  * 고 적어 두었는데 **어긋나도 아무것도 실패하지 않았다.** lint 는 못 잡는다 — `py-3.5` 는
  * arbitrary value(`p-[14px]`)가 아니라 문법상 멀쩡한 Tailwind 클래스다.
  *
  * `0` 은 스케일 밖이 아니라 **간격 없음**이라 함께 허용한다.
  */
-const SPACING_SCALE_PX = [0, 4, 6, 8, 12, 16, 20, 24, 32, 40, 48, 64]
+const SPACING_SCALE_PX = [0, 4, 6, 8, 12, 16, 20, 24, 32, 40, 44, 48, 56, 64]
 
 /**
  * 간격 유틸리티만 본다 — margin · padding · gap · space.
@@ -434,10 +433,10 @@ const SPACING_UTILITY = /^-?(?:[mp][trblxyse]?|gap(?:-[xy])?|space-[xy])-([0-9]+
  * 통과하는구나" 로 읽는다.
  */
 /**
- * **스케일 밖 스페이싱의 허용 목록 — 지금은 비어 있다** (#335).
+ * **스케일 밖 스페이싱의 허용 목록 — 홈 강아지 자리 하나뿐이다.**
  *
- * `DESIGN.md` §4 의 스케일(4 · 6 · 8 · 12 · 16 · 20 · 24 · 32 · 40 · 48 · 64) 밖 값을
- * 예외로 남겨 둘 때만 항목이 생긴다. **비어 있는 것이 정상 상태다** — 항목을 더하려면
+ * `DESIGN.md` §4 의 스케일(4 · 6 · 8 · 12 · 16 · 20 · 24 · 32 · 40 · 44 · 48 · 56 · 64) 밖 값을
+ * 예외로 남겨 둘 때만 항목이 생긴다. 항목을 더하려면
  * 그것이 왜 스케일 밖에 있어야 하는지가 여기 적혀야 하고, 그 설명을 쓸 수 없으면
  * 스케일 안 값으로 고치는 것이 답이다.
  *
@@ -445,7 +444,11 @@ const SPACING_UTILITY = /^-?(?:[mp][trblxyse]?|gap(?:-[xy])?|space-[xy])-([0-9]+
  * 내려 비웠다. 아트보드가 10px 을 줬지만 **정본은 §4** 라는 판단이다 —
  * `ai-plan-create-form.tsx` 의 예산 블록 주석에 근거가 있다.
  */
-const SPACING_BASELINE: Record<string, number> = {}
+const SPACING_BASELINE: Record<string, number> = {
+  // 홈 첫 문장이 강아지와 겹치지 않게 비우는 자리다. 간격이 아니라 강아지의 폭(80 · 112)이다
+  'pe-28': 3,
+  'pe-20': 1,
+}
 
 function spacingUsage(): { counts: Record<string, number>; places: string[] } {
   const counts: Record<string, number> = {}
@@ -553,6 +556,8 @@ const TEXT_LAYOUT_UTILITIES = [
   'pretty',
   'ellipsis',
   'clip',
+  // 색을 물려받는 CSS 키워드 — 죽은 클래스가 아니다
+  'inherit',
 ]
 
 function definedTextNames(): Set<string> {

@@ -1,4 +1,5 @@
 import { fieldErrorId } from '@/components/field'
+import { messages } from '@/lib/messages'
 import { cn } from '@/lib/utils/cn'
 
 export type RadioOption<T extends string> = {
@@ -86,11 +87,11 @@ export function RadioGroup<T extends string>({
       aria-invalid={invalid ? true : undefined}
       aria-describedby={invalid ? fieldErrorId(id) : undefined}
     >
-      <legend className="text-body-2 text-fg mb-1 font-medium">
+      <legend className="text-body-2 text-fg mb-1 font-semibold">
         {label}
         {required && (
-          <span aria-hidden="true" className="text-danger-500 ml-1">
-            *
+          <span aria-hidden="true" className="text-caption text-fg-muted ml-1 font-normal">
+            {messages.form.requiredMark}
           </span>
         )}
       </legend>
@@ -100,7 +101,7 @@ export function RadioGroup<T extends string>({
         길이가 폭을 갈라(활동량은 24자, 사회성은 9자) 같은 질문의 선택지가 서로 다른
         크기로 선다. 고르는 것은 라벨이지 설명 길이가 아니다.
       */}
-      <div className={cn(grid ? 'grid grid-cols-3 gap-2' : 'flex flex-col gap-2')}>
+      <div className={cn(grid ? 'grid gap-2 md:grid-cols-3' : 'flex flex-col gap-2')}>
         {options.map((option) => {
           const optionId = `${id}-${option.value}`
           const labelId = `${optionId}-label`
@@ -127,7 +128,12 @@ export function RadioGroup<T extends string>({
               aria-describedby={hasDescription ? descriptionId : undefined}
               disabled={disabled}
               onChange={() => onValueChange(option.value)}
-              className={cn('accent-brand-500 size-4 shrink-0', !grid && 'mt-1')}
+              // 세 칸일 때는 원을 그리지 않고 입력이 카드 전체를 덮는다. 누르는 자리와 보이는 카드가 같다
+              className={
+                grid
+                  ? 'absolute inset-0 size-full cursor-pointer opacity-0'
+                  : 'accent-fg mt-1 size-4 shrink-0'
+              }
             />
           )
           const description = hasDescription ? (
@@ -142,7 +148,7 @@ export function RadioGroup<T extends string>({
               htmlFor={optionId}
               className={cn(
                 // 높이 44 — §7 하한이 아니라 이 자리에서 고른 값이다 (#883). 줄이려면 375 에서 재고 줄인다
-                'flex min-h-11 cursor-pointer rounded-md border px-3 py-2',
+                'relative flex min-h-11 cursor-pointer rounded-md border px-4 py-3',
                 /*
                   세 칸일 때는 라벨과 설명이 위아래로 쌓인다. 109px 칸에서 `items-start gap-3`
                   을 그대로 쓰면 라디오 원(16)과 여백(12)이 글자 자리를 절반 가까이 먹는다.
@@ -157,7 +163,7 @@ export function RadioGroup<T extends string>({
                 'has-[:focus-visible]:ring-brand-500 has-[:focus-visible]:ring-1 has-[:focus-visible]:ring-offset-0',
                 disabled && 'cursor-not-allowed opacity-50',
                 value === option.value
-                  ? 'border-brand-500 bg-row-selected'
+                  ? 'border-fg ring-fg ring-1 ring-inset'
                   : 'border-border-strong',
                 invalid && 'border-danger-500',
               )}

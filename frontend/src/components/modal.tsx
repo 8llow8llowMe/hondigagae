@@ -95,11 +95,11 @@ export function Modal({
         aria-describedby={description === undefined ? undefined : descriptionId}
         tabIndex={-1}
         className={cn(
-          'bg-bg relative w-full rounded-xl p-5 shadow-lg outline-none',
+          'bg-bg relative w-full rounded-xl p-6 shadow-lg outline-none',
           size === 'md' ? 'max-w-md' : 'max-w-sm',
         )}
       >
-        <h2 id={titleId} className="text-body-1 text-fg font-semibold">
+        <h2 id={titleId} className="text-title-1 text-fg font-bold tracking-tight break-keep">
           {title}
         </h2>
 
@@ -111,7 +111,7 @@ export function Modal({
 
         {children !== undefined && <div className="mt-4">{children}</div>}
 
-        {footer !== undefined && <div className="mt-5 flex justify-end gap-2">{footer}</div>}
+        {footer !== undefined && <div className="mt-6 flex gap-2 [&>*]:flex-1">{footer}</div>}
       </div>
     </div>
   )

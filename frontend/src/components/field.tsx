@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 
 import { FieldDescribedByProvider } from '@/components/field-context'
+import { messages } from '@/lib/messages'
 import { cn } from '@/lib/utils/cn'
 
 /**
@@ -102,11 +103,11 @@ export function Field({
 
   return (
     <div className={cn('flex flex-col gap-1', className)}>
-      <label htmlFor={id} className="text-body-2 text-fg font-medium">
+      <label htmlFor={id} className="text-body-2 text-fg font-semibold">
         {label}
         {required && (
-          <span aria-hidden="true" className="text-danger-500 ml-1">
-            *
+          <span aria-hidden="true" className="text-caption text-fg-muted ml-1 font-normal">
+            {messages.form.requiredMark}
           </span>
         )}
       </label>

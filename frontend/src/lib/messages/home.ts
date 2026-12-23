@@ -6,15 +6,29 @@
  * (docs/styling-guide.md §7).
  */
 export const homeMessages = {
+  /** 홈 첫 문장 (`lib/insight/home-headline.ts`). 배열은 두 줄로 나눠 그린다 */
+  headlineBefore: ['{time}', '전에 나가요'],
+  headlineFrom: ['{time}부터', '나가요'],
+  headlineRelative: ['{time}쯤이', '그나마 나아요'],
+  headlineNow: ['오늘은 언제', '나가도 좋아요'],
+  headlineRest: ['오늘 산책은', '쉬어 가요'],
+  headlineUnknown: ['오늘은', '어디로 갈까요?'],
+  heroFeelsLike: '체감 {temperature}℃',
+  dayLineFrom: '{hour}시부터 {level}',
+  dayLineBasis: '{name} 기준, {place}',
+  photoCredit: '사진 {name}, 한국관광공사',
+  searchPlaceholder: '어디로 갈까요?',
+  dayLineAnyone: '모든 아이',
+  dayLineHere: '현재 위치',
+  jejuCity: '제주시',
+  allPlacesShort: '모두 보기',
+  aboutShortcutDescription: '판단 기준과 데이터 출처',
+  regionScorePoint: '{score}점',
+  whyHeading: '왜 이렇게 봤나요',
+  shortcutsHeading: '바로 가기',
+  curveModeLabel: '막대로 볼 값',
+
   walkTodayLabel: '오늘 산책',
-  /**
-   * 페이지 최상단 특보 줄의 접근성 이름 (#349).
-   *
-   * **화면에 글자로 그리지 않는다.** 그 줄이 말하는 것은 전부 서버 값(배지 `type.name` +
-   * `level.name`, 옆 문장 `type.description`)이고, 여기에 우리 제목을 하나 더 얹으면
-   * 같은 사실이 다시 두 번이 된다 — 이 이슈가 없앤 바로 그 모양이다.
-   */
-  warningStripLabel: '기상특보',
   /**
    * 판정 요약줄의 체감온도 ([#259](https://github.com/8llow8llowMe/hondigagae/issues/259)).
    * **장소 상세와 같은 `feelsLikeCelsius`(시각 기준)라 같은 이름으로 부른다** — 예전에는
@@ -77,16 +91,6 @@ export const homeMessages = {
    * 브랜드 · 소개 · 브리핑이 같은 말(`좋은 시간`)을 쓴다.
    */
   goldenHeadingRelative: '오늘 산책하기 나은 시간',
-  /**
-   * 모바일 홈에서 접어 둔 시간대별 곡선을 여는 버튼 (#1356). 상태는 `aria-expanded` 가 말하므로
-   * 열림 · 닫힘에 따라 문구를 바꾸지 않는다.
-   */
-  goldenCurveToggle: '시간대별 기온 · 노면 보기',
-  /**
-   * 위 버튼의 **보이는 글자** (#1360 — 버튼이 제목 줄 오른쪽으로 갔다). 접근 이름은 위의 긴 문장이고,
-   * 보이는 글자로 시작해야 한다(WCAG 2.5.3 label-in-name) — `walk-times-section.test.ts` 가 잠근다.
-   */
-  goldenCurveToggleShort: '시간대별',
   /**
    * 무엇을 기준으로 잰 곡선인지 밝힌다 (#180).
    *
@@ -299,18 +303,6 @@ export const homeMessages = {
   regionScoreInfo:
     '권역마다 오늘 날씨만 보고 매긴 반려견 활동 적합도예요. 100점 만점이고, 높을수록 나가기 좋아요.',
   /**
-   * 점수의 단위 (#638 → #1065 → #1068).
-   *
-   * **만점을 화면이 칸마다 말한다.** #638 은 `{score}점` 으로 단위만 붙이고 만점은 카드 캡션에
-   * 맡겼는데(`권역-점수-라벨-세부명세.md` D8-1), 그 캡션이 ⓘ 로 들어가면서(#1065) 만점을 상시로
-   * 말할 자리가 점수 옆뿐이다.
-   *
-   * **#1068 에서 배지를 걷고 숫자와 단위를 갈랐다.** 점수가 칸의 주인공(22/900 등급 색)이 되면서
-   * `/100` 은 `MetricValue` 의 단위 자리(12 · `--fg-muted`)로 내려갔다 — 같은 홈의 장소 적합도
-   * (`unit="/100"`)와 이제 **모양까지** 같다. 그래서 `{score}` 치환이 없다 (D9).
-   */
-  regionScoreUnit: '/100',
-  /**
    * 서버가 추천을 낸 날 그 권역 칸 머리의 표시 (#1068 · D9).
    *
    * **헤드라인이 `가장 나아요` 라고 말하는 날에만 선다** — 경보 날(추천 없음)과 동점 날에는
@@ -355,16 +347,6 @@ export const homeMessages = {
   regionMinTempPrefix: '최저',
   /** 예보를 못 받은 권역. **0점이 아니다** */
   regionScoreUnavailable: '예보 없음',
-  /**
-   * 2단 권역 레일의 좌우 이동 (#342).
-   *
-   * **`goldenCurve*` 를 재사용하지 않는다** — 같은 홈에 레일이 둘이고, 스크린리더는
-   * 두 버튼을 같은 이름으로 읽어 어느 줄을 미는지 구분할 수 없다.
-   */
-  /** 전 권역 동점인 날 모바일에서 접어 둔 칸 레일을 여는 버튼 (#1356) */
-  regionRailToggle: '권역별 점수 보기',
-  regionRailPrev: '이전 권역 보기',
-  regionRailNext: '다음 권역 보기',
   /** 추천 장소 레일의 좌우 화살표 — 마우스 환경에만 선다 (#1400) */
   placeRailPrev: '이전 장소 보기',
   placeRailNext: '다음 장소 보기',
@@ -403,7 +385,7 @@ export const homeMessages = {
   /**
    * 무엇을 반영해 적은 값인지 (`appliedFactorsOf`).
    *
-   * **`반영` 은 실제로 반영됐을 때만 쓴다.** 예전에는 `'오늘 날씨와 혼잡도 반영'` 이 고정
+   * **`반영` 은 실제로 반영됐을 때만 쓴다.** 예전에는 `'오늘 날씨와 혼잡도를 반영한 순서예요'` 이 고정
    * 문구였는데, 그 바로 아래 장소 세 장이 모두 `혼잡도 정보 없음` 배지를 달고 서 있었다 —
    * 같은 눈높이에서 캡션과 배지가 서로를 부정한다.
    *
@@ -417,21 +399,11 @@ export const homeMessages = {
    * **제목 아래 캡션에서 제목 옆 ⓘ 안으로 옮겼다** (#1065). 문구는 그대로다.
    */
   sortNote: {
-    weatherCongestion: '오늘 날씨와 혼잡도 반영',
-    weather: '오늘 날씨 반영',
-    congestion: '오늘 혼잡도 반영',
+    weatherCongestion: '오늘 날씨와 혼잡도를 반영한 순서예요',
+    weather: '오늘 날씨를 반영한 순서예요',
+    congestion: '오늘 혼잡도를 반영한 순서예요',
     none: null,
   },
-  /**
-   * `sortNote` 를 여는 ⓘ 의 이름이자 시트 제목 (#1065).
-   *
-   * **`추천 기준` 이라고 쓰지 않는다.** ⓘ 가 말하는 것은 순서를 정한 규칙이 아니라 카드의 적합도에
-   * **무엇이 반영됐는가**다 — 순서에는 유형 다양성 · 동반 · 혼잡 동점 규칙이 함께 섞인다(D10-3).
-   *
-   * **모바일 짧은 문구(`sortNoteShort`)를 걷었다.** 제목 아래 캡션 자리가 좁아 두던 사본인데,
-   * ⓘ 안은 시트라 폭이 모자라지 않아 한 벌이면 된다.
-   */
-  sortNoteLabel: '반영한 조건',
   /** 추천 조회가 4xx 로 실패했는데 서버 문구가 없을 때의 제목 (`recommendationFailure`) */
   emptyPlacesTitle: '표시할 장소가 없어요',
   /**
@@ -489,15 +461,8 @@ export const homeMessages = {
    */
   aiPlanBannerTitle: 'AI 일정 짜기',
   aiPlanBannerDescription: '기간만 정하면 초안',
-  /**
-   * 비로그인 첫 방문자의 서비스 소개 카드 (#950). **무엇이 있는지만** 말한다 — 소개 페이지가
-   * 답하는 두 질문(무엇을 보고 알려 주나 · 데이터가 어디서 오나)이다. 마케팅 톤(§1)을 열지 않는다.
-   */
-  aboutIntroTitle: '혼디가개가 처음이라면',
-  aboutIntroDescription: '무엇을 보고 알려 주는지와 데이터 출처를 모았어요',
-  aboutIntroDismiss: '서비스 소개 안내 닫기',
   /** 바로가기 칸 이름 (#1356) — 설명줄은 아래 `emergency*` 가 상태에 따라 고른다 */
-  emergencyTitle: '동물병원',
+  emergencyTitle: '병원·약국',
   /**
    * **개수를 단정하지 않는다** (#206).
    *
@@ -562,14 +527,6 @@ export const homeMessages = {
   /** 미로그인 안내 */
   guestVerdictNotice: '반려견을 등록하면 우리 아이 기준으로 알려 줘요',
   registerPet: '반려견 등록',
-  /**
-   * 프로필 태그는 짧은 표기를 쓴다 — 아트보드 `01 홈 · P1`.
-   * `messages.pet.labels` 의 "더위에 민감해요" 는 문장형이라 태그로는 길다.
-   */
-  traitHeat: '더위 민감',
-  traitCold: '추위 민감',
-  traitNoise: '소리 민감',
-  traitWalk: '산책 선호',
   /**
    * 미로그인 · 반려견 0마리일 때 프로필 자리 (아트보드 04-② · 홈-첫방문-판정-세부명세 D4).
    *

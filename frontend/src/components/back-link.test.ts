@@ -1,6 +1,8 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
+import { readFileSync } from 'node:fs'
+
 import { describe, expect, it } from 'vitest'
 
 import { BackLink } from '@/components/back-link'
@@ -40,14 +42,10 @@ describe('BackLink — 접근성 이름', () => {
     expect(render({ ...BASE, variant: 'titleRow' })).not.toContain('aria-label')
   })
 
-  /*
-    화살표가 둘(모바일 아이콘 · 데스크톱 글리프)이어도 **이름은 하나**여야 한다. 둘 중
-    하나라도 `aria-hidden` 을 잃으면 스크린리더가 `← 일정으로 돌아가기 일정으로 돌아가기`
-    같은 소리를 낸다. `icons/index.tsx` 의 `Svg` 가 `aria-hidden` 을 기본으로 주므로
-    **글리프 쪽 `span` 이 진짜 검사 대상이다** — 마크업 전체를 훑으면 svg 때문에 항상 통과한다.
-  */
-  it('데스크톱 글리프가 이름을 만들지 않는다', () => {
-    expect(render({ ...BASE, variant: 'titleRow' })).toContain('<span aria-hidden')
+  it('화살표 그림이 이름을 만들지 않는다', () => {
+    const icons = render({ ...BASE, variant: 'titleRow' }).match(/<svg[^>]*>/g) ?? []
+    expect(icons).toHaveLength(2)
+    expect(icons.every((icon) => icon.includes('aria-hidden="true"'))).toBe(true)
   })
 })
 
@@ -64,11 +62,9 @@ describe('BackLink — 기본 모습 (variant 미지정)', () => {
     expect(classesOf(render(BASE))).not.toContain('sr-only')
   })
 
-  it('아이콘을 쓰지 않는다 — 글리프 화살표 그대로다', () => {
-    const markup = render(BASE)
-
-    expect(markup).toContain('←')
-    expect(markup).not.toContain('<svg')
+  it('화살표 하나와 글자로 그린다 — 전역 헤더를 물리지 않는다', () => {
+    expect(render(BASE).match(/<svg/g)).toHaveLength(1)
+    expect(render(BASE)).not.toContain('data-back-bar')
   })
 
   /*
@@ -88,18 +84,11 @@ describe('BackLink — 기본 모습 (variant 미지정)', () => {
 })
 
 describe('BackLink — titleRow 모습', () => {
-  /*
-    **데스크톱은 `inline` 과 같은 모습이어야 한다** (#539 검토). 처음에는 `titleRow` 전체를
-    아이콘으로 뒀는데, 그러면 데스크톱에서 일정 세 화면만 `‹` 가 되고 마이페이지·장소
-    상세는 `←` 로 남아 **바꾸지 않기로 한 곳과의 불일치를 새로 만든다.**
-  */
-  it('아이콘은 모바일에서만 — 데스크톱에는 글리프가 함께 있다', () => {
-    const markup = render({ ...BASE, variant: 'titleRow' })
-    const classes = classesOf(markup)
-
-    expect(markup).toContain('<svg')
-    expect(markup).toContain('←')
-    expect(classes).toContain('md:hidden')
+  it('모바일 전역 헤더를 물리는 표식을 단다', () => {
+    expect(render({ ...BASE, variant: 'titleRow' })).toContain('data-back-bar')
+    expect(readFileSync('app/globals.css', 'utf8')).toMatch(
+      /body:has\(\[data-back-bar\]\) \.global-header \{\s*display: none/,
+    )
   })
 
   it('모바일에서만 라벨을 감춘다', () => {

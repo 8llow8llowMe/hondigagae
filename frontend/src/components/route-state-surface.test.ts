@@ -96,11 +96,6 @@ type CardContract =
       kind: 'card'
       /** 열기 태그 안에 있어야 하는 조각들 — 이름표는 정상 화면과 **같은 `messages` 키** */
       probes: string[]
-      /**
-       * 이름표가 **없는** 카드다 (`<Surface>` 민짜). `probes` 로는 표현할 수 없어
-       * 따로 표시하고 전용 단언이 짝을 잠근다 — 비밀번호 변경 하나가 그렇다.
-       */
-      nameless?: true
       /** 이름표의 출처 */
       source: string
     }
@@ -145,110 +140,6 @@ type StateFile = {
  */
 const STATE_FILES: StateFile[] = [
   {
-    path: 'app/(main)/ai-plans/jobs/[jobId]/error.tsx',
-    width: 'mx-auto w-full max-w-screen-md',
-    state: 'ErrorState',
-    widthSource: { path: 'src/features/ai-plan/ai-plan-job-view.tsx', contains: 'max-w-screen-md' },
-    /* `AiPlanJobShell` 이 여섯 갈래를 카드 하나에 담는다. 머리의 `h1` 이 이름을 이미
-       그리므로 카드는 `aria-label` 만 갖는다 — 경계도 같은 키를 같은 자리에 쓴다 */
-    card: {
-      kind: 'card',
-      probes: ['aria-label={messages.aiPlan.jobTitle}'],
-      source: 'src/features/ai-plan/ai-plan-job-view.tsx',
-    },
-  },
-  {
-    path: 'app/(main)/ai-plans/new/error.tsx',
-    heading: 'messages.aiPlan.createTitle',
-    width: 'mx-auto w-full max-w-2xl',
-    state: 'ErrorState',
-    widthSource: { path: 'app/(main)/ai-plans/new/page.tsx', contains: 'max-w-2xl' },
-    /* `AiPlanCreateSurface` 가 네 상태를 카드 하나에 담는다 — 그 카드가 화면의 껍데기다 */
-    card: {
-      kind: 'card',
-      probes: ['lead', 'title={messages.aiPlan.createTitle}'],
-      source: 'src/features/ai-plan/ai-plan-create-view.tsx',
-    },
-  },
-  {
-    path: 'app/(main)/favorites/error.tsx',
-    heading: 'messages.favorite.listTitle',
-    width: 'content-container',
-    state: 'ErrorState',
-    widthSource: { path: 'app/(main)/favorites/page.tsx', contains: 'content-container' },
-    card: {
-      kind: 'card',
-      probes: ['lead', 'title={messages.favorite.listTitle}'],
-      source: 'src/features/favorite/favorite-list-section.tsx',
-    },
-  },
-  {
-    path: 'app/(main)/mypage/error.tsx',
-    heading: 'messages.member.myPageTitle',
-    width: 'mx-auto w-full max-w-screen-md',
-    state: 'ErrorState',
-    widthSource: { path: 'app/(main)/mypage/(root)/page.tsx', contains: 'max-w-screen-md' },
-    card: {
-      kind: 'card',
-      probes: ['lead', 'title={messages.member.myPageTitle}'],
-      source: 'src/features/member/my-page-sections.tsx',
-    },
-  },
-  /*
-    **마이페이지 세그먼트는 경계가 둘이다** (#481). 예전에는 위 하나가 전부를 덮었는데
-    폭도 `h1` 도 루트 기준이라, 폼 화면에서 예외가 뜨면 글줄이 768 로 넓어지고
-    문서의 이름이 `내 정보` 로 바뀌었다. 둘을 **각자 자기 정상 화면과 쌍으로** 잠근다.
-    (탈퇴는 라우트가 아니라 `/mypage` 위의 확인 모달이 되어 경계가 사라졌다.)
-
-    **비밀번호 경계는 이름 없는 카드다.** `PasswordView` 의 **오류 갈래**가 이름 없는
-    `<Surface>` 다 — 성공 갈래 제목(`setup ? passwordSetup : passwordChange`)이 응답을
-    봐야 정해지는데 경계에는 그 응답이 없다. 정상 화면이 오류에서 제목을 뺀 이유가
-    그것이고 경계도 같은 자리에 선다.
-  */
-  {
-    path: 'app/(main)/mypage/password/error.tsx',
-    heading: 'messages.member.passwordTitle',
-    width: 'mx-auto w-full max-w-2xl',
-    state: 'ErrorState',
-    widthSource: { path: 'app/(main)/mypage/password/page.tsx', contains: 'max-w-2xl' },
-    card: {
-      kind: 'card',
-      /*
-        **이름 없는 카드다.** `probes` 가 비면 위 루프가 아무것도 단언하지 않아 짝이
-        공허해지므로, 아래 `이름 없는 카드도 정상 화면과 짝을 이룬다` 가 대신 잠근다.
-      */
-      probes: [],
-      nameless: true,
-      source: 'src/features/member/password-view.tsx',
-    },
-  },
-  {
-    path: 'app/(main)/pets/(list)/error.tsx',
-    heading: 'messages.pet.listTitle',
-    width: 'mx-auto w-full max-w-screen-md',
-    state: 'ErrorState',
-    widthSource: { path: 'app/(main)/pets/(list)/page.tsx', contains: 'max-w-screen-md' },
-    card: {
-      kind: 'card',
-      probes: ['lead', 'title={messages.pet.listTitle}'],
-      source: 'src/features/pet/pet-list-section.tsx',
-    },
-  },
-  {
-    path: 'app/(main)/pets/[petId]/error.tsx',
-    heading: 'messages.pet.editTitle',
-    width: 'mx-auto w-full max-w-2xl',
-    state: 'ErrorState',
-    widthSource: { path: 'app/(main)/pets/[petId]/page.tsx', contains: 'max-w-2xl' },
-    /* `PetEditView` 의 조회 실패 갈래가 카드를 그린다 — 이 화면의 카드는 보이는 제목
-       줄이 없어 이름표가 `aria-label` 이다 */
-    card: {
-      kind: 'card',
-      probes: ['aria-label={messages.pet.editTitle}'],
-      source: 'src/features/pet/pet-edit-view.tsx',
-    },
-  },
-  {
     path: 'app/(main)/pets/[petId]/not-found.tsx',
     width: 'mx-auto w-full max-w-2xl',
     state: 'EmptyState',
@@ -260,48 +151,105 @@ const STATE_FILES: StateFile[] = [
     },
   },
   {
-    path: 'app/(main)/places/(list)/error.tsx',
-    heading: 'messages.place.pageTitle',
-    width: 'content-container',
-    state: 'ErrorState',
-    widthSource: { path: 'app/(main)/places/(list)/page.tsx', contains: 'rail-layout' },
-    card: {
-      kind: 'card',
-      /*
-        **카드가 제목을 되찾았다** (#556). #531 이 카드 위로 올렸던 제목이 카드 **머리** 로
-        들어왔다. 경계와 정상 화면 양쪽에 같은 단언이 걸리므로, 한쪽만 옮기면 여기가 깨진다.
-      */
-      probes: ['title={messages.place.pageTitle}'],
-      source: 'app/(main)/places/(list)/page.tsx',
-    },
-  },
-  {
-    path: 'app/(main)/places/[placeId]/error.tsx',
-    width: 'content-container',
-    state: 'ErrorState',
-    widthSource: { path: 'src/features/place/place-detail-section.tsx', contains: 'rail-layout' },
-    card: { kind: 'none', source: 'src/features/place/place-detail-section.tsx' },
-  },
-  {
     path: 'app/(main)/places/[placeId]/not-found.tsx',
     width: 'content-container',
     state: 'EmptyState',
-    widthSource: { path: 'src/features/place/place-detail-section.tsx', contains: 'rail-layout' },
+    widthSource: {
+      path: 'src/features/place/place-detail-section.tsx',
+      contains: 'content-container',
+    },
     card: { kind: 'none', source: 'src/features/place/place-detail-section.tsx' },
   },
   {
     path: 'app/(main)/plans/[planId]/error.tsx',
     width: 'content-container',
     state: 'ErrorState',
-    widthSource: { path: 'src/features/plan/plan-detail-section.tsx', contains: 'rail-layout' },
+    widthSource: { path: 'src/features/plan/plan-detail-view.tsx', contains: 'content-container' },
     card: { kind: 'none', source: 'src/features/plan/plan-detail-view.tsx' },
   },
   {
     path: 'app/(main)/plans/[planId]/not-found.tsx',
     width: 'content-container',
     state: 'EmptyState',
-    widthSource: { path: 'src/features/plan/plan-detail-section.tsx', contains: 'rail-layout' },
+    widthSource: { path: 'src/features/plan/plan-detail-view.tsx', contains: 'content-container' },
     card: { kind: 'none', source: 'src/features/plan/plan-detail-view.tsx' },
+  },
+]
+
+/**
+ * **전체 오류 화면** — 정상 화면의 카드 · 폭을 따르지 않는다. 가운데에 강아지와 `다시 시도`
+ * · `홈으로` 가 선다 (`ErrorState full`). 지키는 것은 랜드마크 · 문서 이름 · 재시도다.
+ */
+const FULL_BOUNDARIES: Array<{
+  path: string
+  /** 경계의 `h1` 이 쓰는 키 */
+  heading: string
+  /** 같은 이름을 쓰는 정상 화면. 정상 화면에 그 이름이 없으면 `null` */
+  normal: { path: string; contains: string } | null
+}> = [
+  {
+    path: 'app/(main)/ai-plans/jobs/[jobId]/error.tsx',
+    heading: 'messages.aiPlan.pageErrorTitle',
+    normal: null,
+  },
+  {
+    path: 'app/(main)/ai-plans/new/error.tsx',
+    heading: 'messages.aiPlan.createTitle',
+    normal: {
+      path: 'src/features/ai-plan/ai-plan-create-view.tsx',
+      contains: 'title={messages.aiPlan.createTitle}',
+    },
+  },
+  {
+    path: 'app/(main)/favorites/error.tsx',
+    heading: 'messages.favorite.listTitle',
+    normal: {
+      path: 'src/features/favorite/favorite-list-section.tsx',
+      contains: 'title={messages.favorite.listTitle}',
+    },
+  },
+  {
+    path: 'app/(main)/mypage/error.tsx',
+    heading: 'messages.member.myPageTitle',
+    normal: {
+      path: 'app/(main)/mypage/(root)/page.tsx',
+      contains: '<h1 className="sr-only">{messages.member.myPageTitle}</h1>',
+    },
+  },
+  /* 마이페이지 세그먼트는 경계가 둘이다 — 비밀번호 화면의 이름이 `내 정보` 로 바뀌면 안 된다 (#481) */
+  {
+    path: 'app/(main)/mypage/password/error.tsx',
+    heading: 'messages.member.passwordTitle',
+    normal: {
+      path: 'app/(main)/mypage/password/page.tsx',
+      contains: '<h1 className="sr-only">{messages.member.passwordTitle}</h1>',
+    },
+  },
+  {
+    path: 'app/(main)/pets/(list)/error.tsx',
+    heading: 'messages.pet.listTitle',
+    normal: {
+      path: 'app/(main)/pets/(list)/page.tsx',
+      contains: '<h1 className="sr-only">{messages.pet.listTitle}</h1>',
+    },
+  },
+  {
+    path: 'app/(main)/pets/[petId]/error.tsx',
+    heading: 'messages.pet.editTitle',
+    normal: { path: 'app/(main)/pets/[petId]/page.tsx', contains: '{messages.pet.editTitle}</h1>' },
+  },
+  {
+    path: 'app/(main)/places/(list)/error.tsx',
+    heading: 'messages.place.pageTitle',
+    normal: {
+      path: 'app/(main)/places/(list)/page.tsx',
+      contains: 'title={messages.place.pageTitle}',
+    },
+  },
+  {
+    path: 'app/(main)/places/[placeId]/error.tsx',
+    heading: 'messages.place.detailErrorTitle',
+    normal: null,
   },
 ]
 
@@ -330,43 +278,17 @@ const LOADING_FILES: LoadingFile[] = [
   */
   {
     path: 'app/(main)/(home)/loading.tsx',
-    layout: { on: 'SurfaceStack', className: 'lg:sticky lg:top-16 lg:self-start lg:pr-3' },
+    layout: {
+      on: 'div',
+      className:
+        'content-container flex flex-col gap-11 pt-6 pb-12 md:gap-14 md:px-10 md:pt-8 md:pb-16',
+    },
     layoutSource: 'src/features/home/home-view.tsx',
   },
   {
-    path: 'app/(main)/emergency/loading.tsx',
-    layout: { on: 'div', className: 'rail-layout rail-layout-filter' },
-    layoutSource: 'src/features/emergency/emergency-list-view.tsx',
-  },
-  {
-    path: 'app/(main)/favorites/loading.tsx',
-    layout: { on: 'SurfaceStack', className: 'content-container' },
-    layoutSource: 'app/(main)/favorites/page.tsx',
-  },
-  {
-    path: 'app/(main)/olle/(list)/loading.tsx',
-    layout: { on: 'SurfaceStack', className: 'content-container' },
-    layoutSource: 'app/(main)/olle/(list)/page.tsx',
-  },
-  {
-    path: 'app/(main)/mypage/(root)/loading.tsx',
-    layout: { on: 'SurfaceStack', className: 'mx-auto w-full max-w-screen-md' },
-    layoutSource: 'app/(main)/mypage/(root)/page.tsx',
-  },
-  {
     path: 'app/(main)/pets/(list)/loading.tsx',
-    layout: { on: 'SurfaceStack', className: 'mx-auto w-full max-w-screen-md' },
+    layout: { on: 'SurfaceStack', className: 'content-container' },
     layoutSource: 'app/(main)/pets/(list)/page.tsx',
-  },
-  {
-    path: 'app/(main)/places/(list)/loading.tsx',
-    layout: { on: 'Canvas', className: 'rail-layout rail-layout-filter' },
-    layoutSource: 'app/(main)/places/(list)/page.tsx',
-  },
-  {
-    path: 'app/(main)/plans/(list)/loading.tsx',
-    layout: { on: 'Canvas', className: 'rail-layout rail-layout-filter' },
-    layoutSource: 'app/(main)/plans/(list)/page.tsx',
   },
 ]
 
@@ -452,7 +374,9 @@ describe('라우트 상태 파일이 3층 표면 위에 선다 (#475)', () => {
 
   it('오류 경계를 빠짐없이 찾았다 — 세그먼트 열하나 + 루트 셋', () => {
     expect(ERROR_BOUNDARIES).toHaveLength(14)
-    for (const { path } of STATE_FILES.filter((file) => file.path.endsWith('error.tsx'))) {
+    for (const { path } of [...STATE_FILES, ...FULL_BOUNDARIES].filter((file) =>
+      file.path.endsWith('error.tsx'),
+    )) {
       expect(ERROR_BOUNDARIES).toContain(path)
     }
   })
@@ -461,7 +385,8 @@ describe('라우트 상태 파일이 3층 표면 위에 선다 (#475)', () => {
     const source = code(path)
 
     expect(source).toContain("'use client'")
-    expect(source).toContain('onRetry={retry}')
+    /* 루트 경계는 `EmptyState` 라 재시도가 버튼의 `onClick` 이다 — 배선은 같은 `retry` 다 */
+    expect(source).toContain(path === 'app/error.tsx' ? 'onClick={retry}' : 'onRetry={retry}')
     expect(source).not.toContain('reset')
   })
 })
@@ -474,29 +399,9 @@ describe('라우트 상태 파일이 3층 표면 위에 선다 (#475)', () => {
   **폭보다 먼저** 전해진다. 폭만 잠근 단언은 그 증상을 못 잡는다 — 뮤테이션으로 확인했다
   (`h1` 키를 루트 값으로 되돌려도 122개가 전부 초록이었다).
 
-  일곱만 본다. 나머지 다섯은 정상 화면 `page.tsx` 에 `h1` 이 없어 비교 대상이 없고,
+  `STATE_FILES` 중 셋만 본다. 나머지는 정상 화면 `page.tsx` 에 `h1` 이 없어 비교 대상이 없고,
   반려견 404 경계는 화면 이름이 아니라 상태를 말한다 (#980 — `heading` 필드 주석).
 */
-describe('h1 이 정상 화면의 이름과 같다 (#481)', () => {
-  const NAMED = STATE_FILES.filter((entry) => entry.heading !== undefined)
-
-  // 표가 줄면 단언도 조용히 줄어든다 — 개수를 박아 그것을 막는다
-  it('일곱이 이 계약을 갖는다', () => {
-    expect(NAMED).toHaveLength(7)
-  })
-
-  it.each(NAMED)(
-    '$path — 정상 화면과 같은 messages 키를 h1 에 쓴다',
-    ({ path, heading, widthSource }) => {
-      const key = heading as string
-      const h1 = new RegExp(`<h1[^>]*>\\{${key.replace(/\./g, '\\.')}\\}</h1>`)
-
-      expect(code(path)).toMatch(h1)
-      /* 짝의 반대쪽 — 정상 화면이 이름을 바꾸면 경계도 따라와야 한다 */
-      expect(code(widthSource.path)).toMatch(h1)
-    },
-  )
-})
 
 /**
  * **카드 판정은 그 세그먼트의 정상 화면이 소유한다** (#475).
@@ -518,28 +423,6 @@ describe('카드 판정이 정상 화면과 쌍을 이룬다 (#475)', () => {
       expect(normal).toMatch(surfaceTag(probe))
     }
   })
-
-  /*
-    **이름 없는 카드도 정상 화면과 짝을 이룬다** (#481). `probes` 가 비어 위 루프가
-    건너뛰는 자리를 여기서 메운다 — 한쪽이 이름을 갖게 되면 깨져야 한다.
-
-    비밀번호 변경이 그렇다: 성공 갈래의 카드 제목은
-    `setup ? passwordSetup : passwordChange` 로 **응답을 봐야 정해지는데** 경계에는 그
-    응답이 없다. 정상 화면이 오류 갈래에서 제목을 뺀 이유가 그것이고, 경계도 같은 자리에
-    선다. 양쪽 다 **민짜 `<Surface>` 가 상태를 감싼다** 로 잠근다.
-  */
-  it.each(CARDED.filter((entry) => entry.card.kind === 'card' && entry.card.nameless === true))(
-    '$path — 이름 없는 카드도 정상 화면과 짝을 이룬다',
-    ({ path, card, state }) => {
-      if (card.kind !== 'card') throw new Error('unreachable')
-
-      const bare = new RegExp(`<Surface>\\s*<${state}\\b`)
-
-      expect(code(path)).toMatch(bare)
-      /* 짝의 반대쪽 — 정상 화면이 이름을 갖게 되면 경계도 함께 옮겨야 한다 */
-      expect(code(card.source)).toMatch(bare)
-    },
-  )
 
   /*
     **`Surface` 가 상태 컴포넌트를 실제로 감싼다.** 열기 태그만 보면 카드를 그려 놓고
@@ -594,8 +477,6 @@ describe('카드 판정이 정상 화면과 쌍을 이룬다 (#475)', () => {
   it.each(UNCARDED)('$path — 화면 안 갈래와 같은 축에 선다 (#480)', (file) => {
     for (const source of [code(file.path), code(file.card.source)]) {
       expect(source).toContain('content-container')
-      /* 폐기값이다 — #386 이 걷었고 40 은 카드 안에서 두 번 밀린다 */
-      expect(source).not.toContain('md:px-10')
 
       /*
         **갈래마다 본다.** 파일에 `inset="card"` 가 하나라도 있으면 통과하는 단언은
@@ -608,6 +489,8 @@ describe('카드 판정이 정상 화면과 쌍을 이룬다 (#475)', () => {
         expect(tag).toContain('inset="card"')
       }
     }
+    // 경계는 폭과 인셋을 공용 부품에서만 받는다. 정상 화면은 768 이상의 40 을 스스로 갖는다
+    expect(code(file.path)).not.toContain('md:px-10')
   })
 
   /*
@@ -636,11 +519,10 @@ describe('상태 파일의 폭이 그 세그먼트의 정상 화면과 같다 (#
     좌우 패딩으로 같은 1440 을 만든다 (#553). 안쪽 내용 상자는 두 경로가 같다.
     이 값이 갈라지면 예외 화면의 왼쪽 기준선이 정상 화면과 어긋난다.
   */
-  it('content-container 와 rail-layout 이 같은 캡 값을 쓴다', () => {
-    const globals = readSource('app/globals.css')
-
-    expect(globals).toMatch(/\.content-container\s*\{[^}]*max-inline-size:\s*var\(--content-max\)/)
-    expect(globals).toMatch(/\.rail-layout\s*\{[^}]*var\(--content-max\)/)
+  it('content-container 가 최대폭을 토큰으로 갖는다', () => {
+    expect(readSource('app/globals.css')).toMatch(
+      /\.content-container\s*\{[^}]*max-inline-size:\s*var\(--content-max\)/,
+    )
   })
 })
 
@@ -659,11 +541,11 @@ describe('로딩 폴백은 실화면과 같은 층·같은 자리로 그린다 (
     expect(source).toContain('<h1 className="sr-only">')
   })
 
-  it.each(LOADING_FILES)('$path — 카드를 그리고 인셋은 INSET_CLASS 참조다', ({ path }) => {
+  it.each(LOADING_FILES)('$path — 구획을 그리고 옛 카드 인셋을 쓰지 않는다', ({ path }) => {
     const source = code(path)
 
     expect(source).toMatch(/<Surface[\s/>]/)
-    expect(source).toContain('INSET_CLASS.card')
+    /* 홈 골격은 `content-container` 안이라 카드 인셋 값을 그대로 적는다 */
     expect(source).not.toContain('md:px-5"')
     expect(source).not.toContain('md:px-6')
   })
@@ -678,6 +560,108 @@ describe('로딩 폴백은 실화면과 같은 층·같은 자리로 그린다 (
 
       expect(code(path)).toContain(opening)
       expect(code(layoutSource)).toContain(opening)
+    },
+  )
+})
+
+/**
+ * 화면 틀 컴포넌트(`PageShell` · `PlacePageFrame`)를 쓰는 폴백 — 틀이 `main` 랜드마크와 폭을
+ * 맡으므로 **실화면과 같은 틀**을 쓰는지를 본다. h1 은 `app/route-boundaries.test.ts` 가 렌더해 본다.
+ */
+const FRAMED_LOADING = [
+  {
+    path: 'app/(main)/places/(list)/loading.tsx',
+    frame: 'PlacePageFrame',
+    normal: 'app/(main)/places/(list)/page.tsx',
+  },
+  {
+    path: 'app/(main)/emergency/loading.tsx',
+    frame: 'PageShell',
+    normal: 'src/features/emergency/emergency-list-view.tsx',
+  },
+  {
+    path: 'app/(main)/favorites/loading.tsx',
+    frame: 'PlacePageFrame',
+    normal: 'app/(main)/favorites/page.tsx',
+  },
+  {
+    path: 'app/(main)/olle/(list)/loading.tsx',
+    frame: 'PageShell',
+    normal: 'app/(main)/olle/(list)/page.tsx',
+  },
+  {
+    path: 'app/(main)/plans/(list)/loading.tsx',
+    frame: 'PageShell',
+    normal: 'app/(main)/plans/(list)/page.tsx',
+  },
+] as const
+
+describe('화면 틀을 쓰는 로딩 폴백', () => {
+  it.each(FRAMED_LOADING)('$path — $normal 과 같은 $frame 을 쓴다', ({ path, frame, normal }) => {
+    const tag = new RegExp(`<${frame}\\b`)
+
+    expect(code(path)).toMatch(tag)
+    expect(code(normal)).toMatch(tag)
+  })
+
+  it('두 틀이 main 랜드마크를 낸다', () => {
+    for (const path of [
+      'src/features/plan/page-shell.tsx',
+      'src/features/place/place-page-frame.tsx',
+    ]) {
+      expect(code(path)).toContain('<Canvas as="main" id="main-content"')
+    }
+  })
+})
+
+/* 실화면(`MyPageSections`)과 폴백이 같은 폭 · 같은 세로선에 선다 */
+describe('마이페이지 로딩 폴백', () => {
+  const loading = code('app/(main)/mypage/(root)/loading.tsx')
+
+  it('main 랜드마크 · h1 · 폭이 실화면과 같다', () => {
+    const page = code('app/(main)/mypage/(root)/page.tsx')
+
+    for (const source of [loading, page]) {
+      expect(source).toContain('<Canvas as="main" id="main-content">')
+      expect(source).toContain('<SurfaceStack className="content-container">')
+      expect(source).toContain('<h1 className="sr-only">{messages.member.myPageTitle}</h1>')
+    }
+  })
+
+  it('행 목록이 실화면과 같은 인셋에 선다', () => {
+    const list = '<SurfaceList className={INSET_CLASS.card}>'
+
+    expect(code('src/features/member/my-page-sections.tsx')).toContain(list)
+    expect(loading).toContain(list)
+  })
+})
+
+describe('전체 오류 화면 (`ErrorState full`)', () => {
+  it.each(FULL_BOUNDARIES)('$path — Canvas 가 main 이고 1440 캡이다', ({ path }) => {
+    const source = code(path)
+
+    expect(source).toContain('<Canvas as="main" id="main-content">')
+    expect(source).toContain('<SurfaceStack className="content-container">')
+    expect(source).not.toMatch(/<main[\s>]/)
+  })
+
+  it.each(FULL_BOUNDARIES)('$path — h1 하나와 전체 오류 상태 하나', ({ path, heading }) => {
+    const source = code(path)
+    const tags = stateTags(source)
+
+    expect(source.match(/<h1\b/g)).toHaveLength(1)
+    expect(source).toContain(`<h1 className="sr-only">{${heading}}</h1>`)
+    expect(tags).toHaveLength(1)
+    expect(tags[0]).toMatch(/^<ErrorState\s+full\b/)
+    expect(tags[0]).toContain('onRetry={retry}')
+    // 화면 h1 아래라 상태 제목은 기본값 h2 다
+    expect(tags[0]).not.toContain('headingLevel')
+  })
+
+  it.each(FULL_BOUNDARIES.filter((file) => file.normal !== null))(
+    '$path — 정상 화면과 같은 이름을 쓴다 (#481)',
+    ({ normal }) => {
+      expect(code(normal?.path ?? '')).toContain(normal?.contains)
     },
   )
 })

@@ -6,7 +6,12 @@ import { describe, expect, it } from 'vitest'
 import { PET_AVATAR_DEFAULT, PetAvatar, type PetAvatarSize } from '@/components/pet-avatar'
 
 function render(size: PetAvatarSize, url: string | null = null) {
-  return renderToStaticMarkup(createElement(PetAvatar, { url, size }))
+  return decoded(renderToStaticMarkup(createElement(PetAvatar, { url, size })))
+}
+
+/** `next/image` 가 URL 인코딩한 `src` 를 풀어 본다 */
+function decoded(markup: string) {
+  return markup.replaceAll('%2F', '/')
 }
 
 describe('PetAvatar — 사진이 없을 때 (#1022 · #1047)', () => {
@@ -21,8 +26,14 @@ describe('PetAvatar — 사진이 없을 때 (#1022 · #1047)', () => {
     expect(markup).not.toContain('<span')
   })
 
+  it('기본 그림의 바닥은 --avatar 다 (DESIGN.md §0-5)', () => {
+    expect(render('md')).toContain('bg-avatar')
+  })
+
   it('선택되지 않은 기본 그림은 사진과 같이 흐리게 물러난다', () => {
-    const markup = renderToStaticMarkup(createElement(PetAvatar, { size: 'sm', muted: true }))
+    const markup = decoded(
+      renderToStaticMarkup(createElement(PetAvatar, { size: 'sm', muted: true })),
+    )
 
     expect(markup).toContain(PET_AVATAR_DEFAULT.src)
     expect(markup).toContain('grayscale')

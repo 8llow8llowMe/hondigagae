@@ -112,7 +112,7 @@ export function BottomSheet({
           <span className="bg-border-strong h-1 w-9 rounded-full" />
         </div>
 
-        <div className="flex items-center gap-2 px-4 pt-2 pb-4">
+        <div className="flex items-center gap-2 px-6 pt-3 pb-3 md:pt-6">
           {onBack !== undefined && (
             <button
               type="button"
@@ -123,14 +123,14 @@ export function BottomSheet({
               <span aria-hidden>←</span>
             </button>
           )}
-          <h2 className="text-body-1 text-fg font-semibold">{title}</h2>
+          <h2 className="text-title-1 text-fg font-bold tracking-tight">{title}</h2>
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
 
         {footer !== undefined && (
           // `data-sheet-footer` — 실행 자리가 스크롤 영역 밖(하단 고정)에 섰는지 마크업으로 잰다 (#1295)
-          <div data-sheet-footer="" className="border-border bg-bg border-t px-4 py-3">
+          <div data-sheet-footer="" className="bg-bg px-6 pt-3 pb-5">
             {footer}
           </div>
         )}

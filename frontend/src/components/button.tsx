@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils/cn'
 export type ButtonVariant =
   | 'primary'
   | 'secondary'
+  | 'outline'
   | 'ghost'
   | 'danger'
   | 'dangerOutline'
@@ -38,23 +39,18 @@ export type ButtonProps = BaseProps & (IconOnly | WithLabel)
 const VARIANT: Record<ButtonVariant, string> = {
   // **`--brand-500` 이 아니다** (이슈 #61). 500 위 흰 글자는 3.49:1 이고 라벨은 16px/600 —
   // WCAG 대형(24px 또는 18.66px+bold)이 아니라 본문이라 4.5:1 이 필요하다. 600 은 5.27:1 이다
-  primary: 'bg-brand-600 text-fg-inverse hover:bg-brand-700 active:bg-brand-700',
-  secondary: 'border border-border-strong bg-bg text-fg hover:bg-band',
-  ghost: 'text-fg-muted hover:bg-band',
-  // 파괴 버튼 채움은 danger-700 이다 — 가이드 §5-2 ConfirmModal
+  primary: 'bg-fg text-fg-inverse hover:bg-fg/85 active:bg-fg/85',
+  secondary: 'bg-band text-fg hover:bg-border active:bg-border',
+  /** 흰 면 + 테두리. 채운 버튼과 나란히 서는 같은 급의 선택지에 쓴다 */
+  outline: 'border border-border-strong bg-bg text-fg hover:bg-band',
+  ghost: 'text-fg hover:bg-band',
+  // 붉은 채움. 확인창은 `dangerOutline` 을 쓴다 — 취소와 나란히 설 때 붉은 면이 먼저 눌리지 않게
   danger: 'bg-danger-700 text-fg-inverse hover:opacity-90',
   /*
-    **되돌릴 수 없지만 그 화면의 주 행동은 아닌 파괴 액션.**
-
-    `danger`(채움)는 확인 다이얼로그의 확정 버튼처럼 **그 순간의 주 행동**일 때 쓴다.
-    화면 안에 그냥 놓여 있는 삭제 버튼까지 채우면 저장 버튼과 같은 무게로 붉게 서서
-    시선을 먼저 끌고, 실제로 누를 일은 거의 없는 것이 화면에서 가장 강한 요소가 된다.
-
-    글자는 `danger-900`(흰 배경 6.47:1) — DESIGN.md §2-6 이 "메뉴 안 파괴적 항목
-    텍스트" 로 정의한 그 톤이고, 여기도 같은 성격(낮은 강조의 파괴 액션)이다.
-    테두리 `danger-500` 은 비텍스트라 3:1 기준이고 4.53:1 로 통과한다.
+    **되돌릴 수 없는 행동.** 흰 면 · 회색 테두리 · 붉은 글자다. 확인창의 확정 버튼과 화면 안의
+    삭제 버튼이 함께 쓴다. 글자 `danger-900` 이 뜻을 말하므로 테두리까지 붉게 하지 않는다.
   */
-  dangerOutline: 'border border-danger-500 bg-bg text-danger-900 hover:bg-danger-100',
+  dangerOutline: 'border border-border-strong bg-bg text-danger-900 hover:bg-danger-100',
   /*
     **소셜 로그인 전용 — `DESIGN.md` §2-8 의 브랜드 예외.**
 
@@ -78,7 +74,7 @@ const VARIANT: Record<ButtonVariant, string> = {
     흰 55% 테두리. hover 는 `inverse` 가 연녹(`--intro-band`), outline 이 흰 10% 채움 —
     둘 다 색을 새로 만들지 않는다.
   */
-  inverse: 'bg-bg text-brand-700 hover:bg-intro-band active:bg-intro-band',
+  inverse: 'bg-bg text-fg hover:bg-band active:bg-band',
   inverseOutline:
     'border border-fg-inverse/55 text-fg-inverse hover:bg-fg-inverse/10 active:bg-fg-inverse/10',
 }
@@ -106,13 +102,13 @@ const SIZE: Record<ButtonSize, string> = {
   sm: `h-8 gap-1 px-3 text-body-2 ${SM_HIT_AREA}`,
   // 높이 44 — §7 의 하한이 아니라 **폼 컨트롤 높이**다 (#883). 같은 줄의 입력·버튼이 서로 맞는 값이라 한쪽만 내리면 어긋난다
   md: 'h-11 gap-2 px-4 text-body-1',
-  lg: 'h-12 gap-2 px-5 text-body-1',
+  lg: 'h-13 gap-2 px-5 text-body-1',
 }
 
 const ICON_ONLY_SIZE: Record<ButtonSize, string> = {
   sm: `h-8 w-8 p-0 ${SM_HIT_AREA}`,
   md: 'h-11 w-11 p-0',
-  lg: 'h-12 w-12 p-0',
+  lg: 'h-13 w-13 p-0',
 }
 
 export function Button({
@@ -150,8 +146,12 @@ export function Button({
         */
         'cursor-pointer',
         'focus-visible:ring-brand-500 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none',
-        'disabled:cursor-not-allowed disabled:opacity-50',
+        'disabled:cursor-not-allowed',
         VARIANT[variant],
+        // 채운 버튼은 흐린 검정 대신 밝은 회색으로 꺼진다. 처리 중에는 제 색을 흐린다
+        variant === 'primary' && !loading
+          ? 'disabled:bg-border disabled:text-fg-muted'
+          : 'disabled:opacity-50',
         iconOnly === true ? ICON_ONLY_SIZE[size] : SIZE[size],
         className,
       )}

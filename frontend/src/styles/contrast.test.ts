@@ -152,17 +152,17 @@ describe('토큰 대비 — 채운 표면 위 흰 글자', () => {
   })
 
   /**
-   * `--brand-500` 은 **글자를 얹지 않는 곳**에만 남는다 — 포커스 링, 선택 표시기.
-   * 비텍스트 요소는 3:1 기준이라 3.49:1 로 통과한다.
-   *
-   * 4.5 미만임을 함께 단언한다. 언젠가 500 이 4.5 를 넘게 바뀌면 이 구분 자체가
-   * 필요 없어지므로, 그때 이 테스트가 먼저 알려준다.
+   * `--brand-500` 은 **글자를 얹지 않는 곳**(포커스 링 · 선택 표시기)의 토큰이다 (DESIGN.md §2-4).
+   * 4차 팔레트에서 값이 어두워져 흰 바닥 5.04:1 이 됐다. 쓰임 제한(`bg-brand-500` 위 글자 금지)은
+   * `token-usage.test.ts` 가 계속 지키고, 여기는 비텍스트 3:1 을 두 면에서 본다.
    */
-  it('--brand-500 은 비텍스트 3:1 만 만족한다 — 글자를 얹지 않는다', () => {
-    const ratio = contrastRatio(token('--fg-inverse'), token('--brand-500'))
+  it.each([['--bg'], ['--band']])('--brand-500 링이 %s 위에서 비텍스트 3:1 이상이다', (surface) => {
+    expect(contrastRatio(token('--brand-500'), token(surface))).toBeGreaterThanOrEqual(3)
+  })
 
-    expect(ratio).toBeGreaterThanOrEqual(3)
-    expect(ratio).toBeLessThan(4.5)
+  /* 4차 — 주 버튼 채움은 잉크다 (§0) */
+  it('주 버튼 채움(--fg) 위 흰 글자가 4.5:1 이상이다', () => {
+    expect(contrastRatio(token('--fg-inverse'), token('--fg'))).toBeGreaterThanOrEqual(4.5)
   })
 
   it('파괴 버튼 채움 위 흰 글자가 4.5:1 이상이다', () => {
@@ -304,8 +304,8 @@ describe('토큰 대비 — tint 면의 -500 경계선 (비텍스트 3:1, #709)'
   */
   it.each([
     ['--fg-subtle', 2.92],
-    ['--border-strong', 1.46],
-    ['--metric-unknown-500', 1.95],
+    ['--border-strong', 1.5],
+    ['--metric-unknown-500', 2.03],
   ])('%s 은 --band 위에서 3:1 에 미달한다 — unknown 선으로 쓰지 않은 이유다', (name, expected) => {
     const ratio = contrastRatio(token(name), token('--band'))
 
@@ -318,9 +318,9 @@ describe('토큰 대비 — tint 면의 -500 경계선 (비텍스트 3:1, #709)'
     둘 이유가 절반 사라지므로, 값이 바뀌면 그 판단을 다시 하라고 여기서 멈춘다.
   */
   it.each([
-    // `contrastRatio` 는 소수 2자리에서 **버린다** — 1.00 은 "1.00 미만이 아니라 딱 1.00대"
-    ['--metric-mid-100', 1],
-    ['--metric-critical-100', 1.05],
+    // `contrastRatio` 는 소수 2자리에서 **버린다**
+    ['--metric-mid-100', 1.09],
+    ['--metric-critical-100', 1.09],
   ])('%s 은 바닥과 밝기로 갈리지 않는다 — 색상만 다르다', (name, expected) => {
     const ratio = contrastRatio(token(name), token(SUNKEN))
 

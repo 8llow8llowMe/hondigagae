@@ -16,7 +16,7 @@ import type { HourlyWalkSafetyItem } from '@/types/insight'
  *
  * **홈의 회귀는 `features/home/walk-times-section.test.ts` 가 수정 없이 통과하는 것으로
  * 지킨다.** 이 파일은 승격된 컴포넌트 **자신의 계약**만 본다 — `hourly` 세 칸으로
- * `sr-only` 낱말과 창 안 tint 면을 센다.
+ * `sr-only` 낱말 · 막대 색 · 추천 구간 표시를 센다.
  */
 function hour(at: string, code: string, name: string): HourlyWalkSafetyItem {
   return {
@@ -51,8 +51,11 @@ describe('WalkTimesCurve — 칸마다 낱말로도 말한다 (DESIGN.md §2-3)'
   it('등급 이름을 보조기기에 남긴다 — 화면에서는 색과 숫자가 말한다', () => {
     const markup = render(null, null)
 
-    expect(markup).toContain('>주의<')
-    expect(markup).toContain('>안전<')
+    const cells = markup.split('<li ').slice(1)
+
+    for (const [index, name] of ['주의', '안전', '안전'].entries()) {
+      expect(cells[index]).toMatch(new RegExp(`<span class="sr-only">[^<]*(<!-- -->[^<]*)*${name}`))
+    }
   })
 
   it('행 라벨은 aria-hidden 이다 — 같은 낱말이 칸마다 이미 있다', () => {
@@ -63,83 +66,51 @@ describe('WalkTimesCurve — 칸마다 낱말로도 말한다 (DESIGN.md §2-3)'
   })
 })
 
-describe('WalkTimesCurve — 창 안 tint 면 (#312 · #656)', () => {
-  it('창에 드는 칸에만 면을 준다', () => {
-    const cells = render('2026-09-13T18:00:00', '2026-09-13T19:00:00')
-      .split('<li ')
-      .slice(1)
-      .map((cell) => cell.includes('bg-metric-'))
+/** 칸의 시각 라벨 — 추천 구간이면 굵게 쓴다 */
+function boldHours(markup: string): boolean[] {
+  return markup
+    .split('<li ')
+    .slice(1)
+    .map((cell) => /<span class="text-fg font-semibold">\d\d시</.test(cell))
+}
 
-    expect(cells).toEqual([false, true, true])
-  })
+/** 칸마다의 막대 클래스 */
+function barsOf(markup: string): string[] {
+  return markup
+    .split('<li ')
+    .slice(1)
+    .map(
+      (cell) => /<span aria-hidden="true" class="([^"]*rounded-full[^"]*)"/.exec(cell)?.[1] ?? '',
+    )
+}
 
-  it('창이 없으면 어느 칸에도 면을 주지 않는다', () => {
-    const cells = render(null, null).split('<li ').slice(1)
-
-    expect(cells.some((cell) => cell.includes('bg-metric-'))).toBe(false)
-  })
-
-  /** 면의 톤은 **칸의 등급**에서 온다 — 창 하나에 한 톤이 아니다 (#656) */
-  it('창 안 칸의 등급 색으로 칠한다', () => {
-    const markup = render('2026-09-13T17:00:00', '2026-09-13T19:00:00')
-    const cells = markup.split('<li ').slice(1)
-
-    expect(cells[0]).toContain('bg-metric-mid-100')
-    expect(cells[1]).toContain('bg-metric-high-100')
-  })
-})
-
-/**
- * **등급이 바뀌는 자리의 1px 선** — [#671](https://github.com/8llow8llowMe/hondigagae/issues/671) **C-1**.
- *
- * 창 안 tint 셋(`#FDECEC` 0.869 · `#FEF4E0` 0.912 · `#E4F0EA` 0.848)은 서로 1.02~1.05:1 이라
- * `filter: grayscale(1)` 로 렌더하면 **경계 하나 없는 한 덩어리**가 된다 — 면이 있다/없다(창
- * 안/밖)는 살아남지만 #656 이 새로 실은 **등급**이 통째로 사라진다. 그 자리를 `-500` 실선이
- * 메운다 (`METRIC_TINT_EDGE_TONE`, tint 위 3.53~3.97:1).
- *
- * **이 파일이 지키는 것은 "어디에 긋는가" 다.** 같은 등급이 이어지는 칸 사이에 선이 생기면
- * 면을 잇는 규칙(#312)이 깨지고, 창 밖에 선이 생기면 짝 없는 색 선이 된다 (DESIGN.md §10).
- */
-describe('WalkTimesCurve — 등급 경계선 (#671 C-1)', () => {
-  function edgesOf(markup: string): boolean[] {
-    return markup
-      .split('<li ')
-      .slice(1)
-      .map((cell) => cell.slice(0, cell.indexOf('>')))
-      .map((head) => head.includes('border-s'))
-  }
-
-  it('등급이 바뀌는 칸의 시작 모서리에만 선을 긋는다', () => {
-    // 17 주의 / 18 · 19 안전 — 창은 전부 덮는다
-    const markup = render('2026-09-13T17:00:00', '2026-09-13T19:00:00')
-
-    expect(edgesOf(markup)).toEqual([false, true, false])
-  })
-
-  it('선 색은 그 칸의 등급에서 온다 — 표를 손으로 펴지 않는다', () => {
-    const cells = render('2026-09-13T17:00:00', '2026-09-13T19:00:00').split('<li ').slice(1)
-
-    // 18시(안전)가 경계를 받았다 — 면과 선이 같은 톤이다
-    expect(cells[1]).toContain('bg-metric-high-100')
-    expect(cells[1]).toContain('border-metric-high-500')
-  })
-
-  /**
-   * **창이 시작하는 칸에는 긋지 않는다.** 거기는 면이 있다/없다가 이미 말하는 자리이고,
-   * 선을 더하면 "등급이 바뀐 자리" 라는 이 선의 뜻이 흐려진다.
-   */
-  it('창이 시작하는 칸에는 긋지 않는다', () => {
-    // 18 · 19 만 창 안이고, 17(주의) → 18(안전)은 창의 시작이다
-    expect(edgesOf(render('2026-09-13T18:00:00', '2026-09-13T19:00:00'))).toEqual([
+describe('WalkTimesCurve — 추천 구간 (#312)', () => {
+  it('창에 드는 시각만 굵게 쓴다', () => {
+    expect(boldHours(render('2026-09-13T18:00:00', '2026-09-13T19:00:00'))).toEqual([
       false,
-      false,
-      false,
+      true,
+      true,
     ])
   })
 
-  /** **면 없이 선만 쓰지 않는다** (`METRIC_TINT_EDGE_TONE` 은 짝으로 쓰는 표다) */
-  it('창이 없는 날에는 어느 칸에도 긋지 않는다', () => {
-    expect(edgesOf(render(null, null))).toEqual([false, false, false])
+  it('창이 없으면 어느 시각도 굵게 쓰지 않는다', () => {
+    expect(boldHours(render(null, null))).toEqual([false, false, false])
+  })
+})
+
+/** 막대의 색은 **칸의 등급**에서 온다 — 창 하나에 한 톤이 아니다 (#656) */
+describe('WalkTimesCurve — 막대 색은 칸마다의 등급이다', () => {
+  it('등급이 다른 칸은 색이 다르고 같은 칸은 같다 — 창과 무관하다', () => {
+    for (const markup of [
+      render(null, null),
+      render('2026-09-13T17:00:00', '2026-09-13T19:00:00'),
+    ]) {
+      const bars = barsOf(markup)
+
+      expect(bars[0]).toContain('bg-day-caution')
+      expect(bars[1]).toContain('bg-metric-high-500')
+      expect(bars[2]).toBe(bars[1])
+    }
   })
 })
 
@@ -169,7 +140,7 @@ describe('WalkTimesCurve — 중립 면 캡션 (#671 C-2)', () => {
     return renderToStaticMarkup(createElement(WalkTimesCurve, { hourly, goldenStart, goldenEnd }))
   }
 
-  it('창 안에 모르는 칸이 있으면 보이는 캡션을 낸다', () => {
+  it('모르는 칸이 있으면 보이는 캡션을 낸다', () => {
     const markup = renderHourly(WITH_UNKNOWN, '2026-09-13T18:00:00', '2026-09-13T20:00:00')
 
     expect(markup).toContain(messages.home.goldenCurveUnknownNote)
@@ -177,14 +148,12 @@ describe('WalkTimesCurve — 중립 면 캡션 (#671 C-2)', () => {
     expect(markup).toContain(`<p class="text-caption text-fg-muted break-keep">`)
   })
 
-  /** 그 칸이 실제로 중립 면을 받는다 — 캡션이 가리킬 대상이 있다 */
-  it('모르는 칸은 등급 색이 아니라 중립 면을 받는다', () => {
-    const cells = renderHourly(WITH_UNKNOWN, '2026-09-13T18:00:00', '2026-09-13T20:00:00')
-      .split('<li ')
-      .slice(1)
+  /** 그 칸이 실제로 회색 막대를 받는다 — 캡션이 가리킬 대상이 있다 */
+  it('모르는 칸은 등급 색이 아니라 회색 막대를 받는다', () => {
+    const bars = barsOf(renderHourly(WITH_UNKNOWN, '2026-09-13T18:00:00', '2026-09-13T20:00:00'))
 
-    expect(cells[1]).toContain('bg-band')
-    expect(cells[1]).not.toContain('bg-metric-')
+    expect(bars[1]).toContain('bg-border-strong')
+    expect(bars[1]).not.toMatch(/bg-metric-|bg-day-/)
   })
 
   it('모르는 칸이 없으면 캡션을 내지 않는다', () => {
@@ -193,15 +162,11 @@ describe('WalkTimesCurve — 중립 면 캡션 (#671 C-2)', () => {
     expect(markup).not.toContain(messages.home.goldenCurveUnknownNote)
   })
 
-  /**
-   * **창 밖의 모르는 칸에는 내지 않는다.** 거기에는 면이 아예 없어 회색으로 보일 것이
-   * 없다 — 없는 혼동에 캡션을 달면 거의 모든 날에 뜨고, 뜨는 것이 기본이 되면 실제로
-   * 필요한 날에 눈에 띄지 않는다.
-   */
-  it('모르는 칸이 창 밖이면 캡션을 내지 않는다', () => {
+  /* 막대는 창 밖에도 선다 — 회색 막대가 하나라도 보이면 뜻을 적는다 (2026-12-23) */
+  it('모르는 칸이 창 밖이어도 캡션을 낸다', () => {
     const markup = renderHourly(WITH_UNKNOWN, '2026-09-13T20:00:00', '2026-09-13T20:00:00')
 
-    expect(markup).not.toContain(messages.home.goldenCurveUnknownNote)
+    expect(markup).toContain(messages.home.goldenCurveUnknownNote)
   })
 })
 
