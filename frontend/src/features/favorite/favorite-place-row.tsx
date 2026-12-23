@@ -50,6 +50,7 @@ export function FavoritePlaceRow({
       metaWrap={missing}
       photo={{
         src: imageSrc(item.firstImage),
+        cpyrhtDivCd: item.cpyrhtDivCd,
         illustration: placeIllustration(item.contentTypeCode ?? null),
         typeName: item.contentTypeName,
         emptyLabel: messages.place.noImage,

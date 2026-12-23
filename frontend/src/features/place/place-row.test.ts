@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 
 import { describe, expect, it } from 'vitest'
 
-import { PlaceRow } from '@/features/place/place-row'
+import { PlaceRow, PlaceSummaryCard } from '@/features/place/place-row'
 import { messages } from '@/lib/messages'
 import { placeSummary } from '@/test/fixtures/place'
 import type { PlaceSummary } from '@/types/place'
@@ -368,5 +368,34 @@ describe('PlaceRow — 카페 분류의 유형 낱말 (#1181)', () => {
     const markup = render({ ...placeSummary, sourceCategory: '카페' })
 
     expect(markup).toContain(`>${placeSummary.contentType.name}, `)
+  })
+})
+
+describe('목록 사진 — 변경 금지면 자르지 않는다 (#1546)', () => {
+  const imageTag = (markup: string) => /<img[^>]*>/.exec(markup)?.[0] ?? ''
+
+  it.each([
+    ['Type3', 'object-contain'],
+    ['Type4', 'object-contain'],
+    ['Type1', 'object-cover'],
+    [null, 'object-cover'],
+  ])('%s 는 %s 로 그린다', (cpyrhtDivCd, expected) => {
+    expect(imageTag(render({ ...placeSummary, firstImage: LARGE_IMAGE, cpyrhtDivCd }))).toContain(
+      expected,
+    )
+  })
+
+  it('이 칸이 없는 옛 응답이면 지금처럼 칸을 채운다', () => {
+    expect(imageTag(render({ ...placeSummary, firstImage: LARGE_IMAGE }))).toContain('object-cover')
+  })
+
+  it('사진 카드로 설 때도 같다', () => {
+    const markup = renderToStaticMarkup(
+      createElement(PlaceSummaryCard, {
+        place: { ...placeSummary, firstImage: LARGE_IMAGE, cpyrhtDivCd: 'Type3' },
+      }),
+    )
+
+    expect(imageTag(markup)).toContain('object-contain')
   })
 })

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { resolveMock } from '@/lib/api/mock'
 import { MOCK_EMAIL_CODE } from '@/lib/api/mock/auth-data'
 import { MOCK_PLACES } from '@/lib/api/mock/place-data'
+import { mockPlaceDetail } from '@/lib/api/mock/place-detail-data'
 import { mockStore, resetMockStore } from '@/lib/api/mock/store'
 import { isAllowedImageHost } from '@/lib/image/remote-host'
 import type { SliceResponse } from '@/types/api'
@@ -388,6 +389,15 @@ describe('mock 데이터 품질', () => {
   it('사진이 있으면 firstImage2 도 함께 온다', () => {
     for (const p of MOCK_PLACES.filter((x) => isAllowedImageHost(x.firstImage))) {
       expect(p.firstImage2).not.toBeNull()
+    }
+  })
+
+  it('변경 금지 사진이 있고 상세가 같은 이용 조건을 말한다 (#1546)', () => {
+    const known = MOCK_PLACES.filter((p) => p.cpyrhtDivCd != null)
+
+    expect(known.some((p) => p.cpyrhtDivCd === 'Type3')).toBe(true)
+    for (const p of known) {
+      expect(mockPlaceDetail(p.placeId)?.cpyrhtDivCd).toBe(p.cpyrhtDivCd)
     }
   })
 

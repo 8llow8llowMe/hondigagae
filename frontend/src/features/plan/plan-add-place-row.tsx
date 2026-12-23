@@ -10,6 +10,7 @@ import { placeRowMeta } from '@/features/place/place-row'
 import { ADD_ROW_CLASS } from '@/features/plan/plan-add-place-rows'
 import { listThumbnailSrc } from '@/lib/image/thumbnail'
 import { messages } from '@/lib/messages'
+import { photoFitClass } from '@/lib/place/copyright'
 import { placeIllustration } from '@/lib/place/illustration'
 import { addPlaceConfirmNotice, type AddPlaceConfirmReason } from '@/lib/plan/add-place-confirm'
 import type { PlanDaySaveError } from '@/lib/plan/save-error'
@@ -140,7 +141,7 @@ function PlaceThumb({ place }: { place: PlaceSummary }) {
   return (
     <div className="bg-band relative size-16 shrink-0 overflow-hidden rounded-sm">
       {src !== null ? (
-        <Image src={src} alt="" fill sizes="64px" className="object-cover" />
+        <Image src={src} alt="" fill sizes="64px" className={photoFitClass(place.cpyrhtDivCd)} />
       ) : illustration !== null ? (
         // eslint-disable-next-line @next/next/no-img-element -- 저장소의 SVG 라 최적화 대상이 아니다
         <img src={illustration} alt="" className="absolute inset-0 size-full object-cover" />

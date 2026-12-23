@@ -22,6 +22,8 @@ export type PlaceSummary = {
   lng: number | null
   firstImage: string | null
   firstImage2: string | null
+  /** 대표 사진의 이용 조건. 상세의 `cpyrhtDivCd` 와 같은 값이다. 옛 응답에는 이 칸이 없다 (#1546) */
+  cpyrhtDivCd?: string | null
   petAllowanceType: EnumMetadata
   /**
    * 입장 가능 반려견 크기. **상세 응답의 `petInfo.allowedPetSize` 와 같은 축이다.**

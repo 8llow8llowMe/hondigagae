@@ -32,6 +32,7 @@ describe('변경 금지 사진 (#1544)', () => {
     ['Type9', false],
     ['', false],
     [null, false],
+    [undefined, false],
   ])('%s → %s', (code, expected) => {
     expect(forbidsDerivatives(code)).toBe(expected)
   })
@@ -40,5 +41,6 @@ describe('변경 금지 사진 (#1544)', () => {
     expect(photoFitClass('Type3', 'pt-16')).toBe('object-contain p-1 pt-16')
     expect(photoFitClass('Type1', 'pt-16')).toBe('object-cover')
     expect(photoFitClass(null)).toBe('object-cover')
+    expect(photoFitClass(undefined)).toBe('object-cover')
   })
 })

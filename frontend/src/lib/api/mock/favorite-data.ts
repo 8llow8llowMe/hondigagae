@@ -50,6 +50,7 @@ function toItem(placeId: string): FavoritePlaceItem {
       petAllowanceName: null,
       indoor: null,
       firstImage: null,
+      cpyrhtDivCd: null,
     }
   }
 
@@ -62,6 +63,7 @@ function toItem(placeId: string): FavoritePlaceItem {
     petAllowanceName: place.petAllowanceType.name,
     indoor: place.indoor,
     firstImage: place.firstImage,
+    cpyrhtDivCd: place.cpyrhtDivCd ?? null,
   }
 }
 

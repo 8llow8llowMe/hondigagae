@@ -28,10 +28,11 @@ const NO_DERIVATIVES = new Set(['Type3', 'Type4'])
  * 변경 금지 사진인가 (#1544). 칸에 맞춰 자르는 것도 변경이라 이런 사진은 전체를 보여 준다.
  *
  * **그 사진의 값을 넘긴다.** `images[]` 는 장마다 값이 다르고, 대표 사진(`firstImage`)만 장소의
- * 값을 쓴다. `null` 은 이용 조건을 모르는 것이라 금지로 단정하지 않는다.
+ * 값을 쓴다. `null` 은 이용 조건을 모르는 것이라 금지로 단정하지 않는다. 서버가 화면보다 늦게
+ * 배포되는 동안 목록 응답에는 이 칸이 아예 없어(`undefined`) 같은 뜻으로 읽는다 (#1546).
  */
-export function forbidsDerivatives(cpyrhtDivCd: string | null): boolean {
-  return cpyrhtDivCd !== null && NO_DERIVATIVES.has(cpyrhtDivCd.trim())
+export function forbidsDerivatives(cpyrhtDivCd: string | null | undefined): boolean {
+  return cpyrhtDivCd != null && NO_DERIVATIVES.has(cpyrhtDivCd.trim())
 }
 
 /**
@@ -41,6 +42,6 @@ export function forbidsDerivatives(cpyrhtDivCd: string | null): boolean {
  * `p-1` 은 둥근 모서리가 사진 귀퉁이를 깎지 않을 만큼이다(반지름 12 에서 3.6px). 사진 위에 버튼이나
  * 글자가 뜨는 칸은 `clearance` 로 그 자리만큼 더 비운다.
  */
-export function photoFitClass(cpyrhtDivCd: string | null, clearance = ''): string {
+export function photoFitClass(cpyrhtDivCd: string | null | undefined, clearance = ''): string {
   return forbidsDerivatives(cpyrhtDivCd) ? cn('object-contain p-1', clearance) : 'object-cover'
 }

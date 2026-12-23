@@ -387,3 +387,22 @@ describe('담기 목록 화면의 틀 (#451)', () => {
     expect(page).not.toContain('lg:border-l')
   })
 })
+
+const PHOTO = 'http://tong.visitkorea.or.kr/cms/resource/60/2666460_image2_1.jpg'
+
+describe('장소 담기 사진 — 변경 금지면 자르지 않는다 (#1546)', () => {
+  it.each([
+    ['Type3', 'object-contain'],
+    ['Type4', 'object-contain'],
+    ['Type1', 'object-cover'],
+    [null, 'object-cover'],
+  ])('%s 는 %s 로 그린다', (cpyrhtDivCd, expected) => {
+    expect(renderRow({ place: { ...placeSummary, firstImage: PHOTO, cpyrhtDivCd } })).toContain(
+      expected,
+    )
+  })
+
+  it('이 칸이 없는 옛 응답이면 지금처럼 칸을 채운다', () => {
+    expect(renderRow({ place: { ...placeSummary, firstImage: PHOTO } })).toContain('object-cover')
+  })
+})

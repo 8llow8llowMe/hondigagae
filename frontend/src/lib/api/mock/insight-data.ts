@@ -227,6 +227,7 @@ export function mockRecommendations(
     lng: place.lng as number,
     firstImage: place.firstImage as string,
     firstImage2: place.firstImage2,
+    cpyrhtDivCd: place.cpyrhtDivCd ?? null,
     petAllowanceType: {
       ...place.petAllowanceType,
       description: place.petAllowanceType.description ?? null,

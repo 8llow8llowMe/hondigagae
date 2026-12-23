@@ -1,6 +1,7 @@
 import Image from 'next/image'
 
 import { imageLoadingProps } from '@/lib/image/loading'
+import { photoFitClass } from '@/lib/place/copyright'
 import { cn } from '@/lib/utils/cn'
 
 /**
@@ -29,6 +30,7 @@ const SIZES: Record<PlacePhotoSize, string> = {
 
 export function PlacePhoto({
   src,
+  cpyrhtDivCd,
   illustration = null,
   typeName = null,
   emptyLabel,
@@ -36,6 +38,8 @@ export function PlacePhoto({
   priority = false,
 }: {
   src: string | null
+  /** 이 사진의 이용 조건. 변경 금지면 자르지 않는다 (`photoFitClass`) */
+  cpyrhtDivCd: string | null | undefined
   illustration?: string | null
   typeName?: string | null
   emptyLabel: string
@@ -50,7 +54,7 @@ export function PlacePhoto({
           alt=""
           fill
           sizes={SIZES[size]}
-          className="object-cover"
+          className={photoFitClass(cpyrhtDivCd)}
           {...imageLoadingProps(priority)}
         />
       ) : illustration !== null ? (

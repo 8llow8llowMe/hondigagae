@@ -71,6 +71,8 @@ describe('toRecommendationCards', () => {
 
     expect(second?.place).toEqual({
       firstImage: recommendationItem.firstImage,
+      // 옛 응답에는 이 칸이 없다 (#1546)
+      cpyrhtDivCd: null,
       contentType: recommendationItem.contentType,
       petAllowanceType: {
         code: 'PARTIALLY_ALLOWED',

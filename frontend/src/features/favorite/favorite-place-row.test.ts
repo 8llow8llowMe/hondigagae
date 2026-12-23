@@ -85,3 +85,20 @@ describe('FavoritePlaceRow — 장소 찾기와 같은 카드', () => {
     expect(markup).toContain(messages.place.noImage)
   })
 })
+
+const PHOTO = 'http://tong.visitkorea.or.kr/cms/resource/60/2666460_image2_1.jpg'
+
+describe('저장한 장소 사진 — 변경 금지면 자르지 않는다 (#1546)', () => {
+  it.each([
+    ['Type3', 'object-contain'],
+    ['Type4', 'object-contain'],
+    ['Type1', 'object-cover'],
+    [null, 'object-cover'],
+  ])('%s 는 %s 로 그린다', (cpyrhtDivCd, expected) => {
+    expect(render({ firstImage: PHOTO, cpyrhtDivCd })).toContain(expected)
+  })
+
+  it('이 칸이 없는 옛 응답이면 지금처럼 칸을 채운다', () => {
+    expect(render({ firstImage: PHOTO })).toContain('object-cover')
+  })
+})
