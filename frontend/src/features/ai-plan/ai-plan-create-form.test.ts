@@ -29,7 +29,7 @@ const SEOGWIPO_SI = SIGUNGU_LABEL['3'] ?? ''
 const OPEN_BY_BUDGET = { budgetManwon: '30' } as const
 const OPEN_BY_REGION = { sigunguCode: '4' } as const
 // 접힌 줄 요약 span — `AiPlanDetailsDisclosure` 가 접혔을 때만 낸다
-const SUMMARY_LINE = /<span class="[^"]*ms-auto truncate">([^<]*)<\/span>/
+const SUMMARY_LINE = /<span class="[^"]*ms-auto [^"]*truncate[^"]*">([^<]*)<\/span>/
 
 function pet(petId: string, name: string): Pet {
   return {
@@ -79,7 +79,7 @@ describe('AiPlanCreateForm — 자유 입력은 선택이다 (아트보드 01)',
   })
 
   it('예시 문구를 함께 둔다 — "뭘 써야 하지" 에서 막히지 않게', () => {
-    expect(render()).toContain(messages.aiPlan.fieldNoteHint)
+    expect(render()).toContain('예) “차 없이 다닐 수 있게”, “숙소는 서귀포 근처”')
   })
 
   it('500자로 상한을 건다 (AIPLAN_107)', () => {
@@ -167,15 +167,18 @@ describe('AiPlanCreateForm — 반려견은 체크박스 여러 마리 (#128)', 
   })
 
   /*
-    #1066 — 선택 근거는 상시 줄이 아니라 라벨 옆 `InfoTip` 이다. 첫 렌더는 닫힌 상태라
-    본문은 서지 않고 여는 버튼만 선다 (내용은 연 뒤 — `info-tip.test.ts`).
+    선택 근거는 한 줄이 늘 보이고, 어디에 쓰는지는 버튼으로 연 다이얼로그에 있다. 닫힌 첫
+    렌더에는 자세한 설명이 서지 않는다.
   */
-  it('선택 근거를 라벨 옆 InfoTip 으로 연다 — 상시 줄로 세우지 않는다', () => {
+  it('선택 근거 한 줄과 44px 다이얼로그 버튼을 낸다', () => {
     const html = render()
-    const legend = html.slice(html.indexOf('<legend'), html.indexOf('</legend>'))
+    const button =
+      new RegExp(`<button[^>]*>${messages.aiPlan.fieldPetHintLabel}`).exec(html)?.[0] ?? ''
 
-    expect(legend).toContain(`aria-label="${messages.aiPlan.fieldPetHintLabel}"`)
-    expect(html).not.toContain(messages.aiPlan.fieldPetHint)
+    expect(html).toContain(messages.aiPlan.fieldPetHint)
+    expect(button).toContain('aria-haspopup="dialog"')
+    expect(button).toContain('min-h-11')
+    expect(html).not.toContain(messages.aiPlan.fieldPetUsage)
   })
 })
 
@@ -384,7 +387,9 @@ describe('AiPlanCreateForm — 선택 항목을 접는다', () => {
   })
 
   it('접힌 줄이 기본값을 읽어 준다', () => {
-    expect(render()).toContain('제주 전체 · 예산 상관없음')
+    expect(render()).toContain(
+      `${messages.aiPlan.fieldRegionAll}, ${messages.aiPlan.detailsBudgetAny}`,
+    )
   })
 
   it('예산이 이미 있으면 펼친 채로 연다 — 조건 바꾸기로 돌아온 경우다', () => {

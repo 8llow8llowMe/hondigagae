@@ -25,6 +25,9 @@ function render(overrides: Partial<AiPlanProgressProps> = {}) {
   return renderToStaticMarkup(createElement(AiPlanProgress, props))
 }
 
+/** 경과 한 줄의 문구 */
+const elapsedLine = (elapsed: string) => messages.aiPlan.jobElapsed.replace('{elapsed}', elapsed)
+
 /** 마크업에 그 조각이 몇 번 나오는가 — 눈금 칸처럼 개수가 곧 계약인 것을 센다 */
 function count(html: string, needle: string): number {
   return html.split(needle).length - 1
@@ -148,29 +151,42 @@ describe('AiPlanProgress — 그만두기 (#250)', () => {
     **버튼으로 보이고 44 다** (#1180). `ghost` · `sm`(32) 이라 아래 설명 문단의 소제목처럼 읽혔다
     (2026-10-06 사용성 점검 2회차, 실측 72×32).
   */
-  it.each(['normal', 'exceeded'] as const)(
-    '%s 화면의 그만두기는 테두리 있는 44px 버튼이다',
-    (phase) => {
-      const html = render({ phase, onCancel: () => undefined })
-      const button = /<button[^>]*>(?:(?!<\/button>).)*?그만두기<\/button>/s.exec(html)?.[0] ?? ''
+  it.each(['normal', 'exceeded'] as const)('%s 화면의 그만두기는 44px 이상의 버튼이다', (phase) => {
+    const html = render({ phase, onCancel: () => undefined })
+    const button = /<button[^>]*>(?:(?!<\/button>).)*?그만두기<\/button>/s.exec(html)?.[0] ?? ''
 
-      expect(button).not.toBe('')
-      expect(button).toContain('h-11')
-      expect(button).not.toContain('h-8')
-      expect(button).not.toContain('-ml-3')
-    },
-  )
+    expect(button).not.toBe('')
+    // size lg(52px) — 44 하한을 넘는다
+    expect(button).toContain('h-13')
+    expect(button).not.toContain('h-8')
+    expect(button).not.toContain('-ml-3')
+  })
+
+  /* 설명 문단의 소제목처럼 읽히지 않게 채운 면을 갖는다 (#1180) */
+  it('진행 화면의 그만두기는 면이 있는 버튼이다', () => {
+    const html = render({ onCancel: () => undefined })
+    const button = /<button[^>]*>(?:(?!<\/button>).)*?그만두기<\/button>/s.exec(html)?.[0] ?? ''
+
+    expect(button).toContain('bg-band')
+  })
+
+  it('취소를 보내는 동안에는 곧바로 멈추지 않는다고 말한다', () => {
+    const html = render({ onCancel: () => undefined, canceling: true })
+
+    expect(html).toContain(messages.aiPlan.jobCancelHint)
+    expect(html).toContain('aria-busy="true"')
+  })
 
   it('onCancel 이 없으면 버튼을 그리지 않는다', () => {
     expect(render()).not.toContain(messages.aiPlan.jobCancel)
   })
 
-  it('onCancel 이 있으면 버튼과 한계 안내를 함께 그린다', () => {
+  it('onCancel 이 있으면 그만두기를 그린다', () => {
     const html = render({ onCancel: () => undefined })
 
     expect(html).toContain(messages.aiPlan.jobCancel)
-    // 협조적 취소라 즉시 멈추지 않는다는 것을 누르기 전에 말한다
-    expect(html).toContain(messages.aiPlan.jobCancelHint)
+    // 즉시 멈추지 않는다는 안내는 누른 뒤에 선다. 누르기 전에는 떠나도 된다는 말만 둔다
+    expect(html).not.toContain(messages.aiPlan.jobCancelHint)
   })
 
   /*
@@ -202,7 +218,7 @@ describe('AiPlanProgress — 경과 시간 (#710)', () => {
   it('경과 시간과 예상 시간을 함께 말한다', () => {
     const html = render({ elapsedMs: 72_000 })
 
-    expect(html).toContain('1분 12초')
+    expect(html).toContain(elapsedLine('1분 12초'))
     expect(html).toContain('1~2분')
   })
 
@@ -211,18 +227,13 @@ describe('AiPlanProgress — 경과 시간 (#710)', () => {
   })
 
   /*
-    **1초마다 바뀌는 값이라 낭독 영역 밖이어야 한다.** 안에 있으면 스크린리더가 매 초
-    읽고, 그 소음에 정작 바뀐 단계 이름이 묻힌다. 이 화면에서 `aria-live` 영역은 하나이므로
-    그 뒤를 보면 밖인지 알 수 있다.
+    **1초마다 바뀌는 값이라 낭독에서 빼야 한다.** 진행 화면에서는 스크린리더가 매 초 읽고
+    바뀐 단계 이름이 그 소음에 묻힌다. 값을 담은 요소 자체가 `aria-hidden` 이어야 한다.
   */
   it('경과 시간을 낭독하지 않는다', () => {
     const html = render({ elapsedMs: 72_000, stepProgress: { order: 4, total: 4 } })
 
-    /*
-      **값을 담은 요소 자체가 `aria-hidden` 이어야 한다.** 낭독 영역 밖에 두는 것만으로는
-      부족하다 — 나중에 누가 이 줄을 `role="status"` 안으로 옮기면 그날부터 매 초 읽힌다.
-    */
-    expect(html).toMatch(/<div aria-hidden="true"[^>]*><p>1분 12초 지남/)
+    expect(html).toMatch(/<p aria-hidden="true"[^>]*>1분 12초 지남/)
   })
 
   it('상한 초과 화면에서도 얼마나 기다렸는지 말한다', () => {
@@ -238,10 +249,9 @@ describe('AiPlanProgress — 경과 시간 (#710)', () => {
 describe('AiPlanProgress — 경과 시계 하나 (#1057 → #1176 → #1431)', () => {
   const DRAFTING = { code: 'DRAFTING', name: '일정 구성', description: '일정을 구성합니다.' }
 
-  /** 경과 묶음(`aria-hidden` div) 안의 줄 — 순서대로 */
+  /** 경과를 말하는 줄 — 시계가 둘이면 둘이 잡힌다 */
   function captionLines(html: string): string[] {
-    const block = /<div aria-hidden="true"[^>]*>((?:<p>[^<]*<\/p>)+)<\/div>/.exec(html)?.[1] ?? ''
-    return [...block.matchAll(/<p>([^<]*)<\/p>/g)].map((match) => match[1] ?? '')
+    return [...html.matchAll(/<p[^>]*>([^<]*지남[^<]*)<\/p>/g)].map((match) => match[1] ?? '')
   }
 
   it('단계 이름 옆에 경과가 붙지 않고, 경과는 한 줄이다', () => {
@@ -253,8 +263,8 @@ describe('AiPlanProgress — 경과 시계 하나 (#1057 → #1176 → #1431)', 
     })
 
     expect(html).not.toContain('초째')
-    expect(html).toContain(`${DRAFTING.name}</span>`)
-    expect(captionLines(html)).toEqual(['1분 8초 지남 · 보통 1~2분쯤 걸려요'])
+    expect(html).toMatch(new RegExp(`<p[^>]*>${DRAFTING.name}</p>`))
+    expect(captionLines(html)).toEqual([elapsedLine('1분 8초')])
   })
 
   /* 새로고침 직후 — 구독 경과는 0 부터, 단계 경과는 서버 시각이라 이어진다 */
@@ -266,7 +276,7 @@ describe('AiPlanProgress — 경과 시계 하나 (#1057 → #1176 → #1431)', 
       stepProgress: { order: 4, total: 4 },
     })
 
-    expect(captionLines(html)).toEqual(['1분 6초 지남 · 보통 1~2분쯤 걸려요'])
+    expect(captionLines(html)).toEqual([elapsedLine('1분 6초')])
   })
 
   it.each([
@@ -278,7 +288,7 @@ describe('AiPlanProgress — 경과 시계 하나 (#1057 → #1176 → #1431)', 
       stepElapsedMs === undefined ? { elapsedMs: 72_000 } : { elapsedMs: 72_000, stepElapsedMs },
     )
 
-    expect(captionLines(html)).toEqual(['1분 12초 지남 · 보통 1~2분쯤 걸려요'])
+    expect(captionLines(html)).toEqual([elapsedLine('1분 12초')])
   })
 
   it('구독 경과를 받지 못하면 그 줄이 없다', () => {
@@ -291,7 +301,7 @@ describe('AiPlanProgress — 경과 시계 하나 (#1057 → #1176 → #1431)', 
   it('상한 초과 화면도 한 줄이다', () => {
     const html = render({ phase: 'exceeded', elapsedMs: 330_000, stepElapsedMs: 320_000 })
 
-    expect(html).toContain('<p>5분 30초 지남 · 보통 1~2분쯤 걸려요</p>')
+    expect(captionLines(html)).toEqual([elapsedLine('5분 30초')])
     expect(html).not.toContain('이 단계')
   })
 })
@@ -305,31 +315,32 @@ describe('AiPlanProgress — 단계 눈금 (#710)', () => {
     const five = render({ stepProgress: { order: 2, total: 5 } })
     const four = render({ stepProgress: { order: 2, total: 4 } })
 
-    expect(count(five, 'rounded-full')).toBe(5)
-    expect(count(four, 'rounded-full')).toBe(4)
+    expect(count(five, 'h-1 flex-1')).toBe(5)
+    expect(count(four, 'h-1 flex-1')).toBe(4)
   })
 
   /*
-    **지나간 칸과 지금 칸이 갈려야 `4 / 4` 가 "끝났는데 멈췄다" 로 읽히지 않는다.**
-    앞의 셋이 채워져 있으면 같은 숫자가 "마지막 하나를 하고 있다" 가 된다.
+    **지나간 칸과 지금 칸이 갈려야 마지막 칸이 "끝났는데 멈췄다" 로 읽히지 않는다.**
+    앞의 셋이 채워져 있으면 "마지막 하나를 하고 있다" 가 된다.
   */
   it('지나간 칸·지금 칸·남은 칸을 구분한다', () => {
     const html = render({ stepProgress: { order: 4, total: 4 } })
 
-    expect(count(html, 'rounded-full bg-fg"')).toBe(3)
+    expect(count(html, 'h-1 flex-1 bg-brand-500"')).toBe(3)
     expect(count(html, 'animate-pulse')).toBe(1)
+    expect(count(html, 'h-1 flex-1 bg-border"')).toBe(0)
   })
 
   it('첫 단계에서는 채운 칸이 없다', () => {
     const html = render({ stepProgress: { order: 1, total: 4 } })
 
-    expect(count(html, 'rounded-full bg-fg"')).toBe(0)
-    expect(count(html, 'rounded-full bg-band')).toBe(3)
+    expect(count(html, 'h-1 flex-1 bg-brand-500"')).toBe(0)
+    expect(count(html, 'h-1 flex-1 bg-border"')).toBe(3)
   })
 
   /* 단계가 없으면 눈금도 없다 — `PENDING` 에서 0칸을 그리면 시작한 것으로 보인다 */
   it('단계 값이 없으면 눈금을 그리지 않는다', () => {
-    expect(count(render(), 'rounded-full')).toBe(0)
+    expect(count(render(), 'data-step-bar')).toBe(0)
   })
 
   /*
@@ -384,33 +395,34 @@ describe('AiPlanProgress — 조건 블록 (#710)', () => {
   })
 })
 
-describe('AiPlanProgress — 캐릭터 (#939)', () => {
-  const wrapper = (html: string) => html.match(/<span [^>]*data-character="[^"]*"[^>]*>/g) ?? []
+describe('AiPlanProgress — 캐릭터 (DESIGN.md §0-5)', () => {
+  const dogs = (html: string) => html.match(/<img [^>]*data-dog="[^"]*"[^>]*>/g) ?? []
 
-  it('생성 중에는 목줄 산책 한 마리가 선다', () => {
-    const tags = wrapper(render())
+  it.each([
+    ['normal', 'walk'],
+    ['slow', 'walk'],
+    ['exceeded', 'sit'],
+  ] as const)('%s 국면에는 %s 자세 한 마리가 장식으로 선다', (phase, pose) => {
+    const tags = dogs(render({ phase }))
+
     expect(tags).toHaveLength(1)
-    expect(tags[0]).toContain('data-character="leash"')
-    expect(tags[0]).toContain('aria-hidden="true"')
+    expect(tags[0]).toContain(`data-dog="${pose}"`)
+    expect(tags[0]).toContain('alt=""')
   })
 
-  /* 블록 `py-5` 만큼 내려 발을 구분선에 댄다 — 개가 아래 여백을 써서 블록이 자라지 않는다 */
-  it('발을 블록 아래 구분선에 댄다', () => {
-    expect(wrapper(render())[0]).toMatch(/-mb-5/)
-  })
-
-  /* 1초마다 낭독되지 않게 경과 시간을 뺀 것과 같은 이유 — 낭독 영역에 그림을 들이지 않는다 */
+  /* 낭독 영역에 그림을 들이지 않는다 */
   it('낭독 영역(role=status) 밖이다', () => {
     const html = render({ stepProgress: { order: 2, total: 4 } })
     const start = html.indexOf('role="status"')
-    // 낭독 영역이 사라지면 `slice(-1)` 이 마지막 한 글자가 되어 아래 단언이 헛되이 통과한다
+
     expect(start).toBeGreaterThan(-1)
-    const status = html.slice(start)
-    const statusEnd = status.indexOf('</div>')
-    expect(status.slice(0, statusEnd)).not.toContain('data-character')
+    expect(html.indexOf('data-dog')).toBeGreaterThan(-1)
+    expect(html.indexOf('data-dog')).toBeLessThan(start)
   })
 
-  it('상한 초과 갈래에는 없다 — 기다림이 아니라 직접 확인이다', () => {
-    expect(wrapper(render({ phase: 'exceeded' }))).toHaveLength(0)
+  it('화면 제목이 h1 하나다', () => {
+    for (const phase of ['normal', 'exceeded'] as const) {
+      expect(count(render({ phase }), '<h1')).toBe(1)
+    }
   })
 })

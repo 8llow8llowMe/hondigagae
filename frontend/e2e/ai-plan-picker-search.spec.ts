@@ -19,7 +19,7 @@ async function openPicker(page: Page): Promise<void> {
 
   // 꼭 넣을 장소는 접혀 있는 상세 조건 안이다 — 폼의 기본 화면은 반려견·기간만 묻는다
   await page.getByRole('button', { name: /더 자세히 정할게요/ }).click()
-  await page.getByRole('button', { name: '+ 장소 고르기' }).click()
+  await page.getByRole('button', { name: '장소 고르기' }).click()
 
   await expect(page.getByRole('tablist', { name: '장소 고르는 방법' })).toBeVisible()
 }

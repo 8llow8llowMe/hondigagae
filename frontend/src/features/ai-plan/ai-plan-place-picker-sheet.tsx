@@ -112,27 +112,22 @@ function PickerBody({
       onClose={onClose}
       title={messages.aiPlan.pickerTitle}
       footer={
-        <Button size="lg" className="w-full" onClick={() => onConfirm(draft)}>
-          {draft.length === 0
-            ? messages.aiPlan.pickerConfirmEmpty
-            : messages.aiPlan.pickerConfirm.replace('{count}', String(draft.length))}
-        </Button>
+        <div className="flex gap-2 [&>*]:flex-1">
+          <Button variant="secondary" size="lg" onClick={onClose}>
+            {messages.common.close}
+          </Button>
+          {/* 처음부터 고른 곳이 없으면 닫기와 같은 일이라 내지 않는다. 모두 뺐으면 그것도 담아야 한다 */}
+          {(draft.length > 0 || selected.length > 0) && (
+            <Button size="lg" onClick={() => onConfirm(draft)}>
+              {draft.length === 0
+                ? messages.aiPlan.pickerConfirmEmpty
+                : messages.aiPlan.pickerConfirm.replace('{count}', String(draft.length))}
+            </Button>
+          )}
+        </div>
       }
     >
       <div className="flex flex-col gap-3">
-        {/*
-          **시트 안 좌우 축을 `INSET_CLASS.panel`(평평한 16)로 모은다** (#473). 예전에는
-          `px-4 md:px-6`(16/24)을 세 군데에 따로 적어 두고 있었고, 목록만 3a 로 옮기면
-          기준 줄과 행의 세로선이 md 에서 어긋난다 — 값을 한 상수로 모은다.
-
-          **`card`(16/20)가 아니라 `panel` 이다** (`lib/ui/inset.ts` JSDoc). 시트는 md 이상에서
-          `md:max-w-sm`(384) **고정 폭 컨테이너**이고, `md:` 는 언제나 **뷰포트** 기준이라
-          `card` 의 `md:px-5` 는 컨테이너 자신의 폭이 아니라 화면 폭을 보고 붙는다 — 시트
-          자신의 머리(`px-4`)·footer(`px-4`)는 그대로인데 본문만 20 으로 밀려 1280 실측에서
-          4px 어긋났다. `card` 는 3층 표면 **안쪽 전용**이고 시트는 카드가 아니다(§3-2).
-          저장소의 다른 시트 본문(`place-add-to-plan-sheet` · `map-sheet` ·
-          `place-login-prompt-sheet`)도 전부 평평한 16 이다.
-        */}
         <div className={cn('flex items-center justify-between gap-2', INSET_CLASS.panel)}>
           <PickerTabs current={tab} onChange={setTab} favoritesCount={query.data?.totalCount} />
           <p className="text-caption text-fg-muted shrink-0 tabular-nums">
@@ -432,7 +427,7 @@ function PickerRowList({
                 */
                 disabled={!pinnable || (limitReached && !checked)}
                 onChange={() => onToggle(item)}
-                className="accent-brand-500 focus-visible:ring-brand-500 row-span-2 size-5 shrink-0 rounded focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:outline-none"
+                className="accent-fg focus-visible:ring-brand-500 row-span-2 size-5 shrink-0 rounded focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:outline-none"
               />
 
               <span className="text-body-2 text-fg min-w-0 truncate font-medium">
@@ -440,7 +435,7 @@ function PickerRowList({
               </span>
               <span className="text-caption text-fg-muted min-w-0 truncate">
                 {pinnable
-                  ? (placeMetaLine(item.addr, item.indoor) ?? '')
+                  ? (placeMetaLine(item.addr, item.indoor, null, ', ') ?? '')
                   : messages.aiPlan.pickerUnpinnable}
               </span>
             </label>
