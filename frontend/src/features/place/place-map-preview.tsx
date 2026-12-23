@@ -51,12 +51,12 @@ export function PlaceMapPreview({
   const suitability = usePlaceSuitability(placeId, condition)
   const walkSafety = usePlaceWalkSafety(placeId, condition)
 
-  const favorite = usePlaceFavorite({ placeId, authed })
   const [addOpen, setAddOpen] = useState(false)
   const [loginIntent, setLoginIntent] = useState<'add' | 'save' | null>(null)
   const [added, setAdded] = useState(false)
 
   const title = summary?.title ?? detail.data?.title ?? null
+  const favorite = usePlaceFavorite({ placeId, title, authed })
   /*
     담기 항목 유형 — 음식점은 식사(`MEAL`)로 담는다 (#1447 · 일정상세 D26-5). 제목과 같은 출처
     (요약 먼저, 없으면 상세)를 본다. 둘 다 없으면 담기 시트가 서지 않는다(`title !== null`).

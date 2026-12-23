@@ -3,7 +3,6 @@
 import { type ReactNode, type Ref, useId, useState } from 'react'
 import Link from 'next/link'
 
-import { Badge } from '@/components/badge'
 import { Button, ButtonLink } from '@/components/button'
 import { FormAlert } from '@/components/form-alert'
 import {
@@ -26,6 +25,7 @@ import { METRIC_WORD_TONE, MetricBadge } from '@/components/metric'
 import { Skeleton } from '@/components/skeleton'
 import { WeatherGlyph } from '@/components/weather-glyph'
 import { placeTypeLabel } from '@/features/place/filter-labels'
+import { PetAllowanceBadge, petAllowanceTone } from '@/features/place/pet-allowance-badge'
 import { PhotoGallery } from '@/features/place/photo-gallery'
 import {
   type PreviewVerdictFact,
@@ -131,7 +131,7 @@ export function PlaceMapPreviewBody({
   const place = detail.data
   const title = summary?.title ?? place?.title ?? null
   const contentTypeCode = summary?.contentType.code ?? place?.contentType.code ?? null
-  const inset = variant === 'sheet' ? 'px-4' : 'px-5'
+  const inset = variant === 'sheet' ? 'px-6' : 'px-5'
   /*
     **사진은 상세의 이미지 목록이다** (#1230). 상세 응답 전에는 목록 행의 대표 사진 한 장으로 먼저
     서고, 응답이 오면 **대표를 첫 장으로 둔 채** 목록을 잇는다(`galleryImagesLeadingFirst`).
@@ -407,25 +407,17 @@ function PreviewChips({
   if (allowance === null) return null
 
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      {allowance.code === 'UNKNOWN' ? (
-        <MetricBadge tone="unknown" size="sm">
-          {messages.place.petAllowanceUnknown}
-        </MetricBadge>
-      ) : (
-        <Badge tone="neutral" size="sm" className="gap-1">
-          <PawIcon size={14} />
-          {size === null ? allowance.name : `${allowance.name} · ${size}`}
-        </Badge>
-      )}
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <PetAllowanceBadge
+        tone={petAllowanceTone(allowance.code)}
+        name={size === null ? allowance.name : `${allowance.name}, ${size}`}
+      />
       {indoorWord === null ? (
         <MetricBadge tone="unknown" size="sm">
           {messages.place.rowIndoorUnknown}
         </MetricBadge>
       ) : (
-        <Badge tone="neutral" size="sm">
-          {indoorWord}
-        </Badge>
+        <span className="text-body-2 text-fg-muted">{indoorWord}</span>
       )}
     </div>
   )
@@ -912,7 +904,7 @@ function PreviewBottomBar({
   actions: PlaceMapPreviewActions
   variant: PlaceMapPreviewVariant
 }) {
-  const inset = variant === 'sheet' ? 'px-4' : 'px-5'
+  const inset = variant === 'sheet' ? 'px-6' : 'px-5'
 
   return (
     <div className="border-border shrink-0 border-t">

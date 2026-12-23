@@ -25,12 +25,10 @@ describe('PlaceRow — 서버 metadata 렌더', () => {
     expect(markup).toContain('관광지')
   })
 
-  it('동반 가능 여부에 등급 색을 쓰지 않는다 (DESIGN.md §2-3)', () => {
+  it('동반 여부를 점과 글자로 말하고 색칠한 면을 깔지 않는다', () => {
     const markup = render()
 
-    // 태그는 전부 중립(band)이다. metric-* tint 가 행에 새어들면 안 된다.
-    expect(markup).not.toContain('metric-high')
-    expect(markup).not.toContain('metric-mid')
+    expect(markup).not.toMatch(/bg-metric-[a-z]+-(50|100)/)
     expect(markup).not.toContain('metric-critical')
   })
 
@@ -61,12 +59,10 @@ describe('PlaceRow — L2 항목 (DESIGN.md §0 · 3a)', () => {
     expect(markup).not.toContain('border-t')
   })
 
-  it('기본 인셋은 카드 안 값(16/20)이다 — 3a 가 정본이라 카드가 기본 자리다', () => {
+  it('기본 여백은 모바일 24, 태블릿부터는 부모가 갖는다', () => {
     const markup = render()
 
-    expect(markup).toContain('px-4')
-    expect(markup).toContain('md:px-5')
-    // 페이지 인셋 40 을 카드 안에서 쓰면 내용이 두 번 밀린다 (§0)
+    expect(markup).toContain('px-6 md:px-0')
     expect(markup).not.toContain('md:px-10')
   })
 
@@ -76,7 +72,7 @@ describe('PlaceRow — L2 항목 (DESIGN.md §0 · 3a)', () => {
     )
 
     expect(markup).toContain('md:px-10')
-    expect(markup).not.toContain('md:px-5')
+    expect(markup).not.toContain('md:px-0')
   })
 })
 
@@ -85,13 +81,13 @@ describe('PlaceRow — 메타 줄 (아트보드 01·03)', () => {
     const markup = render()
 
     // fixture 의 addr1 은 `제주특별자치도 제주시 한림읍 용금로 906-107` 이다. 분류가 맨 앞이다 (#1267)
-    expect(markup).toContain('관광지 · 제주시 한림읍 · 실내')
+    expect(markup).toContain('관광지, 제주시 한림읍, 실내')
     expect(markup).not.toContain('용금로')
   })
 
   it('indoor 가 false 면 야외로 쓴다', () => {
     expect(render({ ...placeSummary, indoor: false })).toContain(
-      `한림읍 · ${messages.place.rowOutdoor}`,
+      `한림읍, ${messages.place.rowOutdoor}`,
     )
   })
 
@@ -112,7 +108,7 @@ describe('PlaceRow — nullable 처리', () => {
     expect(markup).toContain('/illustrations/place-tourist_spot.webp')
     // 장식이므로 이름을 읽히지 않는다 — 카테고리는 배지가 낱말로 말한다
     expect(markup).toContain('alt=""')
-    expect(markup).toContain('size-20')
+    expect(markup).toContain('size-23')
   })
 
   /*
@@ -132,10 +128,10 @@ describe('PlaceRow — nullable 처리', () => {
 
     expect(markup).not.toContain('not-allowed.invalid')
     expect(markup).toContain('/illustrations/place-tourist_spot.webp')
-    expect(markup).toContain('size-20')
+    expect(markup).toContain('size-23')
   })
 
-  it('자산이 없는 카테고리는 "이미지 없음" 타일로 떨어진다 — 카테고리를 지어내지 않는다', () => {
+  it('자산이 없는 카테고리는 "사진 없음" 타일로 떨어진다 — 카테고리를 지어내지 않는다', () => {
     const markup = render({
       ...placeSummary,
       firstImage: null,
@@ -144,7 +140,7 @@ describe('PlaceRow — nullable 처리', () => {
 
     expect(markup).toContain(messages.place.noImage)
     expect(markup).not.toContain('/illustrations/')
-    expect(markup).toContain('size-20')
+    expect(markup).toContain('size-23')
   })
 
   /*
@@ -184,16 +180,7 @@ describe('PlaceRow — nullable 처리', () => {
 
     expect(markup).not.toContain(messages.place.rowIndoorUnknown)
     expect(markup).not.toContain('border-dashed')
-    expect(markup).toContain('관광지 · 제주시 한림읍<')
-  })
-})
-
-describe('PlaceRow — 썸네일 모양 (#1276)', () => {
-  it('넓은 칸에서는 3:2 가로형이다 — 원본이 3:2 라 정사각은 가로 1/3 을 잘랐다', () => {
-    const markup = render()
-
-    expect(markup).toContain('@lg:w-36')
-    expect(markup).toContain('@lg:h-24')
+    expect(markup).toContain('관광지, 제주시 한림읍<')
   })
 })
 
@@ -212,48 +199,26 @@ describe('PlaceRow — 링크', () => {
 })
 
 describe('PlaceRow — 좁은 컨테이너에서도 제목이 남는다 (#240)', () => {
-  /*
-    **뷰포트 breakpoint 가 컨테이너 폭을 모르는 것이 원인이었다.** 태그 우측 열
-    (`w-56` = 224px)을 `lg:` 로 두었더니 데스크톱의 지도 좌측 패널(폭 400px)에서
-    96px 썸네일 + gap + 224px 을 빼고 제목에 40~50px 만 남아 `테…` 로 잘렸다.
-    컨테이너 쿼리로 바꿨으므로 **소비처가 `@container` 를 주고 규칙이 컨테이너 기준이어야
-    한다** — 둘 중 하나가 빠지면 그 자리에서 잘림이 되살아난다.
-
-    **배지 열의 전환점만 `@xl`(576)이다** (#553). `@lg`(512)였을 때 `/places` 2열 목록의
-    칸 폭이 511/512 로 경계를 스쳐 **같은 목록의 두 칸이 다른 배치**로 그려졌다.
-    자세한 근거는 `place-row.tsx` 머리주석이 정본이다.
-  */
-  it('부모가 컨테이너를 열고 크기 규칙이 컨테이너 기준이다', () => {
+  it('사진이 폭을 고정하고 글 칸이 남은 폭을 다 쓴다', () => {
     const markup = render()
 
-    expect(markup).toContain('@container')
-    /*
-      뷰포트 기준 규칙이 남아 있으면 같은 결함이 재발한다. `@` 가 붙지 않은 `lg:` 만
-      잡아야 하므로 부분문자열로 보지 않는다 — `@lg:hidden` 이 `lg:hidden` 을 포함한다.
-    */
-    expect(markup).not.toMatch(/[^@]lg:(hidden|flex|size-24)/)
+    expect(markup).toContain('min-w-0 flex-1')
+    expect(markup).toContain('shrink-0')
+    expect(markup).toContain('line-clamp-2')
   })
 
-  /*
-    **우측 배지 열을 걷었다** (#1267). 칩이 동반 판정 하나라 176 열을 따로 둘 까닭이 없다 —
-    그 열이 1024 1열 목록에서 제목 폭을 262 로 묶었다. 이제 어느 폭이든 이름 → 칩 → 메타다.
-  */
-  it('배지를 우측 열로 빼지 않는다 — 폭과 상관없이 이름 아래 한 자리다', () => {
-    const markup = render()
-
-    expect(markup).not.toContain('@xl:flex')
-    expect(markup).not.toContain('order-first')
-    expect(markup.split('부분 동반 가능')).toHaveLength(2)
+  it('동반 여부는 한 번만 말한다', () => {
+    expect(render().split('부분 동반 가능')).toHaveLength(2)
   })
 
-  it('시각 · DOM 순서가 같다 — 이름 → 동반 칩 → 메타', () => {
+  it('이름 → 메타 → 동반 여부 순이다', () => {
     const markup = render()
     const title = markup.indexOf('제주특별자치도립김창열미술관')
-    const badge = markup.indexOf('부분 동반 가능')
-    const meta = markup.indexOf('관광지 · 제주시')
+    const meta = markup.indexOf('관광지, 제주시')
+    const status = markup.indexOf('부분 동반 가능')
 
-    expect(title).toBeLessThan(badge)
-    expect(badge).toBeLessThan(meta)
+    expect(meta).toBeGreaterThan(title)
+    expect(status).toBeGreaterThan(meta)
   })
 })
 
@@ -297,7 +262,7 @@ describe('PlaceRow — 동반 정보 없음 (#530 · #1379)', () => {
   it('분류는 함께 사라지지 않는다', () => {
     const markup = render({ ...unknown, indoor: null })
 
-    expect(markup).toContain(`>${placeSummary.contentType.name} · `)
+    expect(markup).toContain(`>${placeSummary.contentType.name}, `)
   })
 
   /*
@@ -390,18 +355,18 @@ describe('PlaceRow — 카페 분류의 유형 낱말 (#1181)', () => {
   it('카페 분류인 음식점은 카페라고 쓴다', () => {
     const markup = render({ ...restaurant, sourceCategory: '카페' })
 
-    expect(markup).toContain('>카페 · ')
+    expect(markup).toContain('>카페, ')
     expect(markup).not.toContain('음식점')
   })
 
   it('원천 분류가 없거나 다른 음식점은 서버 유형 이름 그대로다', () => {
-    expect(render({ ...restaurant, sourceCategory: null })).toContain('>음식점 · ')
-    expect(render({ ...restaurant, sourceCategory: '한식' })).toContain('>음식점 · ')
+    expect(render({ ...restaurant, sourceCategory: null })).toContain('>음식점, ')
+    expect(render({ ...restaurant, sourceCategory: '한식' })).toContain('>음식점, ')
   })
 
   it('음식점이 아닌 유형은 원천 분류가 카페여도 바꾸지 않는다 — 칩과 같은 판정이다', () => {
     const markup = render({ ...placeSummary, sourceCategory: '카페' })
 
-    expect(markup).toContain(`>${placeSummary.contentType.name} · `)
+    expect(markup).toContain(`>${placeSummary.contentType.name}, `)
   })
 })

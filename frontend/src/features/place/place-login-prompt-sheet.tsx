@@ -42,16 +42,16 @@ export function PlaceLoginPromptSheet({
 
   return (
     <BottomSheet open={open} onClose={onClose} title={title}>
-      <div className="flex flex-col gap-4 px-4 pt-1 pb-5">
+      <div className="flex flex-col gap-4 px-6 pt-1 pb-5">
         <p className="text-body-2 text-fg-muted break-keep">{description}</p>
 
-        <div className="flex flex-col gap-2">
-          <ButtonLink href={toLoginHref(returnTo)} size="lg">
-            {messages.plan.addToPlanLoginAction}
-          </ButtonLink>
-          <Button variant="secondary" size="lg" onClick={onClose}>
+        <div className="flex gap-2">
+          <Button variant="secondary" size="lg" className="flex-1" onClick={onClose}>
             {messages.plan.addToPlanLoginDismiss}
           </Button>
+          <ButtonLink href={toLoginHref(returnTo)} size="lg" className="flex-1">
+            {messages.plan.addToPlanLoginAction}
+          </ButtonLink>
         </div>
       </div>
     </BottomSheet>

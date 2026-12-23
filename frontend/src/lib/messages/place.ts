@@ -8,12 +8,12 @@ export const placeMessages = {
 
   /** 결과 0건 또는 404 — 재시도가 아니라 다음 행동을 안내한다 */
   emptyTitle: '조건에 맞는 장소가 없어요',
-  emptyDescription: '필터를 바꿔 다시 찾아보세요.',
+  emptyDescription: '다른 말로 찾거나 조건을 줄여 보세요.',
 
   // ── 이름·주소 검색 (#431 · 계약은 #421) ─────────────────────────────────
   /** `role="search"` 랜드마크의 이름이자 입력의 `sr-only` 라벨 */
   searchLabel: '장소 이름·주소로 찾기',
-  searchPlaceholder: '이름이나 주소로 찾기',
+  searchPlaceholder: '장소 이름·주소로 찾기',
   /**
    * 지도 위에 뜨는 검색창용 짧은 placeholder (#596).
    *
@@ -31,7 +31,7 @@ export const placeMessages = {
    * **검색어만의 문제로 단정하지 않는다** — 필터가 함께 걸려 있을 수 있어 설명이 둘 다 짚는다.
    */
   searchEmptyTitle: '‘{keyword}’ 로 찾은 장소가 없어요',
-  searchEmptyDescription: '다른 말로 찾거나 필터를 바꿔 보세요.',
+  searchEmptyDescription: '다른 말로 찾거나 조건을 줄여 보세요.',
   /**
    * 띄어 쓴 검색어의 0건 (#1155). 서버가 검색어를 한 덩어리로 대조해 "애월 카페" 가 0건이 된다 —
    * 어떻게 하면 찾는지 말한다. **BE 단어 단위 검색(#1161)이 들어오면 걷는다.**
@@ -45,6 +45,12 @@ export const placeMessages = {
    * 지도 칩 줄에서는 다른 필터 칩들과 한 줄에 선다. 좁은 칩 줄에서 두 낱말은 폭만 먹는다.
    */
   resetFilters: '초기화',
+  /** 0건 · 잘못된 조건 화면의 버튼. 검색어와 필터를 함께 지운다 */
+  clearConditions: '조건 지우기',
+  /** 목록 위 한 줄. 반려견 크기 조건이 켜져 있을 때만 쓴다 */
+  listBasisPet: '{nameWithSize} 기준으로 보여 줘요',
+  showMap: '지도',
+  showList: '목록',
 
   /** 5xx */
   errorTitle: '장소를 불러오지 못했어요',
@@ -69,7 +75,7 @@ export const placeMessages = {
   filterTypePrev: '이전 유형 보기',
   filterTypeNext: '다음 유형 보기',
   filterPetAllowanceLabel: '반려견 동반',
-  filterAllowedOnly: '반려견 동반 가능만',
+  filterAllowedOnly: '반려견 동반 가능',
   /**
    * 지도 필터 줄(#1314)의 동반 칩 — 보이는 글자는 짧게, 앞에 `sr-only` `filterAllowedOnlyPrefix` + 공백 한 칸을 둬
    * 접근 이름은 `filterAllowedOnly` 와 같다. 390 에서 긴 글자면 칩 하나가 레일을 다 먹는다 (지도필터-한줄 D1-2)
@@ -116,7 +122,7 @@ export const placeMessages = {
   /** `indoor === null`. 점선 배지로 "모름" 을 드러낸다 (styling-guide.md §3 unknown) */
   rowIndoorUnknown: '실내 여부 미확인',
 
-  noImage: '이미지 없음',
+  noImage: '사진 없음',
   petAllowanceUnknown: '동반 정보 없음',
 
   // ── 장소 상세 ──────────────────────────────────────────────
@@ -129,9 +135,10 @@ export const placeMessages = {
 
   /** 5xx·무응답 */
   detailErrorTitle: '장소 정보를 불러오지 못했어요',
-
-  detailSectionIntro: '이용 안내',
-  detailSectionPet: '반려견 동반 정보',
+  detailSectionPet: '동반 조건',
+  detailSectionOverview: '소개',
+  detailSectionPhotos: '사진',
+  toList: '장소 목록으로',
   detailSectionImages: '사진',
 
   detailAddress: '주소',
@@ -163,8 +170,8 @@ export const placeMessages = {
   detailBabyCarriage: '유모차 대여',
   detailCreditCard: '신용카드',
 
-  detailPetScope: '동반 가능 구역',
-  detailPetSize: '동반 가능 크기',
+  detailPetScope: '갈 수 있는 구역',
+  detailPetSize: '크기',
   /** 반려견 동반 체크리스트의 목줄 줄 (#1226) — `leashRequired` 가 `true` 일 때만 선다 */
   detailPetLeash: '목줄',
   detailPetLeashRequired: '필요해요',
@@ -188,28 +195,18 @@ export const placeMessages = {
 
   // ── 장소 상세 · 적합도 패널 (아트보드 `혼디가개 장소 상세` 01·03·04) ──────────
 
-  detailSectionSuitability: '적합도',
-  /** 판정 카드(적합도 + 산책 위험도 + 담기)의 접근성 이름 — 두 패널이 제목 줄을 스스로 그려 `title` 슬롯이 없다 (#443) */
-  detailVerdictCardLabel: '적합도와 산책 위험도',
-
-  /**
-   * 화자를 반려견으로 고정한다 — `{name}` 을 반려견 이름으로 치환한다.
-   *
-   * **등급 문구는 여기에 없다.** 아트보드의 "적합해요" 자리에는 서버 `suitabilityLevel.name`
-   * 을 그대로 넣는다. FE 가 서버 문구를 다시 쓰지 않는다 (api-integration-guide.md §6).
-   */
-  detailSuitabilitySpeaker: '{name}에게',
-  detailScoreUnit: '/100',
+  detailSectionSuitability: '여행 적합',
+  detailSectionSuitabilityWhy: '왜 여행 적합 {score}점인가요',
 
   /** `{date}` · `{name}` 치환. 예보 시각과 반려견이 바뀌면 값이 달라지기 때문에 붙인다 */
-  detailSuitabilityBasis: '{date} 예보 기준 · {name} 기준',
+  detailSuitabilityBasis: '{date} 예보, {name} 기준',
   detailSuitabilityBasisNoPet: '{date} 예보 기준',
   /**
    * 일정에서 들어왔을 때 (#1450 · 장소상세-세부명세 D1-5-3). `{date}` 는 `11/6` 모양이다
    * (`shortDateLabel`). 산책의 `detailWalkSafetyTripBasisWithPet` 처럼 **반려견을 앞에 둔다** —
    * 이 진입에서 확인하려는 것은 "헤더의 아이가 아니라 이 일정의 아이로 판정했나" 다.
    */
-  detailSuitabilityTripBasis: '{name} 기준 · {date} 예보',
+  detailSuitabilityTripBasis: '여행일 {date} 예보, {name} 기준',
 
   /** 판정 조회만 실패한 경우. 화면 전체를 에러로 덮지 않는다 */
   detailSuitabilityErrorTitle: '적합도를 불러오지 못했어요',
@@ -220,8 +217,8 @@ export const placeMessages = {
    */
   detailGuestHeading: '오늘 이 지역',
   detailGuestCta: '반려견을 등록하면 크기·민감도까지 반영한 적합도를 볼 수 있어요.',
-  detailGuestCtaSignup: '가입하고 등록하기 ›',
-  detailGuestCtaPet: '반려견 등록 ›',
+  detailGuestCtaSignup: '가입하고 등록하기',
+  detailGuestCtaPet: '반려견 등록',
   /** 예보 범위 밖이라 날씨조차 없을 때 */
   detailGuestNoWeather: '오늘 이 지역의 예보를 가져오지 못했어요.',
 
@@ -257,7 +254,7 @@ export const placeMessages = {
   detailPercentUnit: '%',
 
   /** 비 예보일 때만 채워진다. 빈 배열이면 섹션을 숨긴다 */
-  detailIndoorAlternatives: '비 예보 · 가까운 실내 장소',
+  detailIndoorAlternatives: '비 예보가 있어요. 가까운 실내 장소',
 
   // ── 장소 상세 · 산책 위험도 (#197) ───────────────────────────────────────
 
@@ -280,20 +277,6 @@ export const placeMessages = {
   detailWalkSafetyErrorTitle: '산책 위험도를 불러오지 못했어요',
 
   /**
-   * 산책 위험도 hero 의 라벨 ([#259](https://github.com/8llow8llowMe/hondigagae/issues/259)).
-   * **`feelsLikeCelsius` 는 `targetDateTime` 그 시각의 값이다** — 하루 최대인
-   * `detailFeelsLikeTemperature`(`최고 체감온도`)와 같은 물리량이고 기준만 다르다.
-   *
-   * **예전에는 hero 에 라벨이 없었다.** 적합도의 점수 hero(`82 /100`)를 따라 뺐던 것인데,
-   * 점수는 단위가 스스로 말하고 온도는 그렇지 않다 — 맨 `35.0℃` 는 기온으로 읽힌다.
-   * '지금' 은 위의 `지금 산책` 제목과 아래 `{time} 기준` 각주가 이미 말한다.
-   *
-   * **근거 필드가 `heatIndexCelsius` → `feelsLikeCelsius` 로 바뀌었다** (#292). 문구는
-   * 그대로다 — 자세한 사정은 `home.feelsLikeLabel` 에 적어 두었다.
-   */
-  detailFeelsLike: '체감온도',
-
-  /**
    * 체감온도 계산 근거 문단의 **정적 라벨** (#840). 예전에는 펼침 버튼의 라벨이었다 —
    * 접기를 걷으면서 버튼은 사라졌지만, 130자 문장이 무엇의 근거인지 말하는 일은 남았다.
    *
@@ -311,29 +294,21 @@ export const placeMessages = {
    * 실제로 예전에는 이 값이 판정 기준이었다 — 그 흔적을 화면이 지워야 한다.
    */
   detailHeatIndexReference: '참고 열지수',
-  /**
-   * **추정치다.** 실측 노면 온도가 아니라는 것을 라벨이 말한다.
-   *
-   * **`(아스팔트)` 를 넣는다** ([#269](https://github.com/8llow8llowMe/hondigagae/issues/269)).
-   * "노면" 만으로는 흙길·잔디도 떠올리게 되는데 추정식은 아스팔트 기준이다. 홈 곡선과
-   * 같은 값이므로 두 화면이 같은 낱말로 부른다 (`home.pavementLabel`).
-   */
-  detailPavement: '추정 노면(아스팔트) 온도',
 
   /**
    * `{time}` 치환. **적합도의 `detailSuitabilityBasis` 와 문구가 다르다** — 저쪽은
    * `{date} 예보 기준`, 이쪽은 시각이다. 같은 화면에 두 줄이 나란히 서므로 둘이 같은
    * 문구면 기준이 다른 것이 지워진다.
    */
-  detailWalkSafetyBasis: '{time} 기준',
-  detailWalkSafetyBasisWithPet: '{time} 기준 · {name} 기준',
+  detailWalkSafetyBasis: '{time} 기준이에요. 노면 온도는 추정치예요.',
+  detailWalkSafetyBasisWithPet: '{time} 기준, {name} 기준이에요. 노면 온도는 추정치예요.',
   /**
    * 일정에서 들어왔을 때 (#1429). `{date}` 는 `11/6` 모양이다(`shortDateLabel`). **반려견을
    * 앞에 둔다** — 이 진입에서 사용자가 확인하려는 것은 "헤더의 아이가 아니라 이 일정의 아이로
    * 판정했나" 다.
    */
-  detailWalkSafetyTripBasis: '{date} {time} 기준',
-  detailWalkSafetyTripBasisWithPet: '{name} 기준 · {date} {time}',
+  detailWalkSafetyTripBasis: '{date} {time} 기준이에요. 노면 온도는 추정치예요.',
+  detailWalkSafetyTripBasisWithPet: '{date} {time}, {name} 기준이에요. 노면 온도는 추정치예요.',
 
   /** `{start}` · `{end}` 치환. **없으면 줄 자체를 렌더하지 않는다** — 지어내지 않는다 */
   detailSaferWindow: '더 안전한 시간대는 {start} – {end}',
@@ -386,9 +361,6 @@ export const placeMessages = {
   detailOverviewMore: '더 보기',
   detailOverviewLess: '접기',
 
-  /** 브레드크럼 — `장소 찾기 › {장소명}` */
-  detailBreadcrumbLabel: '현재 위치',
-
   /**
    * 저작권 출처 표기. cpyrhtDivCd 는 TourAPI 원천에서만 채워지므로
    * 값이 있으면 제공처가 한국관광공사다 (세부명세 D5-2).
@@ -399,8 +371,9 @@ export const placeMessages = {
    * **일러스트만 있을 때는 붙이지 않는다.** 그 그림은 한국관광공사가 준 사진이 아니라
    * 우리가 그린 카테고리 도형이라, 여기에 출처를 달면 없는 사진의 출처를 표기하게 된다.
    */
-  photoSource: '사진 출처: 한국관광공사',
-  detailCopyrightPrefix: '정보 출처: 한국관광공사',
+  photoSource: '사진 한국관광공사, 눌러서 크게 보기',
+  /** `{copyright}` 는 `copyrightLabel()` 이 준 이용 조건이다 */
+  detailCopyrightLine: '정보 출처: 한국관광공사, {copyright}',
   /**
    * `cpyrhtDivCd` 가 없는 원천(문화정보원·식약처)의 출처 줄. `{source}` 는 서버가 준
    * `sourceName` 표시명이다 — **위 줄과 겹치지 않는다**: 공공누리 표기 의무가 있는 쪽은
@@ -413,12 +386,6 @@ export const placeMessages = {
 
   // ── 장소 상세 · 판정 요약 3줄 (#650 · 진단 D-1) ─────────────────────────
 
-  /*
-    **제목 아래 세 줄은 화면의 답이지 섹션 이름이 아니다.** 390 실측에서 동반(1797)·
-    산책(1519)이 1.8~2.1 화면 아래라, 이름을 읽은 사람이 스크롤 없이 답을 보게 한다.
-    정본: `docs/features/place/장소상세-판정요약-세부명세.md` D4.
-  */
-  detailSummaryLabel: '이 장소 한눈에 보기',
   detailSummaryPetLabel: '동반',
   /**
    * `petAllowanceType.code === 'UNKNOWN'`.
@@ -453,28 +420,13 @@ export const placeMessages = {
    */
   detailCongestionTitle: '언제 가면 덜 붐빌까',
   /**
-   * 서버가 고른 날(`leastCrowded`). **`null` 이면 이 줄을 그리지 않는다** — 아는 날이
-   * 하나도 없다는 뜻이라, 빈 자리는 "한산한 날이 없다" 로 읽힌다.
-   */
-  detailCongestionLeastLabel: '가장 덜 붐비는 날',
-  /**
    * 일정에서 들어왔을 때 여행일 혼잡도 줄 (#1429). **`가장 덜 붐비는 날` 보다 먼저 선다** —
    * 날짜를 이미 정한 사람에게 다른 날 추천만 내밀면 정한 날을 무시하는 화면이 된다.
    */
   detailCongestionTripLabel: '내 여행일',
-  detailCongestionLeastDay: '{month}월 {day}일 ({weekday})',
+  detailCongestionLeastDay: '{month}월 {day}일({weekday})',
   /** 집중률은 단위가 없는 지표(0~100)다. **숫자는 이 줄에만 적는다.** `%` 를 붙이지 않는다 */
   detailCongestionRateLabel: '집중률',
-  /**
-   * 같은 기간 평균과의 차이 (#651 · 진단 D-3).
-   *
-   * **`57.77` 만으로는 높은지 낮은지 알 수 없었다** — 화면 어디에도 비교 기준이 없었다.
-   * 비교할 것이 없으면(아는 날 1일, 전부 같은 값) 이 줄을 붙이지 않는다.
-   *
-   * **`30일 중 가장 한산` 이라 쓰지 않는다.** 기간은 7일일 수도 있고, 전부 붐비는 주라면
-   * 가장 덜 붐비는 날도 `혼잡` 이다 — 등급은 옆 배지가 말한다.
-   */
-  detailCongestionRateCompare: '· 이 기간 평균 {average}보다 {below} 낮아요',
   /** 막대 하나를 보조기기에 읽어 주는 줄. 색·높이는 스크린리더에 아무 말도 하지 못한다 */
   detailCongestionBar: '{month}월 {day}일 {weekday}요일',
   /**
@@ -485,29 +437,27 @@ export const placeMessages = {
    * 범례가 서고, 이 문장은 그 범례의 `sr-only` 이름으로 남는다 — `모름` 한 낱말은 무엇을
    * 모른다는 것인지 보조기기에 말하지 않는다.
    */
-  detailCongestionUnknownNote: '점선은 아직 모르는 날이에요. 한산하다는 뜻이 아니에요.',
-  /** 점선 범례의 보이는 낱말 (#1066). 옆 점선 견본이 무엇을 가리키는지는 모양이 말한다 */
-  detailCongestionUnknownLegend: '모름',
+  detailCongestionUnknownNote: '초록은 한산, 모래색은 혼잡, 빈 원은 아직 모르는 날이에요.',
+  detailCongestionLegend: '초록은 한산, 모래색은 혼잡, 회색은 보통이에요.',
   /**
    * 예측 범위 안내. **제목 옆 `InfoTip` 안에 든다** (#1066) — 예전에는 30일 보기의 상시
    * 각주였다(#603 "기본 상태에서 보인다"). 이 카드가 적합도보다 멀리 본다는 목적은 제목 옆
    * 기간 꼬리표(`8.29 – 9.27`)가 이미 첫 화면에서 말한다.
    */
-  detailCongestionExtendedNote: '혼잡도 예측은 30일까지 있어요. 적합도는 11일까지예요.',
+  detailCongestionExtendedNote:
+    '한국관광공사 예측이 있는 날만 표시해요. 혼잡도는 30일까지, 여행 적합은 11일까지 볼 수 있어요.',
   /** 위 `InfoTip` 의 버튼 이름이자 모바일 시트 제목 */
+  detailCongestionRange: '지금 보이는 기간은 {range}이에요.',
+  congestionSay: '{day}이 가장 한산해요.',
+  congestionSayRate: '집중률은 {rate}이에요.',
+  congestionSayCompare: '집중률 {rate}, 이 기간 평균보다 {below} 낮아요.',
   detailCongestionRangeTipLabel: '혼잡도 예측 범위',
   /**
    * 기간 토글. **이름은 전환 방향이고 기본값이 아니다** — 기본이 30일이라 첫 화면에 서는
    * 것은 `Collapse`(`7일만 보기`) 쪽이다.
    */
-  detailCongestionExpand: '30일까지 보기',
+  detailCongestionExpand: '30일 모두 보기',
   detailCongestionCollapse: '7일만 보기',
-  /**
-   * 30일 레일의 좌우 화살표 (#603). **"이전 / 다음" 만으로는 무엇의 이전인지 알 수 없다** —
-   * 홈 곡선의 라벨과 같은 규칙으로 대상을 밝힌다.
-   */
-  detailCongestionPrevDays: '이전 날짜 보기',
-  detailCongestionNextDays: '다음 날짜 보기',
   /**
    * 전부 `UNKNOWN` — `leastCrowded` 가 `null` 인 갈래다. **404 가 아니라 빈 상태다**:
    * 장소는 있고 연결된 관광지 통계가 없는 것이라 재시도 버튼을 달지 않는다.
@@ -544,7 +494,10 @@ export const placeMessages = {
   galleryPrevAction: '이전 사진',
   galleryNextAction: '다음 사진',
   /** 뷰어 안 위치 표시. 모바일 캐러셀 카운터와 같은 형식이다 */
-  galleryPosition: '{index}/{total}',
+  galleryPosition: '{total}장 중 {index}장, 사진 한국관광공사',
+  galleryOpenAll: '사진 {count}장 모두 보기',
+  galleryPrev: '이전',
+  galleryNext: '다음',
 
   // ── 장소 상세 · 원천에서 사라진 장소 (#146) ─────────────────────────────
 
@@ -561,4 +514,41 @@ export const placeMessages = {
     '정보 출처에서 내려간 곳이라 지금 운영 중인지 알 수 없어요. 이미 담아 둔 일정에서는 그대로 볼 수 있어요.',
   /** 하단 바가 왜 잠겼는지. **두 동작을 한 줄로 함께 설명한다** — 각각 눌러 보게 두지 않는다 */
   detailDelistedActionsBlocked: '이 장소는 새로 담거나 저장할 수 없어요.',
+  /** 상세 첫 화면의 문장. 조립은 `features/place/place-detail-summary.ts` */
+  saySomeone: '반려견',
+  monthDay: '{month}월 {day}일',
+  hourOnly: '{hour}시',
+  weekdays: ['일', '월', '화', '수', '목', '금', '토'],
+  detailCongestionRangeAction: '예측 범위',
+  callAction: '전화',
+  homepageAction: '홈페이지',
+  sayAllowed: '{who} 갈 수 있어요',
+  sayBlocked: '{who} 갈 수 없어요',
+  saySizeBlocked: '{who} 들어가기 어려울 수 있어요',
+  sayUnknown: '동반 정보가 아직 없어요',
+  leadScore: '여행 적합 {score}점.',
+  leadNow: '지금은',
+  leadTrip: '여행일에는',
+  leadFrom: '{hour}시부터',
+  walkGood: '걷기 좋아요.',
+  walkGoodJoin: '걷기 좋고',
+  walkCaution: '주의가 필요해요.',
+  walkCautionJoin: '주의가 필요하고',
+  walkDanger: '걷기 위험해요.',
+  walkDangerJoin: '걷기 위험하고',
+  factLeash: '목줄 필요',
+  factAskBeforeVisit: '방문 전 전화로 확인해 주세요',
+  factAlwaysOpen: '언제든 열려 있어요',
+  factAlwaysOpenParking: '언제든 열려 있고 주차할 수 있어요',
+  factOpenNow: '지금 열려 있어요',
+  factOpenNowParking: '지금 열려 있고 주차할 수 있어요',
+  factClosedNow: '지금은 문을 닫았어요',
+  factParking: '주차할 수 있어요',
+  factLeastCrowded: '가장 덜 붐비는 날은 {day}',
+  factsLabel: '이 장소 한눈에 보기',
+  dayLineHere: '이 지역',
+  dayLineFeelsLike: '{region} 체감 {feelsLike}℃',
+  dayLineRain: '비 {rain}%',
+  walkNumbers: '체감 {feelsLike}℃',
+  walkNumbersPavement: '추정 노면 {pavement}℃',
 } as const

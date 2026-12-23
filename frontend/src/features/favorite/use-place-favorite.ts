@@ -16,6 +16,7 @@ import {
   removeFavorite,
 } from '@/lib/api/favorite'
 import { messages } from '@/lib/messages'
+import { withObjectParticle } from '@/lib/text/korean'
 
 /**
  * 장소 하나의 저장 토글 — 아트보드 `혼디가개 장소 상세` 01·03 하단 바.
@@ -34,7 +35,16 @@ import { messages } from '@/lib/messages'
  * (`FAVORITE_001`)로 실패할 수 있어, 아이콘을 먼저 채우면 실패했을 때 되돌려야 한다.
  * 대신 **연타를 ref 로 막는다** — API 는 멱등이지만 요청이 겹치면 무효화 순서가 꼬인다.
  */
-export function usePlaceFavorite({ placeId, authed }: { placeId: string; authed: boolean }) {
+export function usePlaceFavorite({
+  placeId,
+  title,
+  authed,
+}: {
+  placeId: string
+  /** 토스트가 부를 이름. 아직 모르면 이름 없이 말한다 */
+  title: string | null
+  authed: boolean
+}) {
   const queryClient = useQueryClient()
   const { showToast } = useToast()
 
@@ -72,7 +82,7 @@ export function usePlaceFavorite({ placeId, authed }: { placeId: string; authed:
         () => {
           void queryClient.invalidateQueries({ queryKey: favoriteKeys.all })
           showToast({
-            message: next ? messages.favorite.saveToast : messages.favorite.unsaveToast,
+            message: next ? saveToastFor(title) : messages.favorite.unsaveToast,
           })
         },
         (cause: unknown) => setError(toFavoriteErrorMessage(cause)),
@@ -81,7 +91,7 @@ export function usePlaceFavorite({ placeId, authed }: { placeId: string; authed:
         togglingRef.current = false
         setPending(false)
       })
-  }, [placeId, saved, queryClient, showToast])
+  }, [placeId, title, saved, queryClient, showToast])
 
   return {
     saved,
@@ -110,4 +120,9 @@ function toFavoriteErrorMessage(cause: unknown): string {
   }
 
   return messages.favorite.errorDescription
+}
+
+function saveToastFor(title: string | null): string {
+  if (title === null || title.trim() === '') return messages.favorite.saveToast
+  return messages.favorite.saveNamedToast.replace('{place}', () => withObjectParticle(title))
 }

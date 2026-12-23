@@ -19,14 +19,15 @@ const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, ''
   자기 플로팅 컨트롤을 더 덮었다 — 812 에서 2px 여유, 800 에서 0, **640 에서 24px 덮음**.
 */
 describe('PlaceMapView — 시트 최대 단계의 윗변 (#901 D2)', () => {
-  it('호출부가 주지 않으면 지도 위 컨트롤 기준(136 · 아일랜드 CSS 변수)으로 떨어진다 — 85dvh 가 아니다', () => {
+  it('호출부가 주지 않으면 지도 위 컨트롤 기준(136)으로 떨어진다 — 85dvh 가 아니다', () => {
     // `<MapSheet` 의 여는 태그 안에 `toolbar={<PlaceMapFilterBar … />}` 가 들어 있어
     // 첫 `>` 로 자르면 태그가 중간에서 끊긴다 — 문자열 자체가 충분히 고유하다
     expect(code).toContain('maxTopInset={sheetMaxTopInset ?? controlsInset}')
-    // 아일랜드는 폭으로 갈리는 CSS 변수(60 / 120, #1300)이고, 끄면 예전 136 그대로다
-    expect(code).toContain(
-      'const controlsInset = island ? MAP_ISLAND_INSET_VAR : MAP_TOP_CONTROLS_INSET',
-    )
+    expect(code).toContain('const controlsInset = MAP_TOP_CONTROLS_INSET')
+  })
+
+  it('/places 는 제목 · 검색 · 조건 줄 아래에서 멈춘다', () => {
+    expect(code).toContain('maxTopInset={BOARD_SHEET_TOP_INSET}')
   })
 
   /** 담기 화면(#370)이 자기 헤더 높이를 알려 주는 길은 그대로 남는다 */
@@ -133,10 +134,10 @@ describe('PlaceMapView — 기준점 지도의 실패 갈래 (#1177)', () => {
     expect(source).toContain('useMapFailureFallback(failure, fallbackHref)')
   })
 
-  it('주변 조회의 일시 장애는 빈 상태가 아니라 재시도다 — 패널 · 시트 두 곳 모두', () => {
+  it('주변 조회의 일시 장애는 빈 상태가 아니라 재시도다 — 목록을 그리는 곳 모두', () => {
     const branches = source.match(/\) : nearbyFailed \? \(\s*nearbyErrorState/g) ?? []
 
-    expect(branches).toHaveLength(2)
+    expect(branches).toHaveLength(3)
     expect(source).toMatch(/nearbyQuery\.isError && isRetriable\(nearbyQuery\.error\)/)
   })
 })
@@ -155,8 +156,8 @@ describe('PlaceMapView — 장소 미리보기 (#1227)', () => {
     expect(code).toContain("className={cn(docked && 'hidden')}")
   })
 
-  it('패널 · 시트 둘 다 key={previewId} 로 마운트한다 — 장소를 바꾸면 상태가 새로 시작한다', () => {
-    expect(code.match(/key=\{previewId\}/g)).toHaveLength(2)
+  it('패널 · 시트 · 작은 카드 모두 key={previewId} 로 마운트한다 — 장소를 바꾸면 상태가 새로 시작한다', () => {
+    expect(code.match(/key=\{previewId\}/g)).toHaveLength(3)
   })
 
   /*
@@ -175,12 +176,10 @@ describe('PlaceMapView — 장소 미리보기 (#1227)', () => {
     expect(code).toContain('selectedOffset={preview ? selectedOffset : undefined}')
   })
 
-  it('모바일 위 경계는 뷰포트 기준 136(아일랜드 변수의 계산값)이다 — root.top 에 더하지 않는다 (헤더 이중 차감)', () => {
-    expect(code).toContain('Math.max(root.top, Number.isFinite(inset) ? inset : 0)')
-    // 아일랜드는 지금 폭의 계산된 변수를 읽는다 — 숫자 상수 둘을 matchMedia 로 고르지 않는다 (#1300 D1-2)
-    expect(code).toContain("getComputedStyle(rootElement).getPropertyValue('--map-island-inset')")
+  it('모바일 위 경계는 뷰포트 기준 136 이다 — root.top 에 더하지 않는다 (헤더 이중 차감)', () => {
+    expect(code).toContain('Math.max(root.top, controlsInset)')
     expect(code).not.toContain('matchMedia')
-    expect(code).not.toContain('root.top + inset')
+    expect(code).not.toContain('root.top + controlsInset')
     // prop 이 바뀌면 다시 잰다 — 빈 의존성이면 첫 값에 얼어붙는다
     expect(code).toContain('}, [controlsInset])')
   })
@@ -232,7 +231,7 @@ describe('PlaceMapView — 도킹 스택 (#1232)', () => {
   it('미리보기를 열면 접힌 스택을 편다 — 목록 · 시트 · 핀 모두 같은 길이다', () => {
     expect(code).toContain('if (preview && id !== null) setPanelOpen(true)')
     // 지도는 장소 · 시설을 가르는 `selectOnMap` 을 거쳐 장소면 `selectPlace` 로 간다 (#1286)
-    expect(code.match(/onSelect=\{selectPlace\}/g)).toHaveLength(2)
+    expect(code.match(/onSelect=\{selectPlace\}/g)).toHaveLength(3)
     expect(code).toContain('onSelect={selectOnMap}')
     expect(code).toMatch(/if \(picked === null\) selectPlace\(id\)/)
     expect(code).not.toContain('onSelect={setSelectedId}')
@@ -279,7 +278,7 @@ describe('PlaceMapView — 병원 · 약국 층 (#1286)', () => {
     expect(code).toContain("docked && 'lg:max-xl:invisible'")
     expect(code).toContain("className={cn(docked && 'hidden')}")
     expect(code.match(/\{docked && \(/g)?.length).toBe(2)
-    expect(code.match(/<PlaceMapFacilitySummary/g)?.length).toBe(2)
+    expect(code.match(/<PlaceMapFacilitySummary/g)?.length).toBe(3)
   })
 
   it('시설을 고르면 장소 미리보기가 없다 — 동시에 하나만', () => {
@@ -308,17 +307,18 @@ describe('PlaceMapView — 병원 · 약국 층 (#1286)', () => {
   })
 
   /* #1300 — 토글은 아이콘 묶음 카드의 위 칸, `내 위치` 는 아래 칸이다(늦게 나타난다) */
-  it('토글은 목록 보기 아래 카드의 위 칸 · 내 위치는 아래 칸이다', () => {
-    const viewToggle = code.indexOf('<ViewToggle')
-    const card = code.indexOf('<MapToolCard>')
-    const facility = code.indexOf('<PlaceMapFacilityToggle')
-    const locate = code.indexOf('<MapLocateButton onLocate={locate} variant="cell" />')
+  it('토글이 위 칸 · 내 위치가 아래 칸이다', () => {
+    const cards = code.match(/<MapToolCard>[\s\S]*?<\/MapToolCard>/g) ?? []
 
-    expect(viewToggle).toBeGreaterThan(-1)
-    expect(card).toBeGreaterThan(viewToggle)
-    expect(facility).toBeGreaterThan(card)
-    expect(locate).toBeGreaterThan(facility)
-    expect(code.indexOf('</MapToolCard>')).toBeGreaterThan(locate)
+    expect(cards).toHaveLength(2)
+    for (const card of cards) {
+      const facility = card.indexOf('<PlaceMapFacilityToggle')
+
+      expect(facility).toBeGreaterThan(-1)
+      expect(card.indexOf('<MapLocateButton onLocate={locate} variant="cell" />')).toBeGreaterThan(
+        facility,
+      )
+    }
   })
 
   it('시설 묶음의 이름 틀을 넘긴다', () => {
@@ -358,139 +358,64 @@ describe('PlaceMapView — 병원 · 약국 층 (#1286)', () => {
   })
 })
 
-/*
-  #1287 — 지도 아일랜드 (`docs/features/place/지도-아일랜드헤더-세부명세.md` D3-3). 셸의
-  `body:has(.map-island)` 규칙이 루트의 `map-island` 를 읽어 헤더 띠를 알약으로 바꾼다 — 빠뜨리면 띠가 남는다.
-*/
-describe('PlaceMapView — 지도 아일랜드 (#1287)', () => {
-  const rootStart = code.indexOf('ref={rootRef}')
-  const root = code.slice(code.lastIndexOf('<div', rootStart), code.indexOf('>', rootStart) + 1)
+/** `/places` 지도는 제목 · 검색 · 조건 · 목록이 지도와 나란히 선다. 자리는 `PlaceMapBoard` 가 나눈다 */
+describe('PlaceMapView — /places 배치', () => {
+  const start = code.indexOf('if (board) {')
+  const board = code.slice(start, code.indexOf('\n  return (', start))
 
-  it('기본은 꺼짐이다', () => {
-    expect(code).toMatch(/island = false/)
-  })
-
-  it('켜면 루트가 map-island 와 data-dock(패널 여닫힘)을 단다 — 끄면 data-dock 이 없다', () => {
-    expect(root).toContain("island && 'map-island'")
-    expect(root).toContain("data-dock={island ? (panelOpen ? 'open' : 'closed') : undefined}")
-    // 지도 높이는 그대로 `.map-canvas-height` 가 진다 — 푸터 규칙(#399)이 그것을 읽는다
-    expect(root).toContain("fill ? 'h-full' : 'map-canvas-height'")
-  })
-
-  /* #1300 — 알약 허용 상자가 1280 부터 미리보기 폭(800)까지 비킨다. 열려 있을 때만 단다 */
-  it('미리보기 · 시설 요약이 열리면 data-preview="open" 을 단다 — 끄면 · 닫히면 없다', () => {
-    expect(root).toContain("data-preview={island && docked ? 'open' : undefined}")
-  })
-
-  /*
-    **로고 띠는 목록 칸 폭만이다** (#1300 D1-2) — 미리보기가 y 0 부터라 띠가 스택 전폭이면 미리보기 머리를 덮는다.
-    띠 · 그 아래 시작(64)이 목록 칸의 것이다.
-  */
-  it('로고 띠(64)는 목록 칸 안 맨 앞이고, 스택에는 pt-16 · 전폭 띠가 없다', () => {
-    const band = code.indexOf(
-      '{island && <div aria-hidden className="border-border h-16 shrink-0 border-b" />}',
+  it('기본은 꺼짐이고 /places 만 켠다', () => {
+    const page = readFileSync(
+      fileURLToPath(new URL('../../../app/(main)/places/(list)/page.tsx', import.meta.url)),
+      'utf8',
     )
-    const list = code.indexOf("'map-panel-width bg-bg border-border flex h-full flex-col")
-    const head = code.indexOf(
-      '{hasHead && <div className="border-border border-b p-3">{head}</div>}',
+    const plan = readFileSync(
+      fileURLToPath(new URL('../plan/plan-add-place-view.tsx', import.meta.url)),
+      'utf8',
     )
 
-    expect(band).toBeGreaterThan(list)
-    expect(band).toBeLessThan(head)
-    expect(code).not.toContain("island && 'pt-16'")
-    expect(code).not.toContain('absolute inset-x-0 top-0 h-16')
+    expect(code).toContain('board = false,')
+    expect(page).toMatch(/<PlaceMapView[\s\S]*?\bboard\b[\s\S]*?\/>/)
+    expect(plan).not.toMatch(/\bboard\b/)
   })
 
-  it('조작 줄은 <1024 y 8 · ≥1024 y 68 이다 — 알약은 1024 이상에만 선다 (#1409)', () => {
-    expect(code).toContain("island ? 'top-2 lg:top-17' : 'top-5 lg:top-6'")
-    expect(code.match(/\bcontrolsInset\b/g)?.length).toBeGreaterThanOrEqual(4)
+  it('머리에 제목 · 목록 버튼 · 검색 · 조건이 순서대로 선다', () => {
+    const order = ['<PlacePageTitle', 'href={listHref}', '<PlaceSearchField', '<PlaceFilterChips']
+    const at = order.map((part) => board.indexOf(part))
+
+    expect(at.every((index) => index > -1)).toBe(true)
+    expect([...at].sort((a, b) => a - b)).toEqual(at)
   })
 
-  /* #1397 — 알약(`.island-bar` 오른쪽 16)과 같은 x · 로고와 대칭. 담기 지도는 띠 헤더가 있어 콘텐츠 열 그대로다 */
-  it('아일랜드의 조작 줄 · 시설 안내 줄은 뷰포트 끝 16 이다 — 끄면 콘텐츠 열 − 40', () => {
-    // 조작 줄: 1024 미만은 검색 왼쪽 · 버튼 오른쪽, 1024 이상은 오른쪽 정렬 (#1409)
-    expect(code).toContain("? 'justify-between md:px-10 lg:justify-end lg:px-4'")
-    expect(code).toContain(": 'content-container justify-end md:px-10'")
-    // 시설 안내 줄 — 조작 줄과 같은 가로 축
-    expect(code).toContain("island ? 'md:px-10 lg:px-4' : 'content-container md:px-10'")
-    expect(code).not.toContain('"content-container flex items-start justify-end')
+  it('재검색 · 병원약국 · 내 위치 · 안내 · 개수가 모두 있다', () => {
+    for (const part of [
+      '<ResearchHereButton onClick={researchHere} />',
+      '<PlaceMapFacilityToggle',
+      '<MapLocateButton',
+      '<PlaceMapFacilityNotice',
+      'countLine',
+      'renderRowNotice={renderRowNotice}',
+    ]) {
+      expect(board).toContain(part)
+    }
   })
 
-  /* 데스크톱은 목록이 옆에 보이는데 `목록 보기` 가 떠 있었다 — 패널 `크게 보기` 가 대신한다 (D0 #4) */
-  it('아일랜드의 보기 전환은 1024 이상에서 숨는다 — 끄면 className 이 비어 예전 그대로다', () => {
-    const tag = code.slice(
-      code.indexOf('<ViewToggle'),
-      code.indexOf('/>', code.indexOf('<ViewToggle')),
-    )
-
-    expect(tag).toContain("className={island && panelOpen ? 'lg:hidden' : ''}")
+  it('조회 중 · 실패 · 빈 결과를 목록 자리에서 가른다', () => {
+    expect(board).toContain('<PlaceMapRowsSkeleton')
+    expect(board).toContain('nearbyErrorState')
+    expect(board).toContain('emptyState')
   })
 
-  it('아일랜드 · 시설 층은 카드 하나에 칸을 담고, 끄면(담기) 내 위치는 혼자 뜨는 예전 버튼이다', () => {
-    expect(code.match(/<MapToolCard>/g)).toHaveLength(1)
-    expect(code).toContain('{island || facilityLayer ? (')
-    expect(code).toContain('locatable && <MapLocateButton onLocate={locate} />')
+  it('고른 장소가 있는 동안 모바일 목록 시트를 걷는다 — 둘이 겹치지 않는다', () => {
+    expect(board).toMatch(/docked \? null : \(\s*<MapSheet/)
+    expect(board).toMatch(/!docked \? null : \(/)
   })
 })
 
-/*
-  #1300 — 패널 개수 줄 오른쪽 `크게 보기` (`지도-아일랜드알약-정리-세부명세.md` D1-2 · D4-2). 지도 위 `목록 보기` 와
-  같은 주소(`listHref`)로 가는 링크 하나이고, 줄이 44 를 갖는다. 담기 지도(아일랜드 꺼짐)는 예전 줄 그대로다.
-*/
-describe('PlaceMapView — 개수 줄 크게 보기 (#1300)', () => {
-  const start = code.indexOf('{island ? (\n              <div className="text-caption')
-  const branch = code.slice(start, code.indexOf(') : (', start))
-  const link = branch.slice(branch.indexOf('<Link'), branch.indexOf('</Link>'))
-
-  it('아일랜드 갈래 줄은 min-h-11 flex 양 끝 정렬이다', () => {
-    const row = /<div className="([^"]*)"/.exec(branch)?.[1]?.split(/\s+/) ?? []
-
-    expect(row).toEqual(
-      expect.arrayContaining(['flex', 'min-h-11', 'items-center', 'justify-between']),
-    )
-    expect(row).not.toContain('py-2')
-  })
-
-  it('링크는 listHref 로 가고 숨은 목록 + 보이는 크게 보기 + 화살표 아이콘이다', () => {
-    expect(branch).toContain('{listHref !== undefined && (')
-    expect(link).toContain('href={listHref}')
-    expect(link).toContain('<span className="sr-only">{`${messages.map.expandListPrefix} `}</span>')
-    expect(link).toContain('{messages.map.expandList}')
-    expect(link).toContain('<ChevronRightIcon size={16} />')
-    expect(link).toMatch(/className="[^"]*\bmin-h-11\b/)
-  })
-
-  it('아일랜드가 아니면 예전 줄 그대로다 — 링크가 없다', () => {
-    const rest = code.slice(
-      code.indexOf(') : (', start),
-      code.indexOf(')}', code.indexOf(') : (', start)),
-    )
-
-    expect(rest).toContain(
-      '<div className="text-caption text-fg-muted border-border bg-bg-sunken border-b px-4 py-2 font-medium">',
-    )
-    expect(rest).not.toContain('<Link')
-  })
-})
-
-/*
-  #1301 — 지도 필터 줄 반려견 칩은 **아일랜드일 때만**(장소-반려견칩-세부명세 D1-2 · D8-1). 칩이 필요한 곳 =
-  띠 헤더 스위처가 걷힌 곳이라 같은 조건 하나로 묶는다. 담기 지도는 `island` 를 주지 않아 칩도 없다.
-*/
-describe('PlaceMapView — 반려견 칩 (#1301)', () => {
-  it('필터 바 두 곳(도킹 패널 · 시트) 모두 petSwitch={island} 다', () => {
-    const bars = code.match(/<PlaceMapFilterBar[^>]*\/>/g) ?? []
-
-    expect(bars).toHaveLength(2)
-    for (const bar of bars) expect(bar).toContain('petSwitch={island}')
-  })
-
-  it('체구 필터 URL 맞춤은 보기에 한 번이다', () => {
-    expect(code.match(/<PlaceFilterPetSync\b/g)).toHaveLength(1)
-  })
-
-  it('목록 보기 필터(칩 줄 · 레일)에는 반려견 칩이 없다 — 목록 보기는 띠 헤더 스위처가 맡는다', () => {
-    for (const file of ['./place-filter-chips.tsx', './place-filter-rail.tsx']) {
+/** 반려견은 전역 헤더에서 바꾼다. 지도 화면도 헤더가 그대로 보이므로 조건 줄에 따로 두지 않는다 */
+describe('PlaceMapView — 반려견 바꾸기 (#1301)', () => {
+  it('조건 줄에 반려견 칩을 두지 않는다', () => {
+    expect(code).not.toContain('petSwitch')
+    for (const file of ['./place-filter-chips.tsx']) {
       const other = readFileSync(fileURLToPath(new URL(file, import.meta.url)), 'utf8')
       expect(other).not.toContain('PetSwitcherSlot')
     }

@@ -3,20 +3,14 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import dynamic from 'next/dynamic'
-import Link from 'next/link'
 
 import type { ReactNode } from 'react'
 
 import { Button, ButtonLink } from '@/components/button'
 import { EmptyState } from '@/components/empty-state'
 import { ErrorState } from '@/components/error-state'
-import { ChevronLeftIcon, ChevronRightIcon } from '@/components/icons'
-import {
-  MAP_ISLAND_INSET_VAR,
-  MAP_TOP_CONTROLS_INSET,
-  MapSheet,
-  type SheetStop,
-} from '@/components/map-sheet'
+import { ChevronLeftIcon, ChevronRightIcon, ListIcon } from '@/components/icons'
+import { MAP_TOP_CONTROLS_INSET, MapSheet, type SheetStop } from '@/components/map-sheet'
 import { Skeleton } from '@/components/skeleton'
 import { ViewToggle } from '@/components/view-toggle'
 import type { MapPin } from '@/features/map/map-canvas'
@@ -30,7 +24,10 @@ import {
   pickedFacility,
   placeTakesOverFacility,
 } from '@/features/place/facility-selection'
+import { PlaceBookmarkButton } from '@/features/place/place-bookmark-button'
+import { PlaceFilterChips } from '@/features/place/place-filter-chips'
 import { PlaceFilterPetSync } from '@/features/place/place-filter-pet-sync'
+import { PlaceMapBoard } from '@/features/place/place-map-board'
 import { PlaceMapFacilitySummary } from '@/features/place/place-map-facility-summary'
 import {
   hasFacilityNotice,
@@ -39,8 +36,10 @@ import {
 } from '@/features/place/place-map-facility-toggle'
 import { PlaceMapFilterBar } from '@/features/place/place-map-filter-bar'
 import { PlaceMapPanel } from '@/features/place/place-map-panel'
+import { PlaceMapPicked } from '@/features/place/place-map-picked'
 import { PlaceMapPreview } from '@/features/place/place-map-preview'
 import { PlaceMapRowsSkeleton } from '@/features/place/place-map-skeleton'
+import { PlacePageTitle } from '@/features/place/place-page-frame'
 import { PlaceSearchField } from '@/features/place/place-search-field'
 import { useFacilityLayer } from '@/features/place/use-facility-layer'
 import { useNearbyPlaces } from '@/features/place/use-nearby-places'
@@ -91,6 +90,9 @@ const MapCanvas = dynamic(
   { ssr: false },
 )
 
+/** 헤더 56 과 제목 · 검색 · 조건 줄의 바닥에 여유를 더한 값. 시트를 끝까지 올려도 검색을 덮지 않는다 */
+const BOARD_SHEET_TOP_INSET = 272
+
 /**
  * 장소 찾기 — 지도 보기.
  *
@@ -127,7 +129,7 @@ export function PlaceMapView({
   initialFocusName,
   preview = false,
   facilityLayer = false,
-  island = false,
+  board = false,
   fitResults = false,
 }: {
   filters: PlaceFilters
@@ -235,19 +237,11 @@ export function PlaceMapView({
    */
   facilityLayer?: boolean | undefined
   /**
-   * **지도 아일랜드** — 흰 헤더 띠를 걷고 지도를 화면 맨 위까지 깐다 (#1287, `지도-아일랜드헤더-세부명세.md`).
-   * `/places` 만 켠다.
-   *
-   * 켜면 루트가 `map-island` · `data-dock` · `data-preview` 를 단다 — 셸의 `body:has(.map-island)` 규칙이 그것을
-   * 읽어 띠 헤더를 알약(`IslandHeader`)으로 바꾸고, 알약을 지도 영역 안에 가두고(#1300), 지도 높이에서 헤더 몫을
-   * 뺀다(`app/globals.css`). 조작 줄은 <768 y 8(알약 없음) · ≥768 y 68, 목록 칸은 맨 위 64 를 로고 띠로 비우고
-   * 미리보기 칸은 y 0 부터다. 시트 상한 · 고른 핀 보정은 CSS 변수 `--map-island-inset`(60 / 120)이다.
-   * 우측 조작은 아이콘 묶음 카드(`MapToolCard`)이고 데스크톱 `목록 보기` 는 패널 개수 줄 `크게 보기` 가 맡는다.
-   *
-   * **끄면 한 글자도 다르지 않다** — 담기 지도(`fill`)는 켜지 않는다. 담기의 머리 카드가 로고 띠 ·
-   * 로고 알약과 자리가 겹쳐 따로 설계한다(명세 D7-3). `fill` 과 함께 켜지 않는다.
+   * 화면 하나를 통째로 쓰는 배치(`PlaceMapBoard`). `/places` 만 켠다. 제목 · 검색 · 조건 · 목록이
+   * 지도와 나란히 서고, 고른 장소는 지도 왼쪽 아래 작은 카드로 뜬다. 끄면 지도 위에 판을 얹는
+   * 배치이고 담기 화면(`fill`)이 쓴다.
    */
-  island?: boolean | undefined
+  board?: boolean | undefined
   /**
    * **첫 화면을 첫 결과에 맞춘다** (#1379, 장소 공통명세 D8-8). `/places` 만 켠다.
    *
@@ -316,6 +310,8 @@ export function PlaceMapView({
   const [researched, setResearched] = useState(focus !== null)
   const { selectedId, select: setSelectedId } = usePlacePreview(preview)
   const [sheetStop, setSheetStop] = useState<SheetStop>('mid')
+  // `/places` 는 제목 · 검색 · 조건이 지도 위쪽을 쓰므로 목록 시트를 접은 채로 연다
+  const [pageStop, setPageStop] = useState<SheetStop>('min')
   const [panelOpen, setPanelOpen] = useState(true)
   /*
     **미리보기를 열면 접힌 스택도 편다** (#1232). 미리보기는 도킹 스택 안이라, 접힌 채 핀을 고르면
@@ -440,12 +436,8 @@ export function PlaceMapView({
     그대로다 — 목록 패널만 있을 때의 동작은 이 이슈가 바꾸지 않는다.
   */
   const rootRef = useRef<HTMLDivElement>(null)
-  /**
-   * 지도 위 조작 줄 바닥 + 여유 — 시트 `max` 윗변 · 고른 핀 세로 보정이 함께 쓴다. 뷰포트 위에서 잰 값이다.
-   * 헤더 띠가 있는 지도는 136(`map-sheet.tsx` 의 유도표). **아일랜드는 CSS 변수**다 — 알약이 768 이상에만 서서
-   * 바닥이 폭으로 갈린다(60 / 120, `.map-island` 규칙). 시트에는 변수를 그대로 넘기고, 핀 보정은 계산된 값을 읽는다.
-   */
-  const controlsInset = island ? MAP_ISLAND_INSET_VAR : MAP_TOP_CONTROLS_INSET
+  /** 지도 위 조작 줄의 바닥과 여유. 뷰포트 위에서 잰 값이고 시트 상한과 핀 보정이 함께 쓴다 */
+  const controlsInset = MAP_TOP_CONTROLS_INSET
   /** 손잡이의 `aria-controls` — 접는 대상인 데스크톱 스택 */
   const stackId = useId()
   const previewPanelRef = useRef<HTMLDivElement>(null)
@@ -473,13 +465,8 @@ export function PlaceMapView({
     */
     const sheet = previewSheetRef.current?.getBoundingClientRect()
     if (sheet !== undefined && sheet.height > 0) {
-      // 아일랜드는 지금 폭의 `--map-island-inset` 계산값(px)을 읽는다 — 읽지 못하면 지도 윗변까지만 비킨다
-      const inset =
-        typeof controlsInset === 'number'
-          ? controlsInset
-          : Number.parseFloat(getComputedStyle(rootElement).getPropertyValue('--map-island-inset'))
       // 뷰포트 위에서 잰 값이다(헤더 포함) — `root.top` 에 더하지 않는다
-      const top = Math.max(root.top, Number.isFinite(inset) ? inset : 0)
+      const top = Math.max(root.top, controlsInset)
       if (sheet.top <= top) return null
       return { x: 0, y: (top + sheet.top) / 2 - (root.top + root.bottom) / 2 }
     }
@@ -507,15 +494,11 @@ export function PlaceMapView({
     if (rootElement === null) return null
     const root = rootElement.getBoundingClientRect()
 
-    const inset =
-      typeof controlsInset === 'number'
-        ? controlsInset
-        : Number.parseFloat(getComputedStyle(rootElement).getPropertyValue('--map-island-inset'))
     const sheet = sheetRef.current?.getBoundingClientRect()
     const stack = stackRef.current?.getBoundingClientRect()
 
     return {
-      top: Number.isFinite(inset) ? Math.max(0, inset - root.top) : 0,
+      top: Math.max(0, controlsInset - root.top),
       right: 0,
       bottom: sheet !== undefined && sheet.height > 0 ? Math.max(0, root.bottom - sheet.top) : 0,
       left: stack !== undefined && stack.width > 0 ? Math.max(0, stack.right - root.left) : 0,
@@ -905,6 +888,157 @@ export function PlaceMapView({
     previewId === null ? null : (places.find((place) => place.placeId === previewId) ?? null)
   const closePreview = () => setSelectedId(null)
 
+  const canvas = (
+    <MapCanvas
+      pins={mapPins}
+      /* 장소와 시설은 하나만 고른다 — 시설이 골라져 있으면 그 핀이다 (D3-3) */
+      selectedId={facilityId !== null ? facilityPinId(facilityId) : selectedId}
+      onSelect={selectOnMap}
+      onBoundsChange={handleBounds}
+      onCameraApplied={handleCameraApplied}
+      camera={focusCamera ?? (fitDropped ? null : fitCamera)}
+      center={center}
+      /* 카드를 누르면 그 핀으로 옮기고 동네가 보이는 단계까지 확대한다 */
+      selectedLevel={SELECTED_PLACE_MAP_LEVEL}
+      selectedOffset={preview ? selectedOffset : undefined}
+      focusMarker={focusMarker}
+      squareClusterLabel={messages.map.facilityClusterCount}
+      /* 왼쪽은 도킹 스택이 덮는다 — 카카오 로고 · 축척을 우하단으로 비킨다 (#1232 D5) */
+      copyrightPosition="right"
+      onFailure={setFailure}
+      className="h-full w-full"
+    />
+  )
+
+  if (board) {
+    const listBody = listPending ? (
+      <PlaceMapRowsSkeleton layout="page" />
+    ) : nearbyFailed ? (
+      nearbyErrorState
+    ) : visible.length === 0 ? (
+      emptyState
+    ) : (
+      <PlaceMapPanel
+        places={visible}
+        selectedId={selectedId}
+        onSelect={selectPlace}
+        renderRowAction={(place) => <PlaceBookmarkButton place={place} authed={authed} />}
+        renderRowNotice={renderRowNotice}
+        detailLink={!preview}
+        layout="page"
+      />
+    )
+
+    return (
+      <PlaceMapBoard
+        paneRef={rootRef}
+        listId={stackId}
+        listOpen={panelOpen}
+        onToggleList={() => setPanelOpen((open) => !open)}
+        head={
+          <>
+            <PlaceFilterPetSync filters={filters} authed={authed} />
+            <PlacePageTitle
+              title={messages.place.pageTitle}
+              trailing={
+                listHref === undefined ? undefined : (
+                  <ButtonLink href={listHref} variant="secondary" leading={<ListIcon size={18} />}>
+                    {messages.place.showList}
+                  </ButtonLink>
+                )
+              }
+            />
+            <PlaceSearchField filters={filters} />
+            <PlaceFilterChips filters={filters} authed={authed} />
+          </>
+        }
+        canvas={canvas}
+        research={offerResearch ? <ResearchHereButton onClick={researchHere} /> : null}
+        tools={
+          <MapToolCard>
+            {facilityLayer && (
+              <PlaceMapFacilityToggle
+                ref={facilityToggleRef}
+                on={facilityOn}
+                status={facilityStatus}
+                onToggle={toggleFacilityLayer}
+              />
+            )}
+            {locatable && <MapLocateButton onLocate={locate} variant="cell" />}
+          </MapToolCard>
+        }
+        notice={
+          facilityLayer && hasFacilityNotice(facilityStatus) ? (
+            <PlaceMapFacilityNotice
+              status={facilityStatus}
+              onRetry={() => void facilityQuery.refetch()}
+            />
+          ) : null
+        }
+        list={
+          <div
+            ref={listRegionRef}
+            tabIndex={-1}
+            className="focus-visible:ring-brand-500 rounded-sm focus-visible:ring-2 focus-visible:outline-none"
+          >
+            <div className="text-body-2 text-fg-muted tabular-nums">
+              {listPending ? <Skeleton className="h-5 w-20" /> : countLine}
+            </div>
+            {listBody}
+          </div>
+        }
+        sheet={
+          docked ? null : (
+            <MapSheet
+              ref={sheetRef}
+              label={messages.map.listRegionLabel}
+              className="md:hidden"
+              stop={pageStop}
+              onStopChange={setPageStop}
+              headerSize="sm"
+              header={
+                listPending ? (
+                  <Skeleton className="h-4.5 w-20" />
+                ) : (
+                  <p className="text-body-2 text-fg-muted truncate px-2">{countLine}</p>
+                )
+              }
+              maxTopInset={BOARD_SHEET_TOP_INSET}
+            >
+              {listBody}
+            </MapSheet>
+          )
+        }
+        picked={
+          !docked ? null : (
+            <div
+              ref={previewSheetRef}
+              className="bg-bg fixed inset-x-0 bottom-(--tabbar-h) z-30 flex max-h-[70dvh] flex-col overflow-hidden rounded-t-xl md:absolute md:inset-x-auto md:bottom-10 md:left-10 md:max-h-95 md:w-100 md:rounded-xl lg:max-h-[70dvh]"
+            >
+              {selectedFacility !== null ? (
+                <PlaceMapFacilitySummary
+                  key={selectedFacility.facilityId}
+                  facility={selectedFacility}
+                  variant="sheet"
+                  onClose={closeFacility}
+                  onBackToList={backToListFromFacility}
+                />
+              ) : previewId !== null ? (
+                <PlaceMapPicked
+                  key={previewId}
+                  placeId={previewId}
+                  summary={previewSummary}
+                  authed={authed}
+                  onClose={closePreview}
+                />
+              ) : null}
+            </div>
+          )
+        }
+      />
+    )
+  }
+
   return (
     /*
         **높이를 여기서 잡는다.** `map-canvas-height` 는 뷰포트를 정확히 다 쓰므로
@@ -912,39 +1046,14 @@ export function PlaceMapView({
         그 높이만큼 넘쳐 지도 화면에 세로 스크롤이 난다. `fill` 이면 부모가 정한 높이를
         채우고, 아니면 예전처럼 스스로 뷰포트를 채운다 — `/places` 는 픽셀이 같다.
       */
-    <div
-      ref={rootRef}
-      className={cn('relative', fill ? 'h-full' : 'map-canvas-height', island && 'map-island')}
-      /* 아일랜드의 로고 알약(≥1024, 패널 접힘) · 알약 허용 상자 왼쪽(400)이 이 값을 읽는다 — `app/globals.css` */
-      data-dock={island ? (panelOpen ? 'open' : 'closed') : undefined}
-      /* 미리보기 · 시설 요약이 열리면 ≥1280 에서 도킹 스택이 800 이 된다 — 알약 허용 상자가 그만큼 비킨다(#1300) */
-      data-preview={island && docked ? 'open' : undefined}
-    >
+    <div ref={rootRef} className={cn('relative', fill ? 'h-full' : 'map-canvas-height')}>
       {/*
         반려견이 바뀌면 체구 필터 URL 을 맞춘다 (#1301 D1-2 ②) — 필터 바가 패널 · 시트 두 곳에 서므로 그쪽이 아니라
         보기마다 한 번인 이 자리에 둔다. `/places` 지도 · 담기 지도가 함께 쓴다
       */}
       <PlaceFilterPetSync filters={filters} authed={authed} />
       {/* 지도가 바탕이다. 데스크톱은 좌측 패널이 그 위에 얹힌다 (아트보드 05) */}
-      <MapCanvas
-        pins={mapPins}
-        /* 장소와 시설은 하나만 고른다 — 시설이 골라져 있으면 그 핀이다 (D3-3) */
-        selectedId={facilityId !== null ? facilityPinId(facilityId) : selectedId}
-        onSelect={selectOnMap}
-        onBoundsChange={handleBounds}
-        onCameraApplied={handleCameraApplied}
-        camera={focusCamera ?? (fitDropped ? null : fitCamera)}
-        center={center}
-        /* 카드를 누르면 그 핀으로 옮기고 동네가 보이는 단계까지 확대한다 */
-        selectedLevel={SELECTED_PLACE_MAP_LEVEL}
-        selectedOffset={preview ? selectedOffset : undefined}
-        focusMarker={focusMarker}
-        squareClusterLabel={messages.map.facilityClusterCount}
-        /* 왼쪽은 도킹 스택이 덮는다 — 카카오 로고 · 축척을 우하단으로 비킨다 (#1232 D5) */
-        copyrightPosition="right"
-        onFailure={setFailure}
-        className="h-full w-full"
-      />
+      {canvas}
 
       {/*
         **"이 지역에서 재검색" — 데스크톱은 지도 하단 중앙, `lg` 미만은 검색 줄 바로 아래** (#396 · #1278). `/emergency` 와 **같은 문구 ·
@@ -1037,7 +1146,7 @@ export function PlaceMapView({
 
         **그 정렬이 1440 위에서 다시 깨져 있었다** (#412). `--content-max`(#376) 가 들어온
         뒤 목록 헤더는 1440 컨테이너 안에 서는데 **지도는 전폭이라 뷰포트 끝을 잡았다**
-        (DESIGN.md §7-1 — 지도만 `.rail-layout` 에 가입하지 않는다). 1920 실측으로
+        (DESIGN.md §7). 1920 실측으로
         목록 right 1637 · 지도 right 1880, **243px** 벌어졌다 — 정확히 `(1920−1440)/2` 다.
         그래서 뷰포트가 아니라 **콘텐츠 열의 오른쪽 끝**에 매단다. 1440 이하에서는
         `.content-container` 가 전폭이라 예전과 같은 자리(16 / 40)다.
@@ -1051,35 +1160,8 @@ export function PlaceMapView({
         **왼쪽 도킹 스택은 건드리지 않는다.** 그쪽은 목록 레일(인셋 40)과 원래부터
         다른 값이고, 지도 가장자리에 붙는 것이 그 표면의 의도다 (#1232).
       */}
-      <div
-        className={cn(
-          'pointer-events-none absolute inset-x-0 z-30',
-          /*
-            **아일랜드는 1024 이상 알약(위 8 · 높이 48) 아래 12 = y 68, 그 아래는 알약이 없어 y 8** (#1300 D2-1 →
-            #1409). 768–1023 은 흰 띠가 서고 지도가 그 아래부터라 지도 윗변에서 8 이다. 헤더 띠가 있는 담기 지도는 띠 아래 20 · 24 다.
-          */
-          island ? 'top-2 lg:top-17' : 'top-5 lg:top-6',
-        )}
-      >
-        {/*
-          **아일랜드는 뷰포트 양끝 16 이다** (#1397) — 알약(`.island-bar`)과 같은 x, 왼쪽 로고와 대칭. 위 설명의
-          콘텐츠 열 정렬은 목록 보기 띠 헤더와 맞추려던 것인데 아일랜드에는 띠가 없다. 담기 지도는 띠가 있어 그대로다.
-
-          **1024 미만은 검색 묶음 왼쪽 · 버튼 오른쪽으로 가른다** (#1409). 예전에는 전 폭이 오른쪽 정렬이라 768–1023 에서
-          검색(최대 448)이 오른쪽에 붙어 왼쪽이 비고 로고 · 위치 안내와 왼쪽 끝이 어긋났다. 1024 이상은 검색이 패널에 있어
-          버튼만 남으므로 오른쪽 정렬 그대로다(`justify-between` 이면 혼자 남은 버튼 기둥이 왼쪽으로 간다).
-        */}
-        <div
-          className={cn(
-            'flex items-start gap-2 px-4',
-            /*
-              768–1023 은 흰 띠 아래라 **띠 헤더와 같은 40**(`md:px-10` — 로고 x 40)이다. ≥1024 는 알약 로고와 같은 16 (#1409)
-            */
-            island
-              ? 'justify-between md:px-10 lg:justify-end lg:px-4'
-              : 'content-container justify-end md:px-10',
-          )}
-        >
+      <div className="pointer-events-none absolute inset-x-0 top-5 z-30 lg:top-6">
+        <div className="content-container flex items-start justify-end gap-2 px-4 md:px-10">
           {/*
             **검색은 토글 왼쪽, 1024 미만에서만** (#596). 그 위는 좌측 패널 머리가 같은
             일을 하므로 둘 다 그리면 데스크톱 지도에 검색창이 둘이 된다.
@@ -1116,36 +1198,18 @@ export function PlaceMapView({
               **폭에 따라 두 벌을 두지 않는다** (#240). 갈 곳 하나만 말하는 글자 버튼이다
               (#1125) — 예전 아이콘 두 칸이 `title` 툴팁으로 메우던 이름을 글자가 직접 말한다.
               높이 44 는 같은 줄의 검색과 맞춘 값이다.
-
-              **아일랜드 1024 이상은 두지 않는다** (#1300 D1-2) — 목록이 옆에 보이는데 `목록 보기` 가 떠 있었다. 패널
-              개수 줄의 `크게 보기` 가 같은 주소로 간다. **패널을 접으면 다시 선다** — `크게 보기` 가 접힌(inert) 패널과
-              함께 사라져 목록 보기로 가는 길이 화면에 하나도 남지 않았다(#1300 리뷰). 768–1023 은 패널이 없어 글자 버튼 그대로, <768 은 아이콘이다.
             */}
-            {showToggle && (
-              <ViewToggle
-                current="map"
-                listHref={listHref}
-                mapHref={mapHref}
-                className={island && panelOpen ? 'lg:hidden' : ''}
-              />
-            )}
+            {showToggle && <ViewToggle current="map" listHref={listHref} mapHref={mapHref} />}
 
-            {/*
-              **아일랜드 · 시설 층은 아이콘 묶음 카드 하나다** (#1300 D1-2) — `병원·약국` 층 칸 · `내 위치` 칸. 지도 위
-              상태를 바꾸는 것만 담는다(목록 아이콘은 다른 화면으로 가는 링크라 위에 따로 선다). `내 위치` 는 늦게
-              나타나므로(`locatable`) 아래 칸이다 — 위에 두면 층 칸이 한 박자 뒤에 밀린다.
-              **끄면(담기 지도) 예전 그대로** 혼자 뜨는 44 버튼이다.
-            */}
-            {island || facilityLayer ? (
+            {/* 병원·약국 층이 있으면 내 위치와 한 묶음으로 선다 */}
+            {facilityLayer ? (
               <MapToolCard>
-                {facilityLayer && (
-                  <PlaceMapFacilityToggle
-                    ref={facilityToggleRef}
-                    on={facilityOn}
-                    status={facilityStatus}
-                    onToggle={toggleFacilityLayer}
-                  />
-                )}
+                <PlaceMapFacilityToggle
+                  ref={facilityToggleRef}
+                  on={facilityOn}
+                  status={facilityStatus}
+                  onToggle={toggleFacilityLayer}
+                />
                 {/* 제주 밖·거부·미지원이면 렌더하지 않는다 — 눌러도 같은 답이다 */}
                 {locatable && <MapLocateButton onLocate={locate} variant="cell" />}
               </MapToolCard>
@@ -1161,13 +1225,7 @@ export function PlaceMapView({
           **카드가 있을 때만 줄을 둔다** — 빈 줄의 `pt-2` 가 재검색 알약을 8px 밀어 내렸다(`hasFacilityNotice`).
         */}
         {facilityLayer && hasFacilityNotice(facilityStatus) && (
-          <div
-            className={cn(
-              'flex justify-end px-4 pt-2',
-              // 조작 줄과 같은 가로 축 — 768–1023 은 띠 헤더의 40, 그 밖은 16 (#1409)
-              island ? 'md:px-10 lg:px-4' : 'content-container md:px-10',
-            )}
-          >
+          <div className="content-container flex justify-end px-4 pt-2 md:px-10">
             <PlaceMapFacilityNotice
               status={facilityStatus}
               onRetry={() => void facilityQuery.refetch()}
@@ -1224,13 +1282,6 @@ export function PlaceMapView({
               docked && 'lg:max-xl:invisible',
             )}
           >
-            {/*
-              **로고 띠** (#1287 D1-2 → #1300 D1-2) — **목록 칸 폭만**, 맨 위 64. 로고는 셸의 `IslandHeader` 가
-              `fixed` 로 이 위에 세운다(배너 안 DOM 그대로). 미리보기 · 시설 요약 칸은 y 0 부터 서서 자기 머리 64 에
-              `‹ 목록` · ✕ 를 둔다 — 띠가 스택 전폭이면 그 머리를 덮는다.
-            */}
-            {island && <div aria-hidden className="border-border h-16 shrink-0 border-b" />}
-
             {/* 담기 화면의 머리 — 열린 패널의 맨 위 블록이다 (D9). 접혀 있으면 떠 있는 기둥이 대신 그린다 */}
             {hasHead && <div className="border-border border-b p-3">{head}</div>}
 
@@ -1253,8 +1304,7 @@ export function PlaceMapView({
             )}
 
             <div className="border-border border-b px-3 py-2">
-              {/* 반려견 칩은 아일랜드(띠 헤더 스위처가 걷힌 곳)에서만 — 담기 지도는 헤더 스위처가 있다 (#1301 D1-2) */}
-              <PlaceMapFilterBar filters={filters} authed={authed} petSwitch={island} />
+              <PlaceMapFilterBar filters={filters} authed={authed} />
             </div>
 
             {/*
@@ -1262,32 +1312,9 @@ export function PlaceMapView({
               안의 `div` 는 HTML 이 허락하지 않아 하이드레이션이 깨진다. 담기 지도가 기준점으로
               열리면 서버 렌더 시점에 주변 조회가 대기 중이라 이 갈래가 처음으로 서버에서 그려졌다.
             */}
-            {/*
-              **아일랜드는 개수 줄 오른쪽에 `크게 보기`** (#1300 D1-2) — 지도 위 `목록 보기` 를 대신해 같은 주소
-              (`listHref`)로 간다. 링크가 44 를 갖도록 줄이 35 → 44(`min-h-11`)다. 앞의 숨은 `목록` 으로 접근 이름이
-              `목록 크게 보기` 가 된다 — 보이는 글자가 이름 안에 든다(WCAG 2.5.3). 담기 지도는 예전 그대로다.
-            */}
-            {island ? (
-              <div className="text-caption text-fg-muted border-border bg-bg-sunken flex min-h-11 items-center justify-between gap-2 border-b ps-4 pe-2 font-medium">
-                <div className="min-w-0 truncate">
-                  {listPending ? <Skeleton className="h-4.5 w-20" /> : countLine}
-                </div>
-                {listHref !== undefined && (
-                  <Link
-                    href={listHref}
-                    className="text-link hover:text-link-hover focus-visible:ring-brand-500 inline-flex min-h-11 shrink-0 items-center gap-1 rounded-sm px-2 font-semibold focus-visible:ring-2 focus-visible:outline-none"
-                  >
-                    <span className="sr-only">{`${messages.map.expandListPrefix} `}</span>
-                    {messages.map.expandList}
-                    <ChevronRightIcon size={16} />
-                  </Link>
-                )}
-              </div>
-            ) : (
-              <div className="text-caption text-fg-muted border-border bg-bg-sunken border-b px-4 py-2 font-medium">
-                {listPending ? <Skeleton className="h-4.5 w-20" /> : countLine}
-              </div>
-            )}
+            <div className="text-caption text-fg-muted border-border bg-bg-sunken border-b px-4 py-2 font-medium">
+              {listPending ? <Skeleton className="h-4.5 w-20" /> : countLine}
+            </div>
 
             {/* `tabIndex={-1}` — Tab 정류장이 아니다. 시설 요약 `‹ 목록` 이 행이 없을 때 포커스를 놓는 자리다 */}
             <div
@@ -1322,8 +1349,7 @@ export function PlaceMapView({
             <div
               ref={previewPanelRef}
               /*
-                **y 0 부터다** (#1300 D1-2) — 아일랜드에서도 머리 64(`PreviewTopBar` panel)가 `‹ 목록` · ✕ 를 로고와 같은
-                높이에 둔다. 1024~1279 는 목록 자리(`absolute`), 1280 부터는 흐름 안이다.
+                1024~1279 는 목록 자리(`absolute`), 1280 부터는 흐름 안이다.
               */
               className="map-panel-width bg-bg border-border absolute inset-y-0 left-0 overflow-hidden border-r xl:static"
             >
@@ -1387,7 +1413,7 @@ export function PlaceMapView({
           **모바일 지도에는 필터가 아예 없었다** — 목록 칩 줄은 목록 보기에만 붙어 있어서,
           지도에서 조건을 좁히려면 목록으로 되돌아가야 했다.
         */
-        toolbar={<PlaceMapFilterBar filters={filters} authed={authed} petSwitch={island} />}
+        toolbar={<PlaceMapFilterBar filters={filters} authed={authed} />}
         /*
           **개수 줄을 필터 줄 바로 밑 작은 글줄로 좁힌다** (#1314 D8-4) — 한 줄 필터와 함께 `mid` 에서 목록 두 행이 다
           보이게 한다. `목록 더 보기` 의 누르는 자리 44 는 `MapSheet` 가 지킨다(`MapSheetHeaderSize` 주석)
