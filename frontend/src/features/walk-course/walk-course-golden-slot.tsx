@@ -164,7 +164,7 @@ function hasVerdict(walkTimes: WalkTimesResponse | null): boolean {
  */
 function RegisterPetNotice({ authed, returnTo }: { authed: boolean; returnTo: string }) {
   return (
-    <div className={cn('pb-4 md:pb-5', INSET_CLASS.card)}>
+    <div className={cn('pt-1', INSET_CLASS.card)}>
       <div className="bg-band flex flex-col items-start gap-1 rounded-md px-4 py-3">
         <p className="text-body-2 text-fg break-keep">{messages.home.guestVerdictNotice}</p>
 
@@ -198,7 +198,7 @@ function RegisterPetNotice({ authed, returnTo }: { authed: boolean; returnTo: st
 function NoCoordinates() {
   return (
     <Surface title={messages.home.goldenHeading}>
-      <div className={cn('flex flex-col gap-3 pb-4 md:pb-5', INSET_CLASS.card)}>
+      <div className={cn('flex flex-col gap-3 pt-2', INSET_CLASS.card)}>
         {/*
           **상자는 사실만 담는다** (#780). (1) 왜 없는지 (2) 얼마나 흔한 일인지 — 둘 다
           이 코스에 대한 사실이라 한 면 위에 같이 선다. 대안은 사실이 아니라 **다음

@@ -1,6 +1,6 @@
 import { dehydrate, HydrationBoundary } from '@tanstack/react-query'
 
-import { Canvas, SurfaceStack } from '@/components/surface'
+import { PageShell } from '@/features/plan/page-shell'
 import { walkCourseKeys } from '@/features/walk-course/queries'
 import { WalkCourseListView } from '@/features/walk-course/walk-course-list-view'
 import { petListPath } from '@/lib/api/pet'
@@ -92,20 +92,10 @@ export default async function WalkCoursesPage({ searchParams }: { searchParams: 
     .catch(() => undefined)
 
   return (
-    /*
-      **3층 표면** (`DESIGN.md §0`). `main` 이 L0 바닥을 전폭으로 깔고 목록이 L1 카드
-      하나가 된다. 쌓기는 1440 캡 안이다(`content-container`) — `/favorites` 와 같다.
-
-      보이는 제목은 카드의 `h2` 이고 `h1` 은 `sr-only` 로 남긴다.
-    */
-    <Canvas as="main" id="main-content">
-      <SurfaceStack className="content-container">
-        <h1 className="sr-only">{messages.walkCourse.pageTitle}</h1>
-
-        <HydrationBoundary state={dehydrate(queryClient)}>
-          <WalkCourseListView filters={filters} params={params} petName={basisPet?.name ?? null} />
-        </HydrationBoundary>
-      </SurfaceStack>
-    </Canvas>
+    <PageShell>
+      <HydrationBoundary state={dehydrate(queryClient)}>
+        <WalkCourseListView filters={filters} params={params} petName={basisPet?.name ?? null} />
+      </HydrationBoundary>
+    </PageShell>
   )
 }

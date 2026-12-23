@@ -10,6 +10,7 @@ import { Button } from '@/components/button'
 import { EmptyState } from '@/components/empty-state'
 import { ErrorState } from '@/components/error-state'
 import { FormAlert } from '@/components/form-alert'
+import { PlusIcon } from '@/components/icons'
 import { useToast } from '@/components/toast'
 import { usePetList } from '@/features/pet/use-pet-list'
 import {
@@ -217,7 +218,7 @@ function SelectWalkCoursePlanStep({
     >
       <div className="pb-2">
         {/* 무엇을 담는 중인지 시트 머리에 남긴다 — 일정 목록을 스크롤해도 사라지지 않는다 (D1) */}
-        <p className="text-body-2 text-fg-muted px-4 pb-3 break-keep">
+        <p className="text-body-2 text-fg-muted px-6 pb-3 break-keep">
           {walkCourseSummaryLine(course)}
         </p>
 
@@ -249,8 +250,14 @@ function SelectWalkCoursePlanStep({
         )}
 
         {/* 두 번째 갈래. 일정이 있든 없든 항상 연다 */}
-        <div className="border-border mt-2 border-t px-4 pt-4">
-          <Button variant="secondary" size="lg" className="w-full" onClick={onCreate}>
+        <div className="px-6 pt-2">
+          <Button
+            variant="outline"
+            size="lg"
+            leading={<PlusIcon size={20} />}
+            className="w-full"
+            onClick={onCreate}
+          >
             {messages.plan.addToPlanCreateAction}
           </Button>
         </div>
@@ -346,7 +353,7 @@ function CreateWalkCoursePlanForm({
   })
 
   return (
-    <div className="px-4 pb-4">
+    <div className="px-6 pb-4">
       <p className="text-body-2 text-fg-muted pb-4 break-keep">
         {fillTemplate(messages.plan.addToPlanCreateHint, {
           title: withTopicParticle(`${course.courseLabel} ${course.name}`),

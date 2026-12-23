@@ -1,5 +1,9 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+
 import { describe, expect, it } from 'vitest'
 
+import { HomeShortcuts } from '@/features/home/home-shortcuts'
 import { DESKTOP_NAV_ITEMS, MOBILE_TAB_ITEMS } from '@/features/nav/menu-items'
 import { messages } from '@/lib/messages'
 import { readSource, stripComments } from '@/test/source'
@@ -14,13 +18,21 @@ import { readSource, stripComments } from '@/test/source'
  */
 const homeView = stripComments(readSource('src/features/home/home-view.tsx'))
 
-const shortcuts = stripComments(readSource('src/features/home/home-shortcuts.tsx'))
+/** 바로가기 줄에서 `/olle` 로 가는 `<li>` 하나 */
+function olleItem(): string {
+  const markup = renderToStaticMarkup(
+    createElement(HomeShortcuts, { aiPlanHref: '/ai-plans/new', hospitalCaption: '병원' }),
+  )
+  const item = markup.split('<li').find((part) => part.includes('href="/olle"'))
+
+  expect(item).toBeDefined()
+  return item ?? ''
+}
 
 describe('진입점은 홈 바로가기다 (S6-1 · #1356)', () => {
   it('홈이 바로가기 줄을 그리고, 그 줄이 /olle 칸을 갖는다', () => {
     expect(homeView).toContain('<HomeShortcuts')
-    expect(shortcuts).toContain('href="/olle"')
-    expect(shortcuts).toContain('messages.walkCourse.bannerTitle')
+    expect(olleItem()).toContain(messages.walkCourse.bannerTitle)
   })
 
   /**
@@ -37,11 +49,8 @@ describe('진입점은 홈 바로가기다 (S6-1 · #1356)', () => {
    * 바로가기 줄에서 **danger 색은 병원 칸 하나다** (배너 시절 `leading` 자리의 규칙 그대로).
    * 산책 코스 칸까지 칠하면 상시 진입점이 경보처럼 읽힌다 — 진짜 경보를 구분할 수 없게 된다.
    */
-  it('올레 칸 아이콘을 danger 로 칠하지 않는다', () => {
-    const olle = /<ShortcutItem\s+href="\/olle"[\s\S]*?\/>/.exec(shortcuts)?.[0] ?? ''
-
-    expect(olle).not.toBe('')
-    expect(olle).not.toContain('danger')
+  it('올레 칸을 danger 로 칠하지 않는다', () => {
+    expect(olleItem()).not.toContain('danger')
   })
 
   it('배너 문구에 코스 개수를 박지 않는다 — 적재(#383)로 바뀐다', () => {

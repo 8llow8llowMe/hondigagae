@@ -6,7 +6,7 @@ import { Button } from '@/components/button'
 import { EmptyState } from '@/components/empty-state'
 import { ErrorState } from '@/components/error-state'
 import { Skeleton } from '@/components/skeleton'
-import { Surface } from '@/components/surface'
+import { PageHead } from '@/features/plan/page-shell'
 import { WalkCourseCardGrid, WalkCourseRow } from '@/features/walk-course/walk-course-row'
 import {
   WALK_COURSE_SKELETON_COUNT,
@@ -20,18 +20,8 @@ import { fillTemplate } from '@/lib/text/template'
 import { INSET_CLASS } from '@/lib/ui/inset'
 import { cn } from '@/lib/utils/cn'
 import { hasCoordinates } from '@/lib/walk-course/coordinates'
+import { spokenList } from '@/lib/walk-course/spoken'
 import type { WalkCourseFilters, WalkCourseSummary } from '@/types/walk-course'
-
-/**
- * 사진을 **바로 받는** 앞쪽 카드 수 (#1132). 나머지는 지연 로드다.
- *
- * 첫 카드 사진이 `/olle` 의 LCP 인데 lazy 라, 브라우저가 레이아웃을 마친 뒤에야 요청을
- * 냈다 (2026-10-03 Lighthouse 모바일 LCP 6.8s · `lcp-lazy-loaded` 실패). 모바일 1열에서
- * 첫 화면에 서는 것은 첫 장과 둘째 장의 윗부분이다. 1280+ 3열의 셋째 장은 지연 로드로
- * 남지만 첫 화면이라 곧바로 요청된다 — **이 값은 LCP 후보를 앞세우는 것이지 첫 화면을
- * 전부 세는 것이 아니다.** 원본 사진(장당 500~780KB)이라 늘릴수록 첫 요청이 무거워진다.
- */
-export const WALK_COURSE_PRIORITY_CARD_COUNT = 2
 
 /**
  * 기준 줄에 들어갈 값. **응답의 `appliedPetActivityLevel` 이 있을 때만 만든다** — 로컬
@@ -80,15 +70,7 @@ export type WalkCourseListSectionProps = {
   filters?: WalkCourseFilters | undefined
 }
 
-/**
- * 코스 목록 카드 — **이 화면의 L1 카드다** (`DESIGN.md §0`).
- *
- * **좌측 필터 레일을 두지 않는다** (D1). 축이 둘(걷는 시간·정렬)뿐이라 280 레일을 세우면
- * 빈 열이 된다. 도구는 카드 **머리**, 결과는 **본문** 이다 (`Surface` 의 `fill` 절).
- *
- * 표시 전용이다 — 조회 상태는 `WalkCourseListView` 가 props 로 변환해 넘긴다
- * (`docs/testing-guide.md` §1: 훅을 쓰는 컴포넌트는 node 환경에서 렌더되지 않는다).
- */
+/** 코스 목록. 도구는 위, 결과는 아래다. 축이 둘뿐이라 모든 폭에서 칩으로 고른다 */
 export function WalkCourseListSection({
   courses,
   totalCount,
@@ -107,123 +89,77 @@ export function WalkCourseListSection({
   const countable = !loading && errorStatus === null
 
   return (
-    <Surface
-      lead
-      titleId="walk-course-list-heading"
-      title={messages.walkCourse.pageTitle}
-      description={
-        /*
-          **화면이 무엇을 무슨 기준으로 고르는 곳인지 말한다** (#811).
-
-          **조건과 무관한 줄이라 `countable` 을 타지 않는다.** 스켈레톤 화면에서도 제목 아래
-          이 줄은 남는다 — 처음 들어온 사람이 가장 오래 보는 화면이 그것이다.
-
-          **`aria-live` 를 붙이지 않는다.** 바뀌지 않는 문장이라, 붙이면 조건을 만질
-          때마다 다시 읽히고 정작 알려야 할 결과 수가 그 안에 묻힌다 (D6).
-        */
-        <p className="text-body-2 text-fg-muted break-keep">
-          {messages.walkCourse.listDescription}
-        </p>
-      }
-      tools={tools}
-    >
-      {/*
-        **결과 줄 — 머리(제목 · 설명 · 조건)와 결과(그리드)를 가르는 자리.**
-
-        예전에는 `코스 29개` · 기준 줄이 제목 설명 바로 아래, 필터 **위**에 끼어 있었다. 머리
-        안에 설명 → 개수 → 필터 라벨 → 필터가 같은 인셋 · 비슷한 크기로 네 층 쌓여 무엇이
-        제목이고 무엇이 결과인지 갈리지 않았고, 필터와 그리드 사이에는 선도 없었다. 개수는
-        **조건의 결과**라 조건 아래 · 결과 위에 선다 — `/places` 목록 머리와 같은 순서다.
-
-        **위에 1px 선을 긋는다.** 머리와 본문의 경계다 (`오늘 갈 만한 곳` 목록 #530 과 같다).
-
-        **줄 자체는 늘 있다.** `aria-live` 영역은 DOM 에 남아 있어야 바뀐 내용을 읽는다 —
-        조건부로 붙였다 떼면 조건을 바꾼 직후 첫 결과를 놓치는 보조기기가 있다. 로딩 중에는
-        같은 높이의 스켈레톤이라 결과가 오는 순간 그리드가 밀리지 않는다(#800). 오류에는 셀
-        것이 없어 선만 남는다.
-      */}
-      <div
-        className={cn(
-          'border-border flex flex-wrap items-baseline gap-x-3 gap-y-1 border-t',
-          (countable || loading) && 'pt-4 pb-3',
-          INSET_CLASS.card,
-        )}
-      >
-        {/* 높이는 결과 줄(`text-body-2` 22)과 같다 — 20 이면 결과가 오는 순간 그리드가 2px 밀린다 */}
-        {loading && <Skeleton className="h-5.5 w-20" />}
-        {/*
-          **조건을 바꾸면 결과 수를 알린다** (D6). 세그먼트는 URL 을 바꾸고 목록이
-          통째로 갈리는데, 보조기기에는 그 변화를 말해 주는 것이 이 줄뿐이다.
-        */}
-        <p aria-live="polite" className="text-body-2 text-fg font-semibold tabular-nums">
-          {countable && messages.walkCourse.listCount.replace('{count}', String(totalCount))}
-        </p>
-        {/*
-          정렬 토글 — 개수 줄 오른쪽 끝 (#1374). `-my-2` 로 줄 높이를 거의 글자 그대로 두고, 누르는 자리는
-          44. 대기 · 오류에서도 선다 — 정렬은 결과가 없어도 바꿀 수 있는 조건이다.
-        */}
-        {countTrailing !== undefined && (
-          <div className="-my-2 ml-auto self-center md:hidden">{countTrailing}</div>
-        )}
-        {/* 모바일은 정렬 토글이 개수 줄 끝을 차지하므로 기준 줄은 다음 줄로 내린다 */}
-        {countable && basis !== null && (
-          <p className="text-caption text-fg-muted w-full break-keep md:w-auto">
-            {basisLine(basis)}
-          </p>
-        )}
-      </div>
-
-      <WalkCourseListBody
-        courses={courses}
-        loading={loading}
-        errorStatus={errorStatus}
-        errorMessage={errorMessage}
-        basisApplied={basis !== null}
-        filters={filters}
-        onRetry={onRetry}
-        onShowAll={onShowAll}
+    <>
+      <PageHead
+        back={{ href: '/', label: messages.walkCourse.backHome }}
+        titleId="walk-course-list-heading"
+        title={messages.walkCourse.pageTitle}
+        lead={messages.walkCourse.listDescription}
       />
+      {tools !== undefined && <div className={cn('mt-4', INSET_CLASS.card)}>{tools}</div>}
 
-      {/*
-        **출처는 서버 문자열이다.** 목록이 비었거나 실패했을 때는 세울 근거가 없다.
-        카드 안 마지막 블록이라 위에 1px 선을 둔다 — 목록의 끝이 어디인지 카드 테두리만으로는
-        말할 수 없다 (`/favorites` 의 AI 안내 줄과 같은 자리).
-      */}
-      {countable && providerName !== null && courses.length > 0 && (
-        <p
+      <section aria-labelledby="walk-course-list-heading" className="mt-3">
+        <div
           className={cn(
-            'border-border text-caption text-fg-subtle border-t py-4 break-keep',
+            'flex min-h-11 items-center justify-between gap-x-4 gap-y-1',
             INSET_CLASS.card,
           )}
         >
-          {providerName}
-        </p>
-      )}
-    </Surface>
+          {loading && <Skeleton className="h-5 w-56" />}
+          {/* 개수는 늘 말한다 — 거른 결과인지 아닌지에 따라 문장만 바뀐다 */}
+          <p
+            aria-live="polite"
+            className={cn(
+              'text-body-2 text-fg-muted min-w-0 break-keep tabular-nums',
+              loading && 'sr-only',
+            )}
+          >
+            {countable && resultLine(basis, totalCount)}
+          </p>
+          {countTrailing}
+        </div>
+
+        <WalkCourseListBody
+          courses={courses}
+          loading={loading}
+          errorStatus={errorStatus}
+          errorMessage={errorMessage}
+          basisApplied={basis !== null}
+          filters={filters}
+          onRetry={onRetry}
+          onShowAll={onShowAll}
+        />
+
+        {/* 출처는 목록이 있을 때만 — 결과가 없으면 밝힐 데이터가 없다 */}
+        {countable && providerName !== null && courses.length > 0 && (
+          <p className={cn('text-caption text-fg-muted mt-6 break-keep', INSET_CLASS.card)}>
+            {spokenList(providerName)}
+          </p>
+        )}
+      </section>
+    </>
   )
 }
 
 /**
- * 기준 줄. 반려견 이름을 모르면 이름 없는 문장으로 떨어진다 — 사용자가 세그먼트로 직접
- * 골랐거나, 대표견 조회가 실패했는데 `?activity=LOW` 를 손으로 들고 들어온 경우다.
- * **없는 이름을 지어내지 않는다.**
- *
- * **상한은 서버 분(minute)을 `formatDuration` 으로 옮겨 적는다** — `240` → `4시간`.
- * 단위 변환일 뿐이라 서버가 상한을 `270` 으로 바꾸면 화면도 `4시간 30분` 으로 따라간다.
+ * 결과 줄. 상한과 활동량 이름은 **서버가 실제로 적용한 값**이다 — 화면이 다시 계산하면
+ * 서버 규칙이 바뀔 때 조용히 틀린다.
  */
-function basisLine({ petName, levelName, maxDurationMinutes }: WalkCourseBasis): string {
-  const filled = (template: string) =>
-    template.replace('{limit}', formatDuration(maxDurationMinutes)).replace('{level}', levelName)
+function resultLine(basis: WalkCourseBasis | null, totalCount: number): string {
+  const count = String(totalCount)
+  if (basis === null) return messages.walkCourse.listCount.replace('{count}', count)
 
-  if (petName === null) {
-    return filled(messages.walkCourse.activityBasisWithoutPet)
-  }
-
-  return fillTemplate(filled(messages.walkCourse.activityBasis), { pet: petName })
+  const { petName, levelName, maxDurationMinutes } = basis
+  return fillTemplate(
+    petName === null
+      ? messages.walkCourse.activityBasisWithoutPet
+      : messages.walkCourse.activityBasis,
+    { count, level: levelName, limit: formatDuration(maxDurationMinutes), pet: petName ?? '' },
+  )
 }
 
 /**
- * 카드 안 네 상태. **배타적으로** 렌더한다 (D5).
+ * 목록 자리의 네 상태. **배타적으로** 렌더한다 (D5).
  *
  * **0건과 404 를 한 컴포넌트로 합치지 않는다** (공통명세 S5). 목록의 "0개" 는 200 + 빈
  * 배열이라 `resultMessage` 자체가 없다 — 404 문구를 재활용하면 **빈 문구가 나간다.**
@@ -270,7 +206,7 @@ function WalkCourseListBody({
       return (
         <ErrorState
           inset={inset}
-          headingLevel={3}
+          headingLevel={2}
           title={messages.common.validationErrorTitle}
           description={toMessage(errorMessage, messages.walkCourse.emptyDescription)}
           retryLabel={messages.walkCourse.emptyAction}
@@ -282,8 +218,9 @@ function WalkCourseListBody({
     // 5xx · 무응답 — 재시도를 제공한다
     return (
       <ErrorState
+        full
         inset={inset}
-        headingLevel={3}
+        headingLevel={2}
         title={messages.walkCourse.errorTitle}
         description={messages.common.temporaryErrorDescription}
         onRetry={onRetry}
@@ -295,7 +232,7 @@ function WalkCourseListBody({
     return (
       <EmptyState
         inset={inset}
-        headingLevel={3}
+        headingLevel={2}
         title={messages.walkCourse.emptyTitle}
         description={messages.walkCourse.emptyDescription}
         action={
@@ -332,13 +269,8 @@ function WalkCourseListBody({
         (공통명세 S3) — 목록 끝의 `마지막 장소예요` 줄도 이 화면의 말이 아니다.
       */}
       <WalkCourseCardGrid inset={inset}>
-        {courses.map((course, index) => (
-          <WalkCourseRow
-            key={course.walkCourseId}
-            course={course}
-            filters={filters}
-            priority={index < WALK_COURSE_PRIORITY_CARD_COUNT}
-          />
+        {courses.map((course) => (
+          <WalkCourseRow key={course.walkCourseId} course={course} filters={filters} />
         ))}
       </WalkCourseCardGrid>
     </>

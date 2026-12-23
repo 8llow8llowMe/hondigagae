@@ -4,7 +4,6 @@ import { dehydrate, HydrationBoundary } from '@tanstack/react-query'
 import type { Metadata } from 'next'
 
 import { JsonLd } from '@/components/json-ld'
-import { Canvas } from '@/components/surface'
 import { walkCourseKeys } from '@/features/walk-course/queries'
 import { WalkCourseDetailInvalidId } from '@/features/walk-course/walk-course-detail-section'
 import { WalkCourseDetailView } from '@/features/walk-course/walk-course-detail-view'
@@ -125,11 +124,7 @@ export default async function WalkCourseDetailPage({
     상태 코드는 `proxy.ts` 가 `rewrite` 로 400 에 맞춘다.
   */
   if (!isWalkCourseId(walkCourseId)) {
-    return (
-      <Canvas as="main" id="main-content">
-        <WalkCourseDetailInvalidId />
-      </Canvas>
-    )
+    return <WalkCourseDetailInvalidId />
   }
 
   // 골든타임의 반려견 조건을 조회할지 가른다. **토큰을 넘기지 않는다** — 코스는 공개 API 다
@@ -161,7 +156,7 @@ export default async function WalkCourseDetailPage({
 
   // `main` 이 L0 바닥이다 (`DESIGN.md §0`) — 카드를 쌓는 일은 `WalkCourseDetailSection` 이 맡는다
   return (
-    <Canvas as="main" id="main-content">
+    <>
       {/* 구조화 데이터 (#1131). 서버가 코스를 받았을 때만 낸다 */}
       {course !== null && (
         <JsonLd
@@ -185,6 +180,6 @@ export default async function WalkCourseDetailPage({
           backHref={backHref}
         />
       </HydrationBoundary>
-    </Canvas>
+    </>
   )
 }
