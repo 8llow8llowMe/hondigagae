@@ -98,7 +98,7 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        'mx-auto flex max-w-md flex-col items-center gap-2 text-center break-keep md:py-16',
+        'mx-auto flex max-w-lg flex-col items-center gap-2 text-center break-keep md:py-16',
         placement,
         className,
       )}
