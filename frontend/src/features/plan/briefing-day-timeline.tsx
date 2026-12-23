@@ -27,16 +27,19 @@ export type BriefingDayPlan = {
 /** 빈 날 — 예전 `ScheduleCard` 의 것을 옮겼다. 두 카드가 같이 쓴다 */
 export function BriefingScheduleEmpty({ planId, day }: { planId: string; day: number }) {
   return (
-    <EmptyState
-      title={messages.plan.briefingScheduleEmptyTitle}
-      inset="card"
-      headingLevel={3}
-      action={
-        <ButtonLink href={`/plans/${planId}/days/${day}/add`} variant="secondary" size="sm">
-          {messages.plan.briefingScheduleEmptyAction}
-        </ButtonLink>
-      }
-    />
+    // 구획 제목 바로 아래라 상태의 세로 여백을 걷고 글줄 축만 맞춘다
+    <div className={INSET_CLASS.card}>
+      <EmptyState
+        flush
+        title={messages.plan.briefingScheduleEmptyTitle}
+        headingLevel={3}
+        action={
+          <ButtonLink href={`/plans/${planId}/days/${day}/add`} variant="secondary" size="sm">
+            {messages.plan.briefingScheduleEmptyAction}
+          </ButtonLink>
+        }
+      />
+    </div>
   )
 }
 
