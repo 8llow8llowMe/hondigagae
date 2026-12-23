@@ -63,7 +63,7 @@ export function SignupConsentSheet({
       trapFocus
       {...(triggerRef !== undefined ? { triggerRef } : {})}
     >
-      <div className="flex flex-col gap-4 px-4 pt-1 pb-5">
+      <div className="flex flex-col gap-4 px-6 pt-1 pb-5">
         <SignupConsentFields
           consent={consent}
           errors={errors}

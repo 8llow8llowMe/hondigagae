@@ -36,12 +36,14 @@ export function SignupMethodStep({
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
-        <h1 className="text-title-1 text-fg font-bold">{messages.auth.signupWelcomeTitle}</h1>
+        <h1 className="text-display text-fg font-bold tracking-tight break-keep">
+          {messages.auth.signupWelcomeTitle}
+        </h1>
         <p className="text-body-2 text-fg-muted">{messages.auth.signupWelcomeDescription}</p>
       </div>
       <SocialLoginButtons returnTo={returnTo} onSelect={onSelectSocial} />
       <LoginDivider label={messages.auth.signupDivider} />
-      <Button id={SIGNUP_WITH_EMAIL_ID} variant="secondary" size="lg" onClick={onSelectEmail}>
+      <Button id={SIGNUP_WITH_EMAIL_ID} variant="outline" size="lg" onClick={onSelectEmail}>
         {messages.auth.signupWithEmail}
       </Button>
       <SignupLoginPrompt returnTo={returnTo} />

@@ -37,28 +37,18 @@ function failure(status: number, resultCode: string, resultMessage: string) {
   }
 }
 
-/** 인증 카드(`<main>`) 안쪽 글줄의 왼쪽 x — 테두리 + 왼쪽 패딩 */
-async function cardContentLeft(page: Page): Promise<number> {
-  return page.locator('main').evaluate((main) => {
-    const style = getComputedStyle(main)
-    return (
-      main.getBoundingClientRect().left +
-      Number.parseFloat(style.borderLeftWidth) +
-      Number.parseFloat(style.paddingLeft)
-    )
-  })
-}
-
-async function expectOnCardLine(page: Page): Promise<void> {
-  const heading = page.getByRole('heading', { level: 1 })
-  const box = await heading.boundingBox()
-  expect(box).not.toBeNull()
-  expect(Math.abs((box?.x ?? 0) - (await cardContentLeft(page)))).toBeLessThanOrEqual(1)
+/** 실패 화면은 그림 · 제목 · 버튼이 본문 가운데 한 축에 선다 */
+async function expectCentered(page: Page): Promise<void> {
+  const heading = await page.getByRole('heading', { level: 1 }).boundingBox()
+  const main = await page.locator('main').boundingBox()
+  if (heading === null || main === null) throw new Error('제목이나 본문을 찾지 못했다')
+  const drift = heading.x + heading.width / 2 - (main.x + main.width / 2)
+  expect(Math.abs(drift)).toBeLessThanOrEqual(1)
 }
 
 test.describe('소셜 콜백 실패 화면 (#1079)', () => {
   for (const viewport of [PHONE, { width: 1440, height: 900 }]) {
-    test(`${viewport.width} — 잘못된 접근: h1 이 카드 글줄에 서고 로그인 화면으로 간다`, async ({
+    test(`${viewport.width} — 잘못된 접근: h1 이 가운데 서고 로그인 화면으로 간다`, async ({
       page,
     }) => {
       await page.setViewportSize(viewport)
@@ -71,7 +61,7 @@ test.describe('소셜 콜백 실패 화면 (#1079)', () => {
       await expect(
         page.getByRole('link', { name: messages.auth.oauthToLoginScreen }),
       ).toHaveAttribute('href', '/login')
-      await expectOnCardLine(page)
+      await expectCentered(page)
     })
   }
 
@@ -107,7 +97,7 @@ test.describe('소셜 콜백 실패 화면 (#1079)', () => {
       const link = page.getByRole('link', { name: messages.auth.oauthToLoginScreen })
       await expect(link).toHaveAttribute('href', '/login')
       await expect(page.getByRole('link', { name: /다시 시도/ })).toHaveCount(0)
-      await expectOnCardLine(page)
+      await expectCentered(page)
     })
   }
 })

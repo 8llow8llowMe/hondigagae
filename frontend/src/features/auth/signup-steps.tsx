@@ -277,7 +277,7 @@ export function ProfileStep({
           href={`/login?${new URLSearchParams({ returnTo }).toString()}`}
           // 이메일은 URL 이 아니라 넘겨주기로 간다 — 기록 · 로그 · Referer 에 남지 않게 (#1158)
           onClick={() => handOffLoginEmail(duplicateEmail)}
-          className="text-body-2 text-brand-600 underline"
+          className="text-body-2 text-fg underline"
         >
           {messages.auth.toLogin}
         </Link>
