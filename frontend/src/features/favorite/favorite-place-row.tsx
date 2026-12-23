@@ -1,7 +1,7 @@
 'use client'
 
 import { FormAlert } from '@/components/form-alert'
-import { CONTENT_TYPE_LABEL, PET_ALLOWANCE_LABEL } from '@/features/place/filter-labels'
+import { PET_ALLOWANCE_LABEL } from '@/features/place/filter-labels'
 import { PetAllowanceBadge, type PetAllowanceTone } from '@/features/place/pet-allowance-badge'
 import { BookmarkButtonView } from '@/features/place/place-bookmark-button'
 import { PlaceCard } from '@/features/place/place-card'
@@ -10,7 +10,6 @@ import { messages } from '@/lib/messages'
 import { placeIllustration } from '@/lib/place/illustration'
 import { placeMetaLine } from '@/lib/place/meta'
 import type { FavoritePlaceItem } from '@/types/favorite'
-import { CONTENT_TYPE_CODES } from '@/types/place'
 
 /**
  * 저장한 장소 한 칸. 장소 찾기와 같은 `PlaceCard` 다.
@@ -51,7 +50,7 @@ export function FavoritePlaceRow({
       metaWrap={missing}
       photo={{
         src: imageSrc(item.firstImage),
-        illustration: illustrationByName(item.contentTypeName),
+        illustration: placeIllustration(item.contentTypeCode ?? null),
         typeName: item.contentTypeName,
         emptyLabel: messages.place.noImage,
       }}
@@ -80,7 +79,7 @@ export function FavoritePlaceRow({
 /** 그림도 없는 유형만 사진 칸에 글로 적힌다. 나머지는 메타 줄에 붙여 유형을 잃지 않는다 */
 function favoriteMeta(item: FavoritePlaceItem): string | null {
   const typeInPhoto =
-    imageSrc(item.firstImage) === null && illustrationByName(item.contentTypeName) === null
+    imageSrc(item.firstImage) === null && placeIllustration(item.contentTypeCode ?? null) === null
   const parts = [
     typeInPhoto ? null : item.contentTypeName,
     placeMetaLine(item.addr, item.indoor, null, ', '),
@@ -98,18 +97,4 @@ function allowanceToneByName(name: string): PetAllowanceTone {
   if (name === PET_ALLOWANCE_LABEL.PARTIALLY_ALLOWED) return 'partial'
   if (name === PET_ALLOWANCE_LABEL.NOT_ALLOWED) return 'blocked'
   return 'other'
-}
-
-/** 필터 라벨은 축제만 서버 이름과 다르게 줄여 적는다 (tour-service `ContentType.java`) */
-const SERVER_TYPE_NAME = { ...CONTENT_TYPE_LABEL, FESTIVAL: '축제공연행사' }
-
-/**
- * 유형도 코드 없이 이름만 온다 (#1539). 위 색과 같은 방식으로 **이미 있는 필터 라벨 표**에서 코드를
- * 찾아 그림을 고른다. 모르는 이름이면 그림 없이 서버 이름을 그대로 적는다.
- *
- * TODO(BE): 저장 목록 응답에 유형 코드가 생기면 `placeIllustration` 에 바로 넘긴다.
- */
-function illustrationByName(name: string | null): string | null {
-  const code = CONTENT_TYPE_CODES.find((candidate) => SERVER_TYPE_NAME[candidate] === name)
-  return code === undefined ? null : placeIllustration(code)
 }

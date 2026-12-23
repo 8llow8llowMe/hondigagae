@@ -44,6 +44,7 @@ function toItem(placeId: string): FavoritePlaceItem {
     return {
       placeId,
       title: null,
+      contentTypeCode: null,
       contentTypeName: null,
       addr: null,
       petAllowanceName: null,
@@ -55,6 +56,7 @@ function toItem(placeId: string): FavoritePlaceItem {
   return {
     placeId,
     title: place.title,
+    contentTypeCode: place.contentType.code,
     contentTypeName: place.contentType.name,
     addr: place.addr1,
     petAllowanceName: place.petAllowanceType.name,
