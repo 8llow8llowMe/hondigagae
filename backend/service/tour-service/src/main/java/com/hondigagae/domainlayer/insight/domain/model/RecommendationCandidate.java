@@ -24,6 +24,7 @@ public record RecommendationCandidate(
     String addr1,
     String firstImage,
     String firstImage2,
+    String cpyrhtDivCd,
     Integer maxPetWeightKg
 ) {
 

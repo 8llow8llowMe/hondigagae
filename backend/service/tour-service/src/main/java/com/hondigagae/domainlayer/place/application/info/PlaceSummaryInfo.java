@@ -25,6 +25,7 @@ public record PlaceSummaryInfo(
     BigDecimal lng,
     String firstImage,
     String firstImage2,
+    String cpyrhtDivCd,
     PetAllowanceType petAllowanceType,
     AllowedPetSize allowedPetSize,
     Integer maxPetWeightKg,

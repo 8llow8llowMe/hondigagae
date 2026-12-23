@@ -44,6 +44,10 @@ public record PlaceRecommendationItem(
     @Schema(description = "대표 이미지 썸네일 URL", nullable = true)
     String firstImage2,
 
+    @Schema(description = "대표 이미지의 이용 조건(공공누리 유형 코드). 장소 상세의 cpyrhtDivCd 와 같은 값이다. "
+        + "Type1 은 출처표시, Type3 은 출처표시·변경금지. null 이면 원천에 정보가 없다", example = "Type1", nullable = true)
+    String cpyrhtDivCd,
+
     @Schema(description = "반려동물 동반 구분 metadata. 추천에는 동반 가능(ALLOWED) · 일부 허용(PARTIALLY_ALLOWED)만 온다")
     CodeNameDescriptionMetadata petAllowanceType,
 

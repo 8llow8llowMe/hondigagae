@@ -116,6 +116,7 @@ public class PlacePresenter {
             .lng(toDouble(info.lng()))
             .firstImage(info.firstImage())
             .firstImage2(info.firstImage2())
+            .cpyrhtDivCd(info.cpyrhtDivCd())
             .petAllowanceType(info.petAllowanceType().toMetadata())
             .allowedPetSize(info.allowedPetSize() == null ? null : info.allowedPetSize().toMetadata())
             .maxPetWeightKg(info.maxPetWeightKg())

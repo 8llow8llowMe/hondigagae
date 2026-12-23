@@ -38,4 +38,14 @@ class InsightMapperPlaceConditionTest {
         assertThat(condition.contentTypeId()).isEqualTo("39");
         assertThat(condition.sourceCategory()).isEqualTo("카페");
     }
+
+    @Test
+    @DisplayName("추천 후보에 대표 사진의 이용 조건이 엔티티에서 건너온다 (#1546)")
+    void candidateCarriesPhotoLicense() {
+        PlaceEntity entity = PlaceEntity.builder()
+            .id(1L).title("가세오름").firstImage("https://img/1.jpg").cpyrhtDivCd("Type3")
+            .build();
+
+        assertThat(insightMapper.toRecommendationCandidateFromEntity(entity).cpyrhtDivCd()).isEqualTo("Type3");
+    }
 }
