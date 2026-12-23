@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest'
 import { type WalkTimesBasis, WalkTimesSection } from '@/features/insight/walk-times-section'
 import { mockWalkTimes } from '@/lib/api/mock/insight-data'
 import { messages } from '@/lib/messages'
+import { INSET_CLASS } from '@/lib/ui/inset'
 import type { WalkTimesResponse } from '@/types/insight'
 
 function render(
@@ -25,6 +26,26 @@ function render(
       ...(onRetry === undefined ? {} : { onRetry }),
     }),
   )
+}
+
+/** 시각 칸 하나의 `<li …>…</li>` 안쪽 */
+function cellsOf(markup: string): string[] {
+  return markup
+    .split('<li')
+    .slice(1)
+    .map((cell) => cell.slice(0, cell.indexOf('</li>')))
+}
+
+/** 칸의 막대 색 — 막대가 없으면 `null` */
+function barsOf(markup: string): (string | null)[] {
+  return cellsOf(markup).map(
+    (cell) => /rounded-full (bg-[\w-]+)" style="height:/.exec(cell)?.[1] ?? null,
+  )
+}
+
+/** 추천 구간 표시 — 시각 글자가 굵은 칸 */
+function emphasizedOf(markup: string): boolean[] {
+  return cellsOf(markup).map((cell) => /class="text-fg font-semibold">\d{2}시</.test(cell))
 }
 
 /*
@@ -164,24 +185,24 @@ describe('WalkTimesSection — 추천 구간', () => {
     expect(code).not.toContain('goldenLevel')
   })
 
-  /*
-    #312 — 곡선의 세로 막대는 `h-8 w-2` 고정이라 **길이가 변하지 않으면서 막대의 형태**를
-    하고 있었다. DESIGN.md §10 이 이미 금지한 것이고(장식성 세로 바는 `ReasonList` 3px 바에만),
-    그 색은 문장이 가리키는 추천 구간으로 옮겼다.
-  */
-  it('장식성 세로 막대를 그리지 않는다', () => {
-    const markup = render(GOOD_DAY)
+  /* 막대 높이가 값이다 — 길이가 변하지 않는 장식 막대가 아니다 (DESIGN.md §10) */
+  it('막대 높이가 노면온도를 따라 갈린다', () => {
+    const heights = [...render(GOOD_DAY).matchAll(/style="height:([\d.]+)px"/g)].map((match) =>
+      Number(match[1]),
+    )
+    const pavement = GOOD_DAY.hourly.map((hour) => hour.estimatedPavementCelsius)
+    const hottest = pavement.indexOf(Math.max(...pavement))
+    const coolest = pavement.indexOf(Math.min(...pavement))
 
-    expect(markup).not.toContain('h-8 w-2')
-    expect(markup).not.toContain('bg-metric-high-500')
+    expect(heights).toHaveLength(GOOD_DAY.hourly.length)
+    expect(heights[hottest]).toBe(Math.max(...heights))
+    expect(heights[coolest]).toBe(Math.min(...heights))
+    expect(heights[hottest]).toBeGreaterThan(heights[coolest] as number)
   })
 
-  it('추천 구간에 드는 셀에만 tint 면을 준다', () => {
+  it('추천 구간에 드는 시각만 굵게 쓴다', () => {
     // GOOD_DAY 는 18:00 – 21:00 추천이고 곡선은 14시부터다
-    const cells = render(GOOD_DAY).split('<li ').slice(1)
-
-    expect(cells).toHaveLength(8)
-    expect(cells.map((cell) => cell.includes('bg-metric-'))).toEqual([
+    expect(emphasizedOf(render(GOOD_DAY))).toEqual([
       false, // 14시
       false, // 15시
       false, // 16시
@@ -193,16 +214,22 @@ describe('WalkTimesSection — 추천 구간', () => {
     ])
   })
 
-  /* 면과 숫자가 다 색이라 스크린리더에는 아무 말도 못 한다 — 낱말을 남긴다 */
-  it('등급 이름을 sr-only 로 남긴다', () => {
-    expect(render(GOOD_DAY)).toContain('<span class="sr-only">안전</span>')
+  /* 색과 높이만으로는 낭독기에 아무 말도 못 한다 — 낱말을 남긴다 */
+  it('칸마다 등급 이름을 sr-only 로 남긴다', () => {
+    const cells = cellsOf(render(GOOD_DAY))
+
+    cells.forEach((cell, index) => {
+      expect(cell).toMatch(
+        new RegExp(`class="sr-only">[^<]*${GOOD_DAY.hourly[index]?.walkSafetyLevel.name}</span>$`),
+      )
+    })
   })
 
   /* 추천이 없는 날에 화면이 구간을 만들어 내지 않는다 */
-  it('추천 구간이 없으면 어느 셀에도 면을 주지 않는다', () => {
+  it('추천 구간이 없으면 어느 시각도 굵게 쓰지 않는다', () => {
     const markup = render({ ...GOOD_DAY, goldenStart: null, goldenEnd: null, goldenLevel: null })
 
-    expect(markup).not.toContain('bg-metric-')
+    expect(emphasizedOf(markup)).not.toContain(true)
   })
 
   /*
@@ -326,10 +353,11 @@ describe('WalkTimesSection — 곡선', () => {
     그래서 **곡선 자체가 없는지**를 본다. `scroll-rail` 은 이 곡선에만 붙는 클래스라
     라벨 열·셀·화살표가 한꺼번에 사라졌음을 한 줄로 말한다.
   */
-  it('곡선이 없으면 행 라벨도 렌더하지 않는다', () => {
+  it('곡선이 없으면 전환 칩도 렌더하지 않는다', () => {
     const markup = render(DAY_ENDED)
 
     expect(markup).not.toContain('scroll-rail')
+    expect(markup).not.toContain('role="radiogroup"')
     expect(markup).toContain(messages.home.goldenPavementNote)
   })
 
@@ -338,6 +366,18 @@ describe('WalkTimesSection — 곡선', () => {
 
     expect(markup).toContain('sr-only')
     expect(markup).toContain(GOOD_DAY.hourly[0]?.walkSafetyLevel.name as string)
+  })
+
+  it('노면 · 기온 전환은 이름 있는 라디오 그룹이고 노면이 먼저 고른 값이다', () => {
+    const markup = render(GOOD_DAY)
+
+    expect(markup).toContain(`aria-label="${messages.home.curveModeLabel}"`)
+    expect(markup).toMatch(
+      new RegExp(`aria-checked="true"[^>]*>${messages.home.goldenCurveRowPavement}<`),
+    )
+    expect(markup).toMatch(
+      new RegExp(`aria-checked="false"[^>]*>${messages.home.goldenCurveRowTemperature}<`),
+    )
   })
 
   it('남은 예보가 없으면 빈 곡선을 그리지 않는다 — 판정 자리가 대신 말한다', () => {
@@ -430,20 +470,15 @@ describe('WalkTimesSection — 상태', () => {
     expect(markup).not.toContain('18:00')
   })
 
-  /*
-    **스켈레톤이 카드 안에서 자기 배경을 갖지 않는다** (`DESIGN.md §0`, #475). 지운 2a
-    `Band` 의 출력(`bg-band h-2 w-full`)이 이 스켈레톤 끝에 하나 남아 있었다 — 카드 안
-    마지막 자식이라 각진 불투명 면이 radius 12 모서리를 덮는다. 일정 상세·목록·응급·장소
-    상세가 이미 같은 단언으로 막아 뒀고, 홈에서 마지막 한 자리가 이 파일이었다.
-
-    **인셋도 실제 섹션과 같아야 한다.** `rail`(16/40)이었어서 로딩이 끝나는 순간 글줄이
-    20px 뛰었다 — 실제 섹션은 `px-4 md:px-5` 다.
-  */
+  /* 스켈레톤과 실제 섹션의 인셋이 갈리면 로딩이 끝나는 순간 글줄이 좌우로 뛴다 (#475) */
   it('로딩 스켈레톤이 8px 밴드를 그리지 않고 인셋이 실제 섹션과 같다', () => {
     const markup = render(null, true)
 
     expect(markup).not.toContain('bg-band h-2')
-    expect(markup).toContain('px-4 md:px-5')
+    for (const each of INSET_CLASS.card.split(' ')) {
+      expect(markup).toContain(each)
+      expect(render(GOOD_DAY)).toContain(each)
+    }
     expect(markup).not.toContain('md:px-10')
   })
 
@@ -827,14 +862,15 @@ describe('WalkTimesSection — 창 안 등급 문장 (#637)', () => {
 })
 
 /*
-  #656. **추천 구간 면이 단색 한 톤이었다.** `goldenLevel` 하나로 구간 전체를 칠했으므로
-  창 안에서 시각별로 안전도가 갈리는 것이 면에는 한 번도 나타나지 않았다 — #637 이 같은
-  사실을 문장으로 말하게 만든 뒤에도 그림은 옛말을 했다.
-
-  면은 이제 **칸마다의 `walkSafetyLevel`** 로 칠한다.
+  #656. 창 하나에 등급 하나를 붙이면 시각별로 안전도가 갈리는 것이 보이지 않는다. 막대는
+  **칸마다의 `walkSafetyLevel`** 로 칠하고 추천 구간 밖의 시각도 같은 규칙이다.
 */
-describe('WalkTimesSection — 곡선 면의 시각별 등급 (#656)', () => {
+describe('WalkTimesSection — 막대의 시각별 등급 (#656)', () => {
   const DAY = '2026-08-29T'
+  const SAFE_BAR = 'bg-metric-high-500'
+  const CAUTION_BAR = 'bg-day-caution'
+  const DANGER_BAR = 'bg-metric-critical-500'
+  const UNKNOWN_BAR = 'bg-border-strong'
 
   function walkHour(hh: number, code: string, name: string, pavement: number) {
     return {
@@ -846,154 +882,76 @@ describe('WalkTimesSection — 곡선 면의 시각별 등급 (#656)', () => {
     }
   }
 
-  /** 실측의 모양 — 창은 11–23 이고 그 안에서 14 · 15 만 주의다 (#637 과 같은 날) */
-  const MIXED_DAY: WalkTimesResponse = {
-    ...GOOD_DAY,
-    hourly: [11, 12, 13, 14, 15, 16, 17].map((hh) =>
-      hh === 14 || hh === 15
-        ? walkHour(hh, 'CAUTION', '주의', 46)
-        : walkHour(hh, 'SAFE', '안전', 32),
-    ),
-    goldenStart: `${DAY}11:00:00`,
-    goldenEnd: `${DAY}17:00:00`,
-    goldenLevel: { code: 'CAUTION', name: '주의', description: null, scoreDescription: null },
+  function withHours(hours: ReturnType<typeof walkHour>[]): WalkTimesResponse {
+    return {
+      ...GOOD_DAY,
+      hourly: hours,
+      goldenStart: hours[0]?.at ?? null,
+      goldenEnd: hours[hours.length - 1]?.at ?? null,
+      goldenLevel: { code: 'CAUTION', name: '주의', description: null, scoreDescription: null },
+    }
   }
 
-  /** 셀마다 어떤 면을 받았는지. 면이 없으면 `null` */
-  const FILLS = [
-    'bg-metric-critical-100',
-    'bg-metric-high-100',
-    'bg-metric-mid-100',
-    'bg-metric-low-100',
-    'bg-band',
-  ]
+  it('시각별 등급으로 칠한다 — 창 등급 하나로 칠하지 않는다', () => {
+    const markup = render(
+      withHours([
+        walkHour(11, 'SAFE', '안전', 32),
+        walkHour(12, 'CAUTION', '주의', 46),
+        walkHour(13, 'DANGER', '위험', 58),
+        walkHour(14, 'SAFE', '안전', 32),
+      ]),
+    )
 
-  function fillsOf(markup: string): (string | null)[] {
-    return markup
-      .split('<li ')
-      .slice(1)
-      .map((cell) => cell.slice(0, cell.indexOf('>')))
-      .map((head) => FILLS.find((fill) => head.includes(fill)) ?? null)
-  }
-
-  /*
-    **이 단언이 이슈 그 자체다.** 예전 화면은 창 전체를 `goldenLevel`(주의) 한 톤으로 칠해
-    아래 7칸이 전부 `bg-metric-mid-100` 이었다 — 11–13시가 안전이라는 사실이 면에 없었다.
-  */
-  it('창 안을 시각별 등급으로 칠한다', () => {
-    expect(fillsOf(render(MIXED_DAY))).toEqual([
-      'bg-metric-high-100', // 11시 안전
-      'bg-metric-high-100', // 12시
-      'bg-metric-high-100', // 13시
-      'bg-metric-mid-100', //  14시 주의
-      'bg-metric-mid-100', //  15시 주의
-      'bg-metric-high-100', // 16시 안전
-      'bg-metric-high-100', // 17시
-    ])
+    expect(barsOf(markup)).toEqual([SAFE_BAR, CAUTION_BAR, DANGER_BAR, SAFE_BAR])
   })
 
-  /*
-    **`goldenLevel` 은 더 이상 면을 정하지 않는다.** 창 안이 전부 안전인데 서버가 창 등급을
-    `CAUTION` 으로 주는 날(반올림·다른 기준)에 면이 통째로 황갈색이 되면, 곡선과 문장이
-    서로 다른 말을 하는 #270 의 실패가 다시 난다.
-  */
-  it('창 등급이 아니라 칸의 등급으로 칠한다', () => {
-    const allSafeWindow: WalkTimesResponse = {
-      ...MIXED_DAY,
-      hourly: [11, 12, 13].map((hh) => walkHour(hh, 'SAFE', '안전', 32)),
-      goldenEnd: `${DAY}13:00:00`,
-    }
-
-    expect(fillsOf(render(allSafeWindow))).toEqual([
-      'bg-metric-high-100',
-      'bg-metric-high-100',
-      'bg-metric-high-100',
-    ])
-  })
-
-  /*
-    **단일 등급 회귀.** 창 안이 한 등급뿐인 날은 예전과 똑같이 한 면이어야 한다 — 칸마다
-    칠한다고 해서 같은 등급이 이어지는 자리에 색이 갈리면 안 된다.
-  */
-  it('창 안 등급이 하나뿐이면 예전처럼 한 톤으로 이어진다', () => {
-    // GOOD_DAY 는 18:00 – 21:00 추천이고 그 네 칸이 전부 안전이다
-    expect(fillsOf(render(GOOD_DAY))).toEqual([
-      null, //                14시
-      null, //                15시
-      null, //                16시
-      null, //                17시
-      'bg-metric-high-100', // 18시
-      'bg-metric-high-100', // 19시
-      'bg-metric-high-100', // 20시
-      'bg-metric-high-100', // 21시
-    ])
-  })
-
-  /*
-    **면을 잇는 것은 라운드 없음과 `gap` 없음이다.** 칸 사이를 `gap` 으로 벌리거나 셀에
-    모서리를 깎으면 같은 등급이 이어지는 칸 사이에 흰 틈이 생겨 한 면으로 안 읽힌다 (#312).
-    칸마다 칠하는 지금은 그것이 더 중요하다 — 틈이 있으면 "등급이 갈리는 자리" 와 구별되지 않는다.
-
-    **"테두리가 하나도 없다" 에서 "같은 등급 사이에만 없다" 로 좁혔다**
-    ([#671](https://github.com/8llow8llowMe/hondigagae/issues/671) **C-1**). 등급이 **바뀌는**
-    자리에는 이제 1px 선이 선다 — 세 tint 의 상대휘도가 서로 1.02~1.05:1 이라 흑백에서 면만으로는
-    등급이 통째로 사라지기 때문이다. 이 테스트가 지키던 규칙(*같은 등급은 한 면으로 이어진다*)은
-    그대로고, 그 규칙을 깨지 않는 방법으로 선을 얹었다는 것이 아래 단언이다.
-  */
-  it('같은 등급이 이어지는 칸 사이에 경계를 만들지 않는다', () => {
-    const markup = render(MIXED_DAY)
-    const cells = markup
-      .split('<li ')
-      .slice(1)
-      .map((cell) => cell.slice(0, cell.indexOf('>')))
-
-    for (const head of cells) {
-      expect(head).not.toContain('rounded')
-    }
-
-    // 11 · 12 · 13 안전 / 14 · 15 주의 / 16 · 17 안전 — 선은 등급이 바뀌는 두 자리에만
-    expect(cells.map((head) => head.includes('border-s'))).toEqual([
-      false, // 11시 — 창이 시작하는 칸. 면이 있다/없다가 이미 말한다
-      false, // 12시 ─┐ 같은 등급이 이어진다
-      false, // 13시 ─┘
-      true, //  14시 — 안전 → 주의
-      false, // 15시 — 주의가 이어진다
-      true, //  16시 — 주의 → 안전
-      false, // 17시
-    ])
-
-    // 셀을 담는 `<ul>` 에 `gap` 이 없다 — 간격은 셀 안쪽 padding 이 준다
-    const list = /<ul [^>]*class="([^"]*)"/.exec(markup)?.[1] ?? ''
-    expect(list).not.toContain('gap-')
-  })
-
-  /*
-    **창 밖은 등급이 무엇이든 면이 없다.** 면이 말하는 첫째 사실은 "서버가 추천한 구간" 이고,
-    칸마다 칠하게 됐다고 해서 곡선 전체가 등급 히트맵이 되면 추천 구간이 사라진다.
-  */
-  it('창 밖 칸은 위험 등급이어도 면을 받지 않는다', () => {
+  /* 창 밖의 위험 시각이 좋음 색이나 무색으로 읽히지 않는다 */
+  it('창 밖의 위험 시각도 위험 색이다', () => {
     // GOOD_DAY 의 14 · 15 · 16시는 노면 50℃ 이상이라 DANGER 인데 창(18–21) 밖이다
-    expect(render(GOOD_DAY)).not.toContain('bg-metric-critical-100')
+    expect(barsOf(render(GOOD_DAY)).slice(0, 3)).toEqual([DANGER_BAR, DANGER_BAR, DANGER_BAR])
   })
 
-  /*
-    **등급을 모르는 칸.** 등급 색을 주지 않는다 (DESIGN.md §2-3 — `UNKNOWN` 에는 tint 가 없다).
-    그렇다고 비우면 그 칸이 창 밖으로 읽혀 문장이 적은 시각과 면이 어긋나므로, 등급을 말하지
-    않는 중립 면으로 자리만 지킨다. 모른다는 사실은 노면 숫자의 `--fg-muted` 와 `sr-only` 가
-    낱말로 말한다 — 색이 유일한 채널이 아니다.
-  */
-  it('등급을 모르는 칸은 등급 색 대신 중립 면을 받는다', () => {
-    const unknownHour: WalkTimesResponse = {
-      ...MIXED_DAY,
-      hourly: [11, 12, 13].map((hh) =>
-        hh === 12 ? walkHour(hh, 'UNKNOWN', '정보 없음', 32) : walkHour(hh, 'SAFE', '안전', 32),
-      ),
-      goldenEnd: `${DAY}13:00:00`,
-    }
-    const markup = render(unknownHour)
+  it('등급을 모르는 칸은 등급 색 대신 중립 색이고 낱말이 말한다', () => {
+    const markup = render(
+      withHours([
+        walkHour(11, 'SAFE', '안전', 32),
+        walkHour(12, 'UNKNOWN', '정보 없음', 32),
+        walkHour(13, 'SAFE', '안전', 32),
+      ]),
+    )
 
-    expect(fillsOf(markup)).toEqual(['bg-metric-high-100', 'bg-band', 'bg-metric-high-100'])
-    expect(markup).toContain('<span class="sr-only">정보 없음</span>')
+    expect(barsOf(markup)).toEqual([SAFE_BAR, UNKNOWN_BAR, SAFE_BAR])
+    expect(cellsOf(markup)[1]).toContain('정보 없음</span>')
+    expect(markup).toContain(messages.home.goldenCurveUnknownNote)
+  })
+
+  /* 회색 막대는 창 밖에도 선다 — 그 회색이 무엇인지 말하지 않으면 고장으로 읽힌다 (#671 C-2) */
+  it('창 밖의 모르는 칸도 회색이 무엇인지 말한다', () => {
+    const markup = render({
+      ...withHours([walkHour(11, 'UNKNOWN', '정보 없음', 32), walkHour(12, 'SAFE', '안전', 32)]),
+      goldenStart: `${DAY}12:00:00`,
+    })
+
+    expect(barsOf(markup)[0]).toBe(UNKNOWN_BAR)
+    expect(markup).toContain(messages.home.goldenCurveUnknownNote)
+  })
+
+  /* 색을 못 보는 사람에게도 등급이 갈려야 한다 (DESIGN.md §0 · §2-3) */
+  it('안전 시각과 위험 시각이 색 말고도 갈린다', () => {
+    const [safe, danger] = cellsOf(
+      render({
+        ...withHours([walkHour(11, 'SAFE', '안전', 40), walkHour(12, 'DANGER', '위험', 40)]),
+        goldenStart: null,
+        goldenEnd: null,
+      }),
+    ).map((cell) =>
+      cell
+        .replace(/<span class="sr-only">.*?<\/span>/, '')
+        .replace(/ class="[^"]*"| style="[^"]*"/g, '')
+        .replace(/\d{2}시/, ''),
+    )
+
+    expect(danger).not.toBe(safe)
   })
 })
 
@@ -1192,7 +1150,7 @@ describe('WalkTimesSection — 창 안 등급이 여럿일 때 (#671 A-2)', () =
     expect(markup).toContain('위험 등급</span>이에요.')
     // 주의였던 16시가 위험으로 불리지 않는다 — 그 칸은 곡선 면과 `sr-only` 가 말한다
     expect(markup).not.toContain('14–15시 · 16시는')
-    expect(markup).toContain('<span class="sr-only">주의</span>')
+    expect(cellsOf(markup)[2]).toContain('주의</span>')
   })
 
   /*
@@ -1277,100 +1235,15 @@ describe('WalkTimesSection — 창 안 등급이 여럿일 때 (#671 A-2)', () =
   })
 })
 
-/*
-  #1356 — 홈만 모바일에서 곡선을 접는다. 시각 한 줄과 등급 문장이 "언제" 의 답이고 시간대별 표는
-  펼쳐 보는 근거다. 산책 코스 상세는 넘기지 않으므로 마크업이 그대로다.
-*/
-describe('WalkTimesSection — 모바일 곡선 접기 (#1356)', () => {
-  function renderCollapsed(data: WalkTimesResponse) {
-    return renderToStaticMarkup(
-      createElement(WalkTimesSection, {
-        data,
-        basis: 'current',
-        collapseCurveOnMobile: true,
-      }),
-    )
-  }
+/* 곡선은 어느 폭에서도 접지 않는다 — 판정 근거는 늘 펼쳐져 있다 (#840) */
+describe('WalkTimesSection — 곡선을 접지 않는다', () => {
+  it('펼침 버튼도 숨긴 칸도 없이 곡선이 선다', () => {
+    const markup = render(GOOD_DAY)
 
-  it('넘기면 펼침 버튼이 서고 닫힌 채로 시작한다', () => {
-    const markup = renderCollapsed(GOOD_DAY)
-
-    expect(markup).toContain(messages.home.goldenCurveToggle)
-    expect(markup).toContain('aria-expanded="false"')
-  })
-
-  it('곡선을 감싼 칸은 md 미만에서만 숨는다 — 버튼이 그 칸을 가리킨다', () => {
-    const markup = renderCollapsed(GOOD_DAY)
-    const controls = /aria-controls="([^"]+)"/.exec(markup)?.[1] ?? ''
-    const at = markup.indexOf(`id="${controls}"`)
-
-    expect(controls).not.toBe('')
-    expect(markup.slice(markup.lastIndexOf('<div', at), markup.indexOf('>', at))).toContain(
-      'hidden md:block',
-    )
-  })
-
-  it('펼침 버튼은 md 미만에만 선다', () => {
-    const markup = renderCollapsed(GOOD_DAY)
-    const button = markup.lastIndexOf('<button', markup.indexOf(messages.home.goldenCurveToggle))
-
-    expect(markup.slice(button, markup.indexOf('>', button))).toContain('md:hidden')
-  })
-
-  /** `id` 를 단 `<div>` 의 바깥 HTML — 여닫는 태그 수를 세어 짝이 맞는 닫는 태그까지 */
-  function divById(markup: string, id: string): string {
-    const start = markup.lastIndexOf('<div', markup.indexOf(`id="${id}"`))
-    let depth = 0
-    for (const match of markup.slice(start).matchAll(/<div\b|<\/div>/g)) {
-      depth += match[0] === '</div>' ? -1 : 1
-      if (depth === 0) return markup.slice(start, start + match.index + '</div>'.length)
-    }
-    throw new Error(`닫히지 않은 div: ${id}`)
-  }
-
-  /* 위 시각이 어디 기준인지는 표가 아니라 판정 한 줄에 딸린 말이다 */
-  it('기준 캡션은 접혀도 남는다 — 숨는 칸 밖이다', () => {
-    const markup = renderCollapsed(GOOD_DAY)
-    const controls = /aria-controls="([^"]+)"/.exec(markup)?.[1] ?? ''
-    const box = divById(markup, controls)
-
+    expect(markup).not.toContain('aria-expanded')
+    expect(markup).not.toContain('hidden md:block')
+    expect(markup).toContain('scroll-rail')
     expect(markup).toContain(messages.home.goldenPavementNote)
-    expect(box).not.toContain(messages.home.goldenPavementNote)
-    // 칸 안에는 곡선이 있다 — 빈 칸을 잰 것이 아니다
-    expect(box).toContain('scroll-rail')
-  })
-
-  it('곡선이 비는 날은 버튼을 세우지 않는다 — 열어도 아무것도 없다', () => {
-    expect(renderCollapsed({ ...GOOD_DAY, hourly: [] })).not.toContain(
-      messages.home.goldenCurveToggle,
-    )
-  })
-
-  /*
-    #1360 — 버튼이 곡선 위 한 줄에서 제목 줄 오른쪽으로 갔다. 독립된 줄(44 + 간격 12)이 비로그인 첫
-    화면에서 첫 장소 카드를 접힘선 밖으로 밀었다.
-  */
-  it('펼침 버튼은 제목 줄에 선다 — 제목 바로 뒤 형제다', () => {
-    const markup = renderCollapsed(GOOD_DAY)
-    const headingEnd = markup.indexOf('</h2>') + '</h2>'.length
-
-    expect(markup.slice(headingEnd).trimStart().startsWith('<button')).toBe(true)
-  })
-
-  /* 보이는 글자는 짧고 접근 이름은 길다 — 접근 이름이 보이는 글자로 시작해야 한다 (WCAG 2.5.3) */
-  it('접근 이름이 보이는 글자로 시작한다', () => {
-    const markup = renderCollapsed(GOOD_DAY)
-    const button = markup.slice(markup.indexOf('<button'), markup.indexOf('</button>'))
-
-    expect(button).toContain(`aria-label="${messages.home.goldenCurveToggle}"`)
-    expect(button).toContain(messages.home.goldenCurveToggleShort)
-    expect(messages.home.goldenCurveToggle.startsWith(messages.home.goldenCurveToggleShort)).toBe(
-      true,
-    )
-  })
-
-  it('넘기지 않으면 버튼이 없다 — 산책 코스 상세 마크업은 그대로다', () => {
-    expect(render(GOOD_DAY)).not.toContain(messages.home.goldenCurveToggle)
   })
 })
 
@@ -1404,18 +1277,6 @@ describe('WalkTimesSection — 안전 시각이 없는 창의 제목 (#1362)', (
   it('추천 보류 · 전부 위험인 날은 평소 제목이다', () => {
     expect(headingOf(render(SUPPRESSED_DAY))).toBe(messages.home.goldenHeading)
     expect(headingOf(render(ALL_RISKY_DAY))).toBe(messages.home.goldenHeading)
-  })
-
-  it('모바일 접힘 갈래(제목 줄 버튼)에서도 같은 제목이다', () => {
-    const markup = renderToStaticMarkup(
-      createElement(WalkTimesSection, {
-        data: ALL_CAUTION_DAY,
-        basis: 'current',
-        collapseCurveOnMobile: true,
-      }),
-    )
-
-    expect(headingOf(markup)).toBe(messages.home.goldenHeadingRelative)
   })
 })
 

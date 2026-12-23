@@ -57,18 +57,12 @@ describe('PlaceSuitabilityPanel — 상태 배타성', () => {
 })
 
 describe('PlaceSuitabilityPanel — 화자와 점수', () => {
-  it('반려견 이름을 화자로 세우고 서버 등급명을 그대로 쓴다', () => {
+  it('제목이 서버 등급명과 점수로 이유를 묻는다', () => {
     const markup = render()
 
-    expect(markup).toContain('몽실이에게')
+    expect(markup).toMatch(/<h2[^>]*>[^<]*82점/)
+    expect(markup).toContain('몽실이')
     expect(markup).toContain(suitability.suitabilityLevel.name)
-  })
-
-  it('점수와 단위를 함께 쓴다', () => {
-    const markup = render()
-
-    expect(markup).toContain('82')
-    expect(markup).toContain(messages.place.detailScoreUnit)
   })
 
   it('언제·누구 기준인지 근거 아래 한 줄로 붙인다', () => {
@@ -76,7 +70,7 @@ describe('PlaceSuitabilityPanel — 화자와 점수', () => {
 
     expect(markup).toContain(
       messages.place.detailSuitabilityBasis
-        .replace('{date}', suitability.targetDate)
+        .replace('{date}', '8월 27일')
         .replace('{name}', '몽실이'),
     )
   })
@@ -92,16 +86,21 @@ describe('PlaceSuitabilityPanel — 일정 기준', () => {
     })
 
     expect(markup).toContain(
-      messages.place.detailSuitabilityTripBasis.replace('{name}', '보리').replace('{date}', '11/6'),
+      messages.place.detailSuitabilityTripBasis
+        .replace('{name}', '보리')
+        .replace('{date}', '11월 6일'),
     )
-    expect(markup).toContain('보리에게')
-    expect(markup).not.toContain('2026-11-06 예보 기준')
+    expect(markup).not.toContain('2026-11-06')
   })
 
   it('일정 맥락이 없으면 지금 동작의 기준 줄이다', () => {
     const markup = render({ data: { ...suitability, targetDate: '2026-11-06' } })
 
-    expect(markup).toContain('2026-11-06 예보 기준 · 몽실이 기준')
+    expect(markup).toContain(
+      messages.place.detailSuitabilityBasis
+        .replace('{date}', '11월 6일')
+        .replace('{name}', '몽실이'),
+    )
   })
 
   it('판정 날짜를 못 읽으면 지금 동작의 문장으로 물러선다', () => {
@@ -121,12 +120,12 @@ describe('PlaceSuitabilityPanel — 일정 기준', () => {
       trip: true,
     })
 
-    expect(markup).not.toContain(messages.place.detailScoreUnit)
+    expect(markup).not.toContain('/100')
     expect(markup).toContain(suitabilityInsufficient.suitabilityLevel.name)
     expect(markup).toContain(
       messages.place.detailSuitabilityTripBasis
         .replace('{name}', '보리')
-        .replace('{date}', '12/24'),
+        .replace('{date}', '12월 24일'),
     )
   })
 })
@@ -136,7 +135,7 @@ describe('PlaceSuitabilityPanel — INSUFFICIENT 은 "나쁨" 이 아니라 "모
     const markup = render({ data: suitabilityInsufficient })
 
     expect(markup).not.toContain('>0<')
-    expect(markup).not.toContain(messages.place.detailScoreUnit)
+    expect(markup).not.toContain('/100')
   })
 
   it('점수가 없어도 서버 등급명과 근거는 그대로 보인다', () => {

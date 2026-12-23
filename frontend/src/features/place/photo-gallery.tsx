@@ -148,7 +148,7 @@ export function PhotoGallery({
 function IllustrationTile({ src, layout }: { src: string; layout: 'responsive' | 'carousel' }) {
   return (
     <>
-      <div className={cn('px-4', layout === 'responsive' && 'md:hidden')}>
+      <div className={cn('px-6', layout === 'responsive' && 'md:hidden')}>
         <div
           className="bg-band relative overflow-hidden rounded-md"
           style={{ height: 'var(--gallery-h-mobile)' }}
@@ -525,11 +525,11 @@ function MobileCarousel({
 
           커서는 **잡을 수 있다는 신호**다. 스크롤바는 `scrollbar-none` 으로 숨겼다.
 
-          **`scroll-px-4` 는 `px-4` 의 짝이다** (#1264). 없으면 `snap-start` 가 스크롤 영역 0 에 맞춰
+          **`scroll-px-6` 은 `px-6` 의 짝이다** (#1264). 없으면 `snap-start` 가 스크롤 영역 0 에 맞춰
           둘째 장부터 사진이 패널 왼쪽 끝에 붙는다 — 여백은 첫 장에만 있었다. `goTo` 는 이미
           `scrollPaddingLeft` 를 빼서 잰다.
         */
-        className={`flex touch-pan-x snap-x snap-mandatory scroll-px-4 scrollbar-none gap-2 overflow-x-auto px-4 ${
+        className={`flex touch-pan-x snap-x snap-mandatory scroll-px-6 scrollbar-none gap-2 overflow-x-auto px-6 ${
           grabbing ? 'cursor-grabbing' : 'cursor-grab'
         }`}
       >

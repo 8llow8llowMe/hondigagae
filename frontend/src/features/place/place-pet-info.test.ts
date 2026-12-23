@@ -269,31 +269,31 @@ describe('PlacePetInfoSection — 앞 5줄만 펼친다 (#1371)', () => {
     return html.slice(0, end).split('<li').length - 1
   }
 
-  it('펼쳐 두는 줄은 다섯이다', () => {
-    expect(PET_INFO_VISIBLE_LINES).toBe(5)
+  it('펼쳐 두는 줄은 셋이다', () => {
+    expect(PET_INFO_VISIBLE_LINES).toBe(3)
   })
 
-  it('일곱 줄이면 다섯을 펼치고 둘을 접는다 — 접힌 수를 말한다', () => {
+  it('일곱 줄이면 셋을 펼치고 넷을 접는다 — 접힌 수를 말한다', () => {
     const info = petInfoWith(7)
     const html = render(info)
 
     expect(petInfoLines(info, null)).toHaveLength(7)
-    expect(visibleCount(html)).toBe(5)
+    expect(visibleCount(html)).toBe(3)
     expect(html).toContain('<details')
-    expect(html).toContain(messages.place.detailPetInfoMore.replace('{count}', '2'))
-    expect(html.slice(html.indexOf('<details')).split('<li').length - 1).toBe(2)
+    expect(html).toContain(messages.place.detailPetInfoMore.replace('{count}', '4'))
+    expect(html.slice(html.indexOf('<details')).split('<li').length - 1).toBe(4)
   })
 
   /* `1개 더 보기` 는 펼치는 수고가 더 크다 */
-  it('여섯 줄이면 접지 않는다', () => {
-    const html = render(petInfoWith(6))
+  it('네 줄이면 접지 않는다', () => {
+    const html = render(petInfoWith(4))
 
     expect(html).not.toContain('<details')
-    expect(visibleCount(html)).toBe(6)
+    expect(visibleCount(html)).toBe(4)
   })
 
-  it('다섯 줄 이하면 접지 않는다', () => {
-    expect(render(petInfoWith(4))).not.toContain('<details')
+  it('세 줄이면 접지 않는다', () => {
+    expect(render(petInfoWith(3))).not.toContain('<details')
   })
 
   /* 열린 뒤에는 `접기` — 같은 summary 안에서 `open` 상태로 갈아 끼운다 */
@@ -302,7 +302,7 @@ describe('PlacePetInfoSection — 앞 5줄만 펼친다 (#1371)', () => {
     const summary = html.slice(html.indexOf('<summary'), html.indexOf('</summary>'))
 
     expect(html.split('<summary').length - 1).toBe(1)
-    expect(summary).toContain(messages.place.detailPetInfoMore.replace('{count}', '4'))
+    expect(summary).toContain(messages.place.detailPetInfoMore.replace('{count}', '6'))
     expect(summary).toContain(messages.place.detailPetInfoLess)
     expect(summary).toContain('min-h-11')
   })

@@ -82,14 +82,12 @@ describe('PhotoViewer — 좌우 이동', () => {
     expect(markup).toContain('disabled')
   })
 
-  it('1장이면 좌우 버튼도 카운터도 그리지 않는다', () => {
+  it('1장이면 좌우 버튼을 그리지 않고 출처만 남긴다', () => {
     const markup = render(0, 1)
 
     expect(markup).not.toContain(messages.place.galleryPrevAction)
     expect(markup).not.toContain(messages.place.galleryNextAction)
-    expect(markup).not.toContain(
-      messages.place.galleryPosition.replace('{index}', '1').replace('{total}', '1'),
-    )
+    expect(markup).toContain('사진 한국관광공사')
   })
 
   it('닫기 버튼이 있다', () => {

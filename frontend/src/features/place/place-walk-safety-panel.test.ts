@@ -10,6 +10,7 @@ import {
 } from '@/features/place/place-walk-safety-panel'
 import { messages } from '@/lib/messages'
 import { walkSafety } from '@/test/fixtures/insight'
+import type { HourlyWalkSafetyItem } from '@/types/insight'
 
 function render(overrides: Partial<PlaceWalkSafetyPanelProps> = {}) {
   const props: PlaceWalkSafetyPanelProps = {
@@ -24,7 +25,12 @@ function render(overrides: Partial<PlaceWalkSafetyPanelProps> = {}) {
   return renderToStaticMarkup(createElement(PlaceWalkSafetyPanel, props))
 }
 
-/** 물음표 뒤 내용 — `InfoTip` 은 열렸을 때만 그려 패널 마크업에는 안 나온다 */
+/** 접힌 근거(`details`)를 뺀, 펼치지 않아도 보이는 부분 */
+function surface(markup: string) {
+  return markup.replace(/<details[\s\S]*?<\/details>/g, '')
+}
+
+/** 접어 둔 근거의 내용 */
 function renderBasis(data = walkSafety) {
   return renderToStaticMarkup(createElement(FeelsLikeBasisContent, { data }))
 }
@@ -33,7 +39,8 @@ describe('PlaceWalkSafetyPanel — 상태 배타성', () => {
   it('조회 중에는 스켈레톤만 그린다', () => {
     const markup = render({ data: null, loading: true })
 
-    expect(markup).not.toContain(messages.place.detailWalkSafetyLabel)
+    expect(markup).toContain('animate-pulse')
+    expect(markup).not.toContain(walkSafety.walkSafetyLevel.name)
     expect(markup).not.toContain(messages.place.detailWalkSafetyErrorTitle)
   })
 
@@ -68,10 +75,8 @@ describe('PlaceWalkSafetyPanel — 등급과 수치', () => {
   it('노면 온도와 체감온도에 ℃ 를 붙이고, 노면은 추정임을 밝힌다', () => {
     const markup = render()
 
-    expect(markup).toContain('>58</span>')
-    expect(markup).toContain('>33</span>')
-    expect(markup).toContain(messages.place.detailTemperatureUnit)
-    expect(markup).toContain(messages.place.detailPavement)
+    expect(markup).toContain('체감 33℃')
+    expect(markup).toMatch(/노면 58℃/)
     expect(markup).toContain('추정')
   })
 
@@ -81,7 +86,7 @@ describe('PlaceWalkSafetyPanel — 등급과 수치', () => {
   */
   it('노면이 아스팔트임을 밝히고 홈과 같은 낱말을 쓴다', () => {
     expect(render()).toContain('아스팔트')
-    expect(messages.place.detailPavement).toBe(messages.home.pavementLabel)
+    expect('추정 노면(아스팔트) 온도').toBe(messages.home.pavementLabel)
   })
 
   /*
@@ -91,7 +96,7 @@ describe('PlaceWalkSafetyPanel — 등급과 수치', () => {
     없이 붙어 선다.
   */
   it('체감온도 hero 에 라벨을 붙인다', () => {
-    expect(render()).toContain(messages.place.detailFeelsLike)
+    expect(render()).toContain('체감 33℃')
   })
 
   /*
@@ -103,7 +108,7 @@ describe('PlaceWalkSafetyPanel — 등급과 수치', () => {
     쓰면 라벨이 뒤바뀌어도 통과한다.
   */
   it('하루 최대 라벨을 쓰지 않는다 — 시각 기준 값이다', () => {
-    expect(messages.place.detailFeelsLikeTemperature).not.toBe(messages.place.detailFeelsLike)
+    expect(messages.place.detailFeelsLikeTemperature).not.toBe('체감온도')
     expect(render()).not.toContain(messages.place.detailFeelsLikeTemperature)
   })
 
@@ -127,8 +132,8 @@ describe('PlaceWalkSafetyPanel — 등급과 수치', () => {
       ("기상청 여름철 체감온도 기준으로…")로 바뀌어 `체감온도` 가 근거 목록에도 있다 —
       낱말로 단정하면 화면이 맞아도 실패한다. `MetricValue` 라벨은 자기 span 이다.
     */
-    expect(markup).not.toContain(`>${messages.place.detailFeelsLike}</span>`)
-    expect(markup).not.toContain('>33</span>')
+    expect(surface(markup)).not.toContain('체감 ')
+    expect(surface(markup)).not.toContain('33℃')
   })
 
   /*
@@ -142,8 +147,8 @@ describe('PlaceWalkSafetyPanel — 등급과 수치', () => {
       data: { ...walkSafety, feelsLikeCelsius: 31, estimatedPavementCelsius: 50 },
     })
 
-    expect(markup).toContain('>31</span>')
-    expect(markup).toContain('>50</span>')
+    expect(markup).toContain('체감 31℃')
+    expect(markup).toContain('50℃')
     expect(markup).not.toContain('31.0')
     expect(markup).not.toContain('50.0')
   })
@@ -153,8 +158,8 @@ describe('PlaceWalkSafetyPanel — 등급과 수치', () => {
       data: { ...walkSafety, feelsLikeCelsius: 27.5, estimatedPavementCelsius: 47.3 },
     })
 
-    expect(markup).toContain('>27.5</span>')
-    expect(markup).toContain('>47.3</span>')
+    expect(markup).toContain('체감 27.5℃')
+    expect(markup).toContain('47.3℃')
   })
 
   /*
@@ -174,9 +179,8 @@ describe('PlaceWalkSafetyPanel — 등급과 수치', () => {
     })
 
     expect(markup).not.toContain('0.0')
-    // 혼자 서는 값은 `.0` 을 떼므로 0도는 `>0<` 으로 선다 — 그 모양도 없어야 한다 (#1067)
-    expect(markup).not.toContain('>0</span>')
-    expect(markup).not.toContain(messages.place.detailPavement)
+    expect(markup).not.toMatch(/(?<!\d)0℃/)
+    expect(markup).not.toContain('추정 노면(아스팔트) 온도')
     // 등급은 그대로 남는다 — 수치가 없어도 판정은 있다
     expect(markup).toContain(walkSafety.walkSafetyLevel.name)
   })
@@ -186,7 +190,7 @@ describe('PlaceWalkSafetyPanel — 등급과 수치', () => {
     필드를 읽고 `/100` 이 값 없이 떠 있게 된다.
   */
   it('적합도의 점수 단위를 쓰지 않는다', () => {
-    expect(render()).not.toContain(messages.place.detailScoreUnit)
+    expect(render()).not.toContain('/100')
   })
 })
 
@@ -200,21 +204,21 @@ describe('PlaceWalkSafetyPanel — 판정값과 참고값의 위계 (#292)', () 
   it('hero 는 `feelsLikeCelsius` 다', () => {
     const markup = render()
 
-    expect(markup).toContain('>33</span>')
+    expect(markup).toContain('체감 33℃')
   })
 
   /*
     **참고 열지수는 패널 평면에 없다.** 세 번째 온도로 세우면 판정값과 참고값이 같은
-    위계로 읽히고, 그것이 #292 가 고치려는 오독 그 자체다. 물음표 뒤에만 산다.
+    위계로 읽히고, 그것이 #292 가 고치려는 오독 그 자체다. 접어 둔 근거에만 산다.
   */
   it('참고 열지수는 패널 평면에 서지 않는다', () => {
-    const markup = render()
+    const markup = surface(render())
 
     expect(markup).not.toContain('40.2')
     expect(markup).not.toContain(messages.place.detailHeatIndexReference)
   })
 
-  it('참고 열지수는 물음표 뒤에서 `참고` 라벨을 단다', () => {
+  it('참고 열지수는 접어 둔 근거에서 `참고` 라벨을 단다', () => {
     const markup = renderBasis()
 
     expect(markup).toContain(messages.place.detailHeatIndexReference)
@@ -260,32 +264,58 @@ describe('PlaceWalkSafetyPanel — 판정값과 참고값의 위계 (#292)', () 
   })
 })
 
-/*
-  계산 근거는 hero 라벨 옆 물음표 뒤로 들어간다 (#935). #840 이 문단을 평면에 늘
-  세웠더니 레일이 한 화면을 넘게 길어졌다 — 홈 hero 와 같은 `InfoTip` 으로 되돌린다.
-*/
+/** 계산 근거는 접어 둔다 (#935). 늘 펼쳐 두면 산책 구역이 한 화면을 넘긴다 */
 describe('PlaceWalkSafetyPanel — 체감온도 계산 근거', () => {
-  /*
-    **문장은 평면에 없고 물음표만 선다.** 물음표의 이름(`aria-label`)이 곧 근거의 이름이다 —
-    아이콘만 있는 버튼이라 이것이 없으면 스크린리더에 이름이 없다.
-  */
-  it('근거 문장 대신 이름 달린 물음표가 선다', () => {
+  it('근거 문장은 접혀 있고 여는 줄이 이름을 갖는다', () => {
     const markup = render()
 
-    expect(markup).toContain(`aria-label="${messages.place.detailFeelsLikeBasisLabel}"`)
-    expect(markup).not.toContain('기상청 여름철 체감온도 산식으로 계산했습니다')
+    expect(markup).toMatch(
+      new RegExp(
+        `<summary[^>]*>[\\s\\S]*${messages.place.detailFeelsLikeBasisLabel}[\\s\\S]*</summary>`,
+      ),
+    )
+    expect(markup).not.toContain('<details open')
+    expect(surface(markup)).not.toContain('기상청 여름철 체감온도 산식으로 계산했습니다')
   })
 
-  /*
-    `render` 헬퍼는 **props** 오버라이드를 받는다. `feelsLikeBasis` 는 `data` 안의 필드라
-    이 파일의 다른 테스트와 같은 모양(`data: { ...walkSafety, … }`)으로 준다.
-  */
-  it('feelsLikeBasis 가 없으면 물음표를 두지 않는다', () => {
+  it('feelsLikeBasis 가 없으면 여는 줄을 두지 않는다', () => {
     const markup = render({ data: { ...walkSafety, feelsLikeBasis: null } })
 
     expect(markup).not.toContain(messages.place.detailFeelsLikeBasisLabel)
-    // 라벨은 남는다 — 값이 있으니 무엇의 값인지는 여전히 말해야 한다
-    expect(markup).toContain(`>${messages.place.detailFeelsLike}</span>`)
+    expect(markup).toContain('체감 33℃')
+  })
+})
+
+/** 앞으로 여덟 시간의 막대. 색만으로 말하지 않도록 등급 이름과 온도를 글로도 준다 */
+describe('PlaceWalkSafetyPanel — 시간대 막대', () => {
+  const hour = (at: string, code: string, name: string, pavement: number) =>
+    ({
+      at,
+      estimatedPavementCelsius: pavement,
+      walkSafetyLevel: { code, name, description: null },
+    }) as unknown as HourlyWalkSafetyItem
+
+  it('시간대가 없으면 막대를 그리지 않는다', () => {
+    expect(render()).not.toContain('grid-cols-8')
+  })
+
+  it('여덟 칸까지만 그리고 등급 이름은 바뀌는 칸에만 보인다', () => {
+    const hourly = Array.from({ length: 12 }, (_, index) =>
+      hour(
+        `2026-08-27T${String(9 + index).padStart(2, '0')}:00:00`,
+        index < 3 ? 'SAFE' : 'DANGER',
+        index < 3 ? '안전' : '위험',
+        30 + index,
+      ),
+    )
+    const markup = render({ hourly })
+    const bars = markup.slice(markup.indexOf('grid-cols-8'))
+
+    expect(bars.match(/class="sr-only"/g)).toHaveLength(8)
+    expect(bars.match(/>위험<\/span>/g)).toHaveLength(1)
+    expect(bars).toContain('9시')
+    expect(bars).toContain('16시')
+    expect(bars).not.toContain('17시')
   })
 })
 
@@ -333,7 +363,7 @@ describe('PlaceWalkSafetyPanel — 기준 줄', () => {
   it('시각 기준임을 밝힌다 — 적합도의 일자 기준과 다른 문구다', () => {
     const markup = render()
 
-    expect(markup).toContain('14:00')
+    expect(markup).toContain('14시 기준')
     expect(markup).not.toContain(messages.place.detailSuitabilityBasis.replace('{date}', ''))
   })
 
@@ -344,7 +374,7 @@ describe('PlaceWalkSafetyPanel — 기준 줄', () => {
   it('타임존 변환 없이 서버가 준 시각을 쓴다', () => {
     const markup = render({ data: { ...walkSafety, targetDateTime: '2026-08-27T05:00:00' } })
 
-    expect(markup).toContain('05:00')
+    expect(markup).toContain('5시')
   })
 
   it('반려견을 고르면 누구 기준인지 함께 말한다', () => {
@@ -360,7 +390,7 @@ describe('PlaceWalkSafetyPanel — 기준 줄', () => {
     const markup = render({ data: { ...walkSafety, petConditionApplied: false } })
 
     expect(markup).not.toContain('몽실이')
-    expect(markup).toContain('14:00')
+    expect(markup).toContain('14시 기준')
   })
 
   /*
@@ -371,7 +401,7 @@ describe('PlaceWalkSafetyPanel — 기준 줄', () => {
     const markup = render({ petName: null })
 
     expect(markup).toContain(walkSafety.walkSafetyLevel.name)
-    expect(markup).toContain('>58</span>')
+    expect(markup).toContain('58℃')
     expect(markup).not.toContain('몽실이')
   })
 })
@@ -467,10 +497,10 @@ describe('PlaceWalkSafetyPanel — 일정 기준 (#1429)', () => {
     expect(markup).not.toContain(messages.place.detailWalkSafetyLabel)
   })
 
-  it('기준 줄이 반려견과 여행일을 말한다 — `보리 기준 · 11/6 14:00`', () => {
+  it('기준 줄이 반려견과 여행일을 말한다 — `11/6 14시, 보리 기준`', () => {
     const markup = render({ data: tripData, tripDate: '2026-11-06', petName: '보리' })
 
-    expect(markup).toContain('보리 기준 · 11/6 14:00')
+    expect(markup).toContain('11/6 14시, 보리 기준')
   })
 
   it('특성을 반영하지 못했으면 반려견을 빼고 날짜만 말한다', () => {
@@ -480,7 +510,7 @@ describe('PlaceWalkSafetyPanel — 일정 기준 (#1429)', () => {
       petName: '보리',
     })
 
-    expect(markup).toContain('11/6 14:00 기준')
+    expect(markup).toContain('11/6 14시 기준')
     expect(markup).not.toContain('보리')
   })
 
@@ -488,6 +518,6 @@ describe('PlaceWalkSafetyPanel — 일정 기준 (#1429)', () => {
     const markup = render()
 
     expect(markup).toContain(messages.place.detailWalkSafetyLabel)
-    expect(markup).toContain('14:00 기준 · 몽실이 기준')
+    expect(markup).toContain('14시 기준, 몽실이 기준')
   })
 })

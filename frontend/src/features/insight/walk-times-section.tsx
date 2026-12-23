@@ -1,8 +1,5 @@
 'use client'
 
-import { useId, useState } from 'react'
-
-import { ChevronDownIcon } from '@/components/icons'
 import { METRIC_WORD_TONE } from '@/components/metric'
 import { Skeleton } from '@/components/skeleton'
 import { WalkTimesCurve } from '@/components/walk-times-curve'
@@ -94,7 +91,7 @@ export function WalkTimesSection({
   basis,
   onRetry,
   retryLabel,
-  collapseCurveOnMobile = false,
+  headingLevel = 2,
 }: {
   data: WalkTimesResponse | null
   loading?: boolean
@@ -117,18 +114,10 @@ export function WalkTimesSection({
    * 버튼 이름 하나뿐이고, 기본값이 옛 문구라 홈 마크업은 그대로다.
    */
   retryLabel?: string
-  /**
-   * **모바일에서 곡선을 접어 둔다** (#1356, 홈만 넘긴다). 시간대별 기온 · 노면 표가 375 에서
-   * 약 150px 이고, 홈이 첫 화면에서 답할 것은 "언제" 한 줄(위 판정 자리)이라 표는 펼쳐 볼
-   * 근거다. 펼침 버튼은 `md` 미만에만 서고 `md` 이상은 언제나 펼쳐 둔다 — 판정 카드의
-   * 접힘(`walk-verdict.tsx`)과 같은 경계다.
-   *
-   * 산책 코스 상세는 넘기지 않는다 — 그 화면의 곡선은 "이 코스를 언제 걷나" 의 본문이다.
-   */
-  collapseCurveOnMobile?: boolean
+  /** 홈은 "왜 이렇게 봤나요" 구획 안이라 `3` 이다 */
+  headingLevel?: 2 | 3
 }) {
-  const [curveOpen, setCurveOpen] = useState(false)
-  const curveId = useId()
+  const Heading = `h${headingLevel}` as const
 
   /*
     **곡선의 스크롤 상태를 이 섹션이 든다** ([#730](https://github.com/8llow8llowMe/hondigagae/issues/730)).
@@ -142,7 +131,6 @@ export function WalkTimesSection({
 
   const status = goldenWindowStatusOf(data)
   // 곡선이 비는 날(`hourly: []`)은 버튼도 세우지 않는다 — 열어도 아무것도 없는 버튼이다
-  const curveToggle = collapseCurveOnMobile && data.hourly.length > 0
   /*
     **창 안에 안전 시각이 없는 날은 제목이 `나은 시간` 이다** (#1362). 그날 `좋은 시간` 아래에
     `이 시간대는 내내 주의 등급이에요` 가 서면 제목과 문장이 반대 말을 한다. 창을 준 날(`AVAILABLE`)
@@ -164,8 +152,8 @@ export function WalkTimesSection({
       **특보 배지가 여기 없다** (#349). 페이지 최상단 `WeatherWarningStrip` 하나가
       말한다 — 그래야 감싸던 flex 줄도 함께 사라진다.
     */
-    <section aria-label={heading} className="border-border border-t">
-      <div className="flex flex-col gap-3 px-4 py-4 md:px-5 md:py-5">
+    <section aria-label={heading} className="pt-4">
+      <div className="flex flex-col gap-3 px-6 py-4 md:px-0 md:py-5">
         {/*
           **카드가 아니라 카드 안의 블록이다** (#428). 판정과 같은 카드에 산다 — 갈라
           놓으면 "지금 나가도 되나 → 그럼 언제 나가나" 가 같은 판정 규칙을 쓴다는 것이
@@ -187,40 +175,7 @@ export function WalkTimesSection({
           그리는 일은 `WalkTimesCurve` 에 돌려준다: `rail` 을 넘기지 않으면 자기 `.scroll-rail`
           안에 오버레이로 그린다. 여기서 레일을 들고 있을 이유가 사라졌다.
         */}
-        {curveToggle ? (
-          /*
-            **펼침 버튼은 제목 줄 오른쪽이다** (#1360). 곡선 바로 위 한 줄(누르는 자리 44 + 간격 12)이
-            비로그인 첫 화면에서 첫 장소 카드를 접힘선 밖으로 밀었다. 버튼은 `-my-2` 로 줄 높이를
-            제목에 맞추고 누르는 자리 44 는 그대로 둔다(위아래 간격 안으로 겹친다).
-
-            #730 은 곡선 화살표를 제목 줄로 올렸다가 "카드 전체를 접는 버튼처럼 읽힌다" 로 되돌렸다.
-            그것은 **글자 없는 화살표**였다 — 여기는 `시간대별` 이라는 대상이 글자로 서 있어 무엇을
-            여는지 읽힌다. 접근 이름은 `시간대별 기온 · 노면 보기` 로, 보이는 글자로 시작한다(WCAG 2.5.3).
-          */
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-title-2 text-fg md:text-title-1 font-semibold md:font-bold">
-              {heading}
-            </h2>
-            <button
-              type="button"
-              aria-expanded={curveOpen}
-              aria-controls={curveId}
-              aria-label={messages.home.goldenCurveToggle}
-              onClick={() => setCurveOpen((prev) => !prev)}
-              className="text-body-2 text-link focus-visible:ring-brand-500 -my-2 inline-flex min-h-11 shrink-0 items-center gap-1 font-semibold focus-visible:ring-2 focus-visible:outline-none md:hidden"
-            >
-              {messages.home.goldenCurveToggleShort}
-              <ChevronDownIcon
-                size={20}
-                className={cn('shrink-0 transition-transform', curveOpen && 'rotate-180')}
-              />
-            </button>
-          </div>
-        ) : (
-          <h2 className="text-title-2 text-fg md:text-title-1 font-semibold md:font-bold">
-            {heading}
-          </h2>
-        )}
+        <Heading className="text-title-2 text-fg font-bold">{heading}</Heading>
 
         {/*
           **서버가 고른 상태를 그대로 따른다** (#270). 예전에는 `hasGolden` → `hasForecast`
@@ -245,21 +200,11 @@ export function WalkTimesSection({
           접힌 곡선 — 버튼은 위 제목 줄에 있다. 기준 캡션은 접혀도 남는다: 위 시각이 어디 기준인지
           (`제주시 기준`)는 표가 아니라 판정 한 줄에 딸린 말이다.
         */}
-        {curveToggle ? (
-          <div id={curveId} className={cn(!curveOpen && 'hidden md:block')}>
-            <WalkTimesCurve
-              hourly={data.hourly}
-              goldenStart={data.goldenStart}
-              goldenEnd={data.goldenEnd}
-            />
-          </div>
-        ) : (
-          <WalkTimesCurve
-            hourly={data.hourly}
-            goldenStart={data.goldenStart}
-            goldenEnd={data.goldenEnd}
-          />
-        )}
+        <WalkTimesCurve
+          hourly={data.hourly}
+          goldenStart={data.goldenStart}
+          goldenEnd={data.goldenEnd}
+        />
 
         <p className="text-caption text-fg-muted font-medium">
           {BASIS_MESSAGE[basis]} · {messages.home.goldenPavementNote}
@@ -611,7 +556,7 @@ function NoForecast({
  */
 export function WalkTimesSkeleton() {
   return (
-    <section aria-hidden className="border-border border-t">
+    <section aria-hidden className="pt-4">
       <div className={cn('flex flex-col gap-3 py-4 md:py-5', INSET_CLASS.card)}>
         <Skeleton className="h-5 w-40" />
         <Skeleton className="h-7 w-48" />
