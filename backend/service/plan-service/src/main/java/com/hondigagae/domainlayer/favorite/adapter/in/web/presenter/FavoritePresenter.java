@@ -32,6 +32,7 @@ public class FavoritePresenter {
         return FavoritePlaceItem.builder()
             .placeId(String.valueOf(info.placeId()))
             .title(info.title())
+            .contentTypeCode(info.contentTypeCode())
             .contentTypeName(info.contentTypeName())
             .addr(info.addr())
             .petAllowanceName(info.petAllowanceName())

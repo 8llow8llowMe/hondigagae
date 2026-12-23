@@ -18,6 +18,10 @@ public record FavoritePlaceItem(
     @Schema(description = "장소명. tour-service 요약 조회 실패 시 null", example = "협재해수욕장", nullable = true)
     String title,
 
+    @Schema(description = "관광 타입 코드. 장소 API 의 contentType.code 와 같은 값이다. 유형이 없거나 요약 조회 실패 시 null",
+        example = "TOURIST_SPOT", nullable = true)
+    String contentTypeCode,
+
     @Schema(description = "관광 타입 표시명. 요약 조회 실패 시 null", example = "관광지", nullable = true)
     String contentTypeName,
 
