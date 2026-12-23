@@ -23,7 +23,7 @@ describe('walkCourseActivityFit — 아는 갈래', () => {
       fitsActivityLevels: KNOWN_TWO,
     })
 
-    expect(fit).toEqual({ kind: 'known', levels: '보통 · 높음' })
+    expect(fit).toEqual({ kind: 'known', levels: '보통, 높음' })
   })
 
   /**
@@ -37,7 +37,7 @@ describe('walkCourseActivityFit — 아는 갈래', () => {
       fitsActivityLevels: ACTIVITY_LEVELS_ALL,
     })
 
-    expect(fit).toEqual({ kind: 'known', levels: '낮음 · 보통 · 높음' })
+    expect(fit).toEqual({ kind: 'known', levels: '낮음, 보통, 높음' })
   })
 
   it('한 값이면 그 이름 하나가 그대로 나온다 — 구분자가 붙지 않는다', () => {
@@ -105,7 +105,7 @@ describe('walkCourseActivityFit — 모르는 갈래', () => {
     expect(walkCourseActivityFit({ durationMaxMinutes: 0, fitsActivityLevels: KNOWN_TWO })).toEqual(
       {
         kind: 'known',
-        levels: '보통 · 높음',
+        levels: '보통, 높음',
       },
     )
   })

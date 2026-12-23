@@ -4,11 +4,12 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 
 import {
-  WALK_COURSE_PRIORITY_CARD_COUNT,
   WalkCourseListSection,
   type WalkCourseListSectionProps,
 } from '@/features/walk-course/walk-course-list-section'
 import { messages } from '@/lib/messages'
+import { fillTemplate } from '@/lib/text/template'
+import { spokenList } from '@/lib/walk-course/spoken'
 import {
   WALK_COURSE_PLAIN,
   WALK_COURSE_PROVIDER,
@@ -57,9 +58,9 @@ describe('WalkCourseListSection — 성공', () => {
     expect(markup).toContain('시흥-광치기')
   })
 
-  /** 출처 문자열을 FE 가 만들지 않는다 (`api-integration-guide.md` §6) */
-  it('출처를 서버 providerName 그대로 그린다', () => {
-    expect(render()).toContain(WALK_COURSE_PROVIDER)
+  /** 출처 이름은 서버 값이다. 구분자만 쉼표로 읽는다 */
+  it('출처를 서버 providerName 의 이름 그대로 그린다', () => {
+    expect(render()).toContain(spokenList(WALK_COURSE_PROVIDER))
   })
 
   /** 커서가 없어 "더 볼 것" 이라는 개념 자체가 없다 (공통명세 S3) */
@@ -106,8 +107,9 @@ describe('WalkCourseListSection — 기준 줄은 응답이 정한다 (S4-1 규�
     })
 
     expect(markup).toContain('6시간')
-    // 활동량 이름은 남는다 — 응답이 준 값이라 지어낸 것이 아니다
-    expect(markup).toContain('활동량(보통)')
+    expect(markup).toContain(
+      fillTemplate(messages.walkCourse.activityBasisWithoutPet, { limit: '6시간', count: '1' }),
+    )
     expect(markup).not.toContain('몽실이')
   })
 })
@@ -199,7 +201,7 @@ describe('WalkCourseListSection — 0건은 404 가 아니다 (공통명세 S5)'
 
   /** 0건에는 출처를 세울 근거가 없다 */
   it('조건 0건에는 출처 줄을 그리지 않는다', () => {
-    expect(render({ courses: [], totalCount: 0 })).not.toContain(WALK_COURSE_PROVIDER)
+    expect(render({ courses: [], totalCount: 0 })).not.toContain(spokenList(WALK_COURSE_PROVIDER))
   })
 })
 
@@ -231,7 +233,7 @@ describe('WalkCourseListSection — 오류 분기 (D5)', () => {
     const markup = render({ errorStatus: 503, totalCount: 29 })
 
     expect(markup).not.toContain('코스 29개')
-    expect(markup).not.toContain(WALK_COURSE_PROVIDER)
+    expect(markup).not.toContain(spokenList(WALK_COURSE_PROVIDER))
   })
 })
 
@@ -343,102 +345,49 @@ describe('WalkCourseListSection — 접근성 계약 (D6)', () => {
   })
 })
 
-/*
-  #800. **로딩과 결과가 같은 골격이어야 전환에서 줄이 튀지 않는다.**
+/* 로딩과 결과가 같은 골격이어야 전환에서 줄이 튀지 않는다 (#800) */
+describe('WalkCourseListSection — 로딩 골격이 실제 행과 같다', () => {
+  const classOf = (markup: string, tag: string) =>
+    new RegExp(`<${tag}[^>]*class="([^"]*)"`).exec(markup)?.[1]
 
-  높이를 문자열로 잴 수는 없으니 **골격을 만드는 클래스**를 잠근다 — 1024 실측에서 고치기
-  전 스켈레톤은 101px, 실제 행은 73px 이었다(6행이면 168px). 카드로 바뀌어도(#837) 규칙은
-  같고, 잠글 클래스만 카드의 것으로 옮겼다.
-*/
-describe('WalkCourseListSection — 로딩 골격이 실제 카드와 같다 (#800 · #837)', () => {
-  const CARD = 'border-border bg-bg block h-full'
-  const GRID = 'grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-5 xl:grid-cols-3'
+  it('두 상태가 같은 그리드에 선다', () => {
+    const grid = classOf(render(), 'ul')
 
-  it('스켈레톤이 실제 카드와 같은 상자 클래스를 쓴다', () => {
-    expect(render({ loading: true })).toContain(CARD)
-    expect(render()).toContain(CARD)
+    expect(grid).toContain('md:grid-cols-2')
+    expect(classOf(render({ loading: true }), 'ul')).toBe(grid)
   })
 
-  it('두 상태가 같은 그리드에 선다 — 열 수가 바뀌면 전환에서 카드가 옮겨 앉는다', () => {
-    expect(render({ loading: true })).toContain(GRID)
-    expect(render()).toContain(GRID)
+  it('스켈레톤 행이 실제 행과 같은 구분선 · 여백을 쓴다', () => {
+    const loading = render({ loading: true })
+
+    expect(classOf(loading, 'li')).toBe(classOf(render(), 'li'))
+    expect(loading).toContain('flex items-center gap-4 py-4')
+    expect(render()).toContain('flex h-full min-h-11 items-center gap-4 py-4')
   })
 
-  /**
-   * **사진 자리를 로딩에도 만든다** (#837 에서 뒤집은 자리). 표 시절에는 29개 중 25개에
-   * 이미지가 없어 자리를 비워 두는 쪽이 맞았는데, 29/29 가 된 지금은 카드에서 가장 큰
-   * 덩어리라 비워 두면 그만큼 점프한다.
-   */
-  it('사진 자리가 로딩에도 있다', () => {
-    /*
-      기본 fixture(`WALK_COURSE_PLAIN`)는 `firstImage` 가 null 이라 결과 쪽 사진은
-      이미지를 가진 fixture 로 잰다 — 그래야 "둘 다 사진 자리를 만든다" 가 성립한다.
-    */
-    expect(render({ loading: true })).toContain('aspect-16/10')
-    expect(render({ courses: [WALK_COURSE_WITH_COORDS] })).toContain('aspect-16/10')
-  })
-
-  /**
-   * **열 머리가 사라졌다** (#837). 표였을 때는 결과에만 있으면 전환 순간 한 줄이 끼어들어
-   * 아래가 통째로 밀렸는데(그래서 로딩에도 세웠다), 카드 그리드에는 머리가 없다.
-   *
-   * **`columnCourseLabel`(`코스`)로 재지 않는다** — 그 낱말은 제목(`제주올레 코스`)과
-   * 캡션(`코스 29개`)에도 있어 열 머리가 사라져도 초록이 되는 false-green 이었다.
-   * 열 머리만의 흔적인 그리드 클래스로 잰다.
-   */
-  it('열 머리를 그리지 않는다', () => {
-    expect(render({ loading: true })).not.toContain('walk-course-row-grid')
-    expect(render()).not.toContain('walk-course-row-grid')
+  /* 목록에는 사진이 없다 — 로딩에도 자리를 만들지 않는다 */
+  it('사진 자리를 만들지 않는다', () => {
+    expect(render({ loading: true })).not.toContain('aspect-')
+    expect(render({ courses: [WALK_COURSE_WITH_COORDS] })).not.toContain('<img')
   })
 })
 
-describe('WalkCourseListSection — 첫 화면 사진 우선 로드 (#1132)', () => {
-  /** 사진이 있는 코스 n개. walkCourseId 는 key 라 서로 달라야 한다 */
-  function coursesWithPhotos(count: number) {
-    return Array.from({ length: count }, (_, index) => ({
-      ...WALK_COURSE_WITH_COORDS,
-      walkCourseId: `69111671002163033${String(index).padStart(2, '0')}`,
-    }))
-  }
-
-  /*
-    **첫 카드 사진이 `/olle` 의 LCP 였는데 lazy 였다** (2026-10-03 Lighthouse 모바일 LCP
-    6.8s · `lcp-lazy-loaded` 실패). 앞 몇 장만 바로 받고 나머지는 그대로 지연 로드다.
-  */
-  it(`앞 ${String(WALK_COURSE_PRIORITY_CARD_COUNT)}장만 바로 받고 나머지는 지연 로드다`, () => {
-    const count = WALK_COURSE_PRIORITY_CARD_COUNT + 3
-    const tags = render({ courses: coursesWithPhotos(count), totalCount: count }).match(
-      /<img[^>]*>/g,
-    )
-
-    expect(tags).toHaveLength(count)
-    tags?.slice(0, WALK_COURSE_PRIORITY_CARD_COUNT).forEach((tag) => {
-      expect(tag).toContain('loading="eager"')
-      expect(tag).toMatch(/fetchpriority="high"/i)
-    })
-    tags?.slice(WALK_COURSE_PRIORITY_CARD_COUNT).forEach((tag) => {
-      expect(tag).toContain('loading="lazy"')
-      expect(tag).not.toMatch(/fetchpriority/i)
-    })
-  })
-})
-
-/* #1374 — 개수 줄 오른쪽 칸은 모바일에서만 선다. md 이상은 도구 줄 세그먼트가 같은 일을 한다 */
+/* 개수 줄 오른쪽 칸 — 목록 화면이 정렬 메뉴를 넣는다. 모든 폭에 선다 */
 describe('WalkCourseListSection — 개수 줄 오른쪽 칸 (#1374)', () => {
-  it('넘기면 개수 줄 안에 md 미만에서만 선다', () => {
+  it('넘기면 개수 뒤 · 목록 앞에 선다', () => {
     const markup = render({ countTrailing: createElement('span', null, 'TRAILING') })
     const at = markup.indexOf('TRAILING')
-    const wrapper = markup.slice(
-      markup.lastIndexOf('<div', at),
-      markup.indexOf('>', markup.lastIndexOf('<div', at)) + 1,
-    )
 
-    expect(at).toBeGreaterThan(markup.indexOf(messages.walkCourse.listCount.replace('{count}', '')))
-    expect(wrapper).toContain('md:hidden')
-    expect(wrapper).toContain('ml-auto')
+    expect(at).toBeGreaterThan(markup.indexOf('코스 1개'))
+    expect(at).toBeLessThan(markup.indexOf('<ul'))
+    // 감싸는 칸 없이 개수 줄에 바로 선다 — 폭에 따라 숨기지 않는다
+    expect(markup).toContain('</p><span>TRAILING</span></div>')
   })
 
-  it('넘기지 않으면 칸이 없다', () => {
-    expect(render()).not.toContain('ml-auto self-center')
+  it('로딩 · 오류에서도 정렬 칸은 남는다', () => {
+    const countTrailing = createElement('span', null, 'TRAILING')
+
+    expect(render({ loading: true, countTrailing })).toContain('TRAILING')
+    expect(render({ errorStatus: 503, countTrailing })).toContain('TRAILING')
   })
 })

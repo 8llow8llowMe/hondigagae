@@ -328,7 +328,12 @@ describe('WalkCourseGoldenSlot — 반려견 등록 안내 (#777)', () => {
    * 무엇이 주 행동인지 흐려진다. 링크 하나다 (`NoCoordinates` 와 같은 규칙).
    */
   it('안내가 버튼을 만들지 않는다', () => {
-    expect(render(COORDS, WALK_TIMES, false, GUEST)).not.toContain('<button')
+    const count = (markup: string) => markup.match(/<button/g)?.length ?? 0
+    const guest = render(COORDS, WALK_TIMES, false, GUEST)
+
+    expect(guest).toContain(messages.home.guestVerdictNotice)
+    // 산책 시간 구간의 노면 선택 버튼은 반려견이 있어도 같다 — 안내가 더한 것만 잰다
+    expect(count(guest)).toBe(count(render(COORDS, WALK_TIMES, false)))
   })
 
   /** 오류가 아니라 이 사용자의 사정이다 — 경고로 읽히면 진입마다 먼저 읽힌다 (D6) */

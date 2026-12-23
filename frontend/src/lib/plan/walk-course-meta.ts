@@ -27,5 +27,5 @@ export function walkCourseMetaLine(walkCourse: PlanItemWalkCourse | null): strin
     walkCourse.durationText,
   ].filter((part): part is string => part !== null && part !== '')
 
-  return parts.length === 0 ? null : parts.join(' · ')
+  return parts.length === 0 ? null : parts.join(', ')
 }
