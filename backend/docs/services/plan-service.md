@@ -60,7 +60,8 @@
     요약만 비우고(사용자가 담아 둔 자료다), 저장은 그 상태를 새로 만들지 않도록 거절한다. 포트
     javadoc 이 두 의미를 함께 적고 있다.
   - `targetId` 가 null 인 항목은 **묻지 않는다** — 장소 경로와 같은 처리다(대상 없이 제목만 있는 줄).
-- **일정 상세 항목에 장소 요약이 붙는다** (`addr1` · `indoor` · `firstImage` · `lat` · `lng` · `contentType` · `sourceCategory`).
+- **일정 상세 항목에 장소 요약이 붙는다** (`addr1` · `indoor` · `firstImage` · `cpyrhtDivCd` · `lat` · `lng` ·
+  `contentType` · `sourceCategory`).
   tour-service 내부 후보 API(`GET /internal/v1/places/candidates`)를 **한 번** 부르고 중복
   아이디는 제거한다 — 프론트가 항목마다 `GET /places/{placeId}` 를 부르던 것을 없애기 위한
   것이라, 같은 문제를 백엔드로 옮기면 의미가 없다.
@@ -79,6 +80,9 @@
     code 가 없으면 객체 통째로 null. 이미 받는 응답의 칸이라 원격 호출은 늘지 않는다. 이미 `PLACE` 로 담긴 음식점을 프론트가 식사로
     세는 판정(#1447 `placeItemTypeOf`)에 쓴다. 공유 응답에도 실린다 — 공개 장소 상세가 인증 없이 내리는 값이라 아래 공유 링크 절의
     "한계 노출량 0" 기준을 통과한다. **FE 후속**: 기존 `PLACE` 음식점을 식사로 세기(#1516)
+  - **`cpyrhtDivCd` 는 대표 사진의 이용 조건이고 장소 상세의 같은 이름 값과 같다** (#1546). 화면이 변경 금지 사진을 자르지 않는 데
+    쓴다. 원천에 없으면 null 이고 짐작해 채우지 않는다. 공유 응답에도 실린다 — 공개 장소 상세가 이미 인증 없이 내리는 값이다.
+    산책 코스는 사진 이용 조건을 저장하지 않아 이 칸이 없다.
 - **일정 상세의 `WALK` 항목에 산책 코스 요약이 붙는다** (#619, `courseLabel` · `distanceKm` ·
   `durationText` · `durationMaxMinutes` · `firstImage` · `lat` · `lng` · `fitsActivityLevels`).
   `WALK` 의 `targetId` 는 `walk_course.id` 라 장소 요약 경로에서 빠지고, 그래서 산책 항목만
@@ -1282,6 +1286,7 @@ tour-service 가 네 칸을 전부 채워 보낸다. **같은 서비스의 적�
   멱등이고 회원당 최대 100곳이다. 저장 시 tour-service 조회로 장소 존재를 검증한다.
 - 목록의 장소 요약(제목·유형·주소·동반조건·대표 이미지)은 tour-service 내부 후보 API 로 붙인다.
   유형은 코드(`contentTypeCode`, enum 이름)와 표시명(`contentTypeName`)을 함께 준다 — 표시명은 문구라 판정에 쓰지 않는다 (#1541).
+  대표 이미지의 이용 조건(`cpyrhtDivCd`)도 함께 준다. 모르면 null 이다 (#1546).
   조회 실패 시 placeId 만으로 응답한다 — tour 장애가 찜 목록 조회 실패로 번지지 않는다.
 - 목록 항목의 `savedAt` 은 즐겨찾기 행의 `createdAt`(저장 시각)이다. 장소 요약 조회 실패와 무관하게 늘 실리며,
   목록은 즐겨찾기 아이디(Snowflake, 시간순) 내림차순 = 최근 저장순이다 (#1241).

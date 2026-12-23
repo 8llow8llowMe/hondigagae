@@ -327,6 +327,7 @@ public class PlanQueryProcessor {
             .addr1(summary.addr())
             .indoor(summary.indoor())
             .firstImage(summary.firstImage())
+            .cpyrhtDivCd(summary.cpyrhtDivCd())
             .lat(summary.lat())
             .lng(summary.lng())
             // 이미 받는 내부 후보 응답의 칸이라 원격 호출은 늘지 않는다 (#1461)

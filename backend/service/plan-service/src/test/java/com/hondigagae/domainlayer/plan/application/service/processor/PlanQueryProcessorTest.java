@@ -112,6 +112,7 @@ class PlanQueryProcessorTest {
         assertThat(itemAt(info, 0).place().addr1()).isEqualTo("제주특별자치도 제주시 한림읍 용금로 906-107");
         assertThat(itemAt(info, 0).place().indoor()).isTrue();
         assertThat(itemAt(info, 0).place().firstImage()).isEqualTo("https://example.test/museum.jpg");
+        assertThat(itemAt(info, 0).place().cpyrhtDivCd()).isEqualTo("Type3");
         assertThat(itemAt(info, 0).place().lat()).isEqualTo(33.3608276172);
         assertThat(itemAt(info, 0).place().lng()).isEqualTo(126.4106264);
     }
@@ -548,6 +549,7 @@ class PlanQueryProcessorTest {
                         .addr("제주특별자치도 제주시 한림읍 용금로 906-107")
                         .indoor(true)
                         .firstImage("https://example.test/museum.jpg")
+                        .cpyrhtDivCd("Type3")
                         .lat(33.3608276172)
                         .lng(126.4106264)
                         .contentTypeCode("CULTURE")

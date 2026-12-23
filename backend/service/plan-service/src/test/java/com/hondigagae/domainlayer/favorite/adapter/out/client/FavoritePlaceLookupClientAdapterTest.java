@@ -17,7 +17,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * tour-service 내부 후보 응답의 유형 코드가 어댑터를 지나 QueryResult 로 건너오는지 고정한다.
+ * tour-service 내부 후보 응답의 유형 코드와 사진 이용 조건(#1546)이 어댑터를 지나 QueryResult 로 건너오는지 고정한다.
  *
  * <p>Feign DTO 는 {@code ignoreUnknown = true} 라 칸 이름이 원천과 어긋나도 오류 없이 null 이 된다. 그래서 원천 응답
  * 모양의 JSON 을 실제로 역직렬화해 넣는다 ({@code PlaceContentTypeClientAdapterTest} 와 같은 이유).
@@ -29,11 +29,12 @@ class FavoritePlaceLookupClientAdapterTest {
         client, new FavoriteInternalResponseSupport(CircuitBreakerRegistry.ofDefaults()));
 
     @Test
-    @DisplayName("내부 후보 응답의 유형 코드와 표시명이 장소 요약으로 건너오고, 유형이 없으면 null 로 둔다")
+    @DisplayName("내부 후보 응답의 유형 코드 · 표시명 · 사진 이용 조건이 장소 요약으로 건너오고, 없으면 null 로 둔다")
     void contentTypeCrossesTheAdapter() throws Exception {
         List<FavoritePlaceClientResponse> body = new ObjectMapper().readValue("""
             [{"placeId":200,"title":"들불축제","contentTypeCode":"FESTIVAL","contentTypeName":"축제공연행사",
-              "contentTypeDescription":"축제, 공연, 행사","addr":"제주특별자치도 제주시","sourceCategory":"축제"},
+              "contentTypeDescription":"축제, 공연, 행사","addr":"제주특별자치도 제주시","sourceCategory":"축제",
+              "firstImage":"http://tong.visitkorea.or.kr/cms/resource/1.jpg","cpyrhtDivCd":"Type3"},
              {"placeId":300,"title":"유형 없는 곳"}]""",
             new TypeReference<>() {
             });
@@ -44,6 +45,8 @@ class FavoritePlaceLookupClientAdapterTest {
         assertThat(summaries).hasSize(2);
         assertThat(summaries.get(0).contentTypeCode()).isEqualTo("FESTIVAL");
         assertThat(summaries.get(0).contentTypeName()).isEqualTo("축제공연행사");
+        assertThat(summaries.get(0).cpyrhtDivCd()).isEqualTo("Type3");
+        assertThat(summaries.get(1).cpyrhtDivCd()).isNull();
         assertThat(summaries.get(1).contentTypeCode()).isNull();
         assertThat(summaries.get(1).contentTypeName()).isNull();
     }

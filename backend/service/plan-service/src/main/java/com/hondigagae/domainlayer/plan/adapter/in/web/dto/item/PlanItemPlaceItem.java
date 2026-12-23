@@ -27,6 +27,10 @@ public record PlanItemPlaceItem(
     @Schema(description = "대표 이미지 URL. 없으면 null", example = "http://tong.visitkorea.or.kr/cms/resource/1.jpg", nullable = true)
     String firstImage,
 
+    @Schema(description = "대표 이미지의 이용 조건(공공누리 유형 코드). 장소 상세의 cpyrhtDivCd 와 같은 값이다. "
+        + "Type1 은 출처표시, Type3 은 출처표시·변경금지. null 이면 원천에 정보가 없다", example = "Type1", nullable = true)
+    String cpyrhtDivCd,
+
     @Schema(description = "위도. 항목 간 이동 거리 계산에 쓴다", example = "33.3608276172", nullable = true)
     Double lat,
 
@@ -65,6 +69,7 @@ public record PlanItemPlaceItem(
             .addr1(place.addr1())
             .indoor(place.indoor())
             .firstImage(place.firstImage())
+            .cpyrhtDivCd(place.cpyrhtDivCd())
             .lat(place.lat())
             .lng(place.lng())
             .contentType(toContentTypeMetadata(place))

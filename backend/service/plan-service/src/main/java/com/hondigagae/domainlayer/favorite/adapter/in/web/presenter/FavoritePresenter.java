@@ -38,6 +38,7 @@ public class FavoritePresenter {
             .petAllowanceName(info.petAllowanceName())
             .indoor(info.indoor())
             .firstImage(info.firstImage())
+            .cpyrhtDivCd(info.cpyrhtDivCd())
             .savedAt(info.savedAt())
             .build();
     }
