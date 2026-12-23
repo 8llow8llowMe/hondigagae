@@ -38,12 +38,8 @@ const EMPTY_COORDS: ReadonlyMap<string, LatLng> = new Map()
 function render(overrides: Partial<AiPlanDraftPreviewProps> = {}) {
   const props: AiPlanDraftPreviewProps = {
     draft: DRAFT,
-    title: '몽실이와 제주 2박 3일',
-    startDate: '2026-09-12',
-    endDate: '2026-09-14',
-    budget: 300_000,
     totalDays: 3,
-    metaLines: new Map([['212481712381923328', '제주시 한림읍 · 야외']]),
+    metaLines: new Map([['212481712381923328', '제주시 한림읍, 야외']]),
     // 좌표는 기본으로 비운다 — 거리 문구는 전용 describe 에서만 켠다
     coords: EMPTY_COORDS,
     // 썸네일도 기본으로 비운다(보강 중) — 썸네일 문구는 전용 describe 에서만 켠다
@@ -57,68 +53,36 @@ function render(overrides: Partial<AiPlanDraftPreviewProps> = {}) {
   return renderToStaticMarkup(createElement(AiPlanDraftPreview, props))
 }
 
-describe('AiPlanDraftPreview — 요약 (아트보드 03)', () => {
-  it('제목과 AI 초안 배지를 낸다', () => {
-    const html = render()
-
-    expect(html).toContain('몽실이와 제주 2박 3일')
-    expect(html).toContain(messages.aiPlan.draftBadge)
-  })
-
-  it('기간 · 항목 수 · 예산을 요약한다', () => {
-    const html = render()
-
-    expect(html).toContain('2026년 9월 12일 (토)')
-    expect(html).toContain('항목 3개')
-    expect(html).toContain('30만원')
-  })
-
-  it('예산을 정하지 않으면 예산 줄을 붙이지 않는다', () => {
-    expect(render({ budget: null })).not.toContain('예산')
-  })
-
-  it('조건을 잃어 기간을 모르면 빈 구분자를 남기지 않는다 (375 실렌더에서 잡았다)', () => {
-    const html = render({ startDate: '', endDate: '', budget: null })
-
-    expect(html).toContain('제주 · 항목 3개')
-    expect(html).not.toContain('> · 제주')
-  })
-
-  it('저장 전임을 반복해 말한다 — 담기가 곧 저장이다', () => {
-    expect(render()).toContain(messages.aiPlan.previewNotSaved)
-  })
-
-  /** 담은 뒤 돌아온 화면이 "아직 저장되지 않았어요" 라고 하면 사용자는 다시 담는다 (#1041) */
-  it('이미 담은 초안이면 저장 전이라고 말하지 않는다', () => {
-    const html = render({ committed: true })
-
-    expect(html).toContain(messages.aiPlan.previewCommitted)
-    expect(html).not.toContain(messages.aiPlan.previewNotSaved)
-  })
-})
-
 describe('AiPlanDraftPreview — reasons 는 상단에 한 번 (명세 S6)', () => {
-  it('초안 전체의 근거를 상단에 낸다', () => {
-    expect(render()).toContain('오전은 야외, 오후는 실내로 묶었어요.')
+  const REASON = '오전은 야외, 오후는 실내로 묶었어요.'
+
+  it('초안 전체의 근거를 일자 위에 한 번 낸다', () => {
+    const html = render()
+
+    expect(html.split(REASON)).toHaveLength(2)
+    expect(html.indexOf(REASON)).toBeLessThan(html.indexOf('1일차'))
   })
 
-  it('근거가 없으면 절 자체를 렌더하지 않는다', () => {
+  it('근거가 없으면 목록 자체를 렌더하지 않는다', () => {
     const html = render({ draft: { ...DRAFT, reasons: [] } })
-    expect(html).not.toContain(messages.aiPlan.reasonsTitle)
+
+    expect(html).not.toContain('<ul')
+    expect(render()).toContain('<ul')
   })
 })
 
 describe('AiPlanDraftPreview — 일자와 항목', () => {
-  it('일자별로 나누고 항목마다 번호를 붙인다', () => {
+  it('일자별로 나누고 항목을 순서 있는 목록으로 낸다', () => {
     const html = render()
 
     expect(html).toContain('1일차')
     expect(html).toContain('2일차')
     expect(html).toContain('아라리오뮤지엄')
+    expect(html.match(/<ol\b/g)).toHaveLength(2)
   })
 
   it('보강으로 얻은 메타 줄(주소 · 실내)을 붙인다 — 초안에는 없는 값이다', () => {
-    expect(render()).toContain('제주시 한림읍 · 야외')
+    expect(render()).toContain('제주시 한림읍, 야외')
   })
 
   it('보강이 아직 없는 항목은 메타 줄 없이 그린다 — 항목을 감추지 않는다', () => {
@@ -132,10 +96,10 @@ describe('AiPlanDraftPreview — 일자와 항목', () => {
     expect(render()).toContain('오전이라 노면이 덜 뜨거워요.')
   })
 
-  it('아트보드 행 서식이 채워졌다 — `주소 · 실내여부` + 거리 (#112 · #100)', () => {
-    // 아트보드 03 의 행 서식은 `제주시 한림읍 · 야외 · 4.1km` 다. 실내는 #112,
+  it('아트보드 행 서식이 채워졌다 — `주소, 실내여부` + 거리 (#112 · #100)', () => {
+    // 아트보드 03 의 행 서식은 `제주시 한림읍, 야외` 와 거리 줄이다. 실내는 #112,
     // 거리는 #100 에서 붙였다. 거리는 별도 줄이라 여기서는 메타 줄만 본다
-    expect(render()).toContain('제주시 한림읍 · 야외')
+    expect(render()).toContain('제주시 한림읍, 야외')
   })
 
   it('메타 줄 조립은 이 컴포넌트가 하지 않는다 — 받은 문자열을 그대로 쓴다', () => {
@@ -144,7 +108,7 @@ describe('AiPlanDraftPreview — 일자와 항목', () => {
     const html = render({ metaLines: new Map([['212481712381923328', '제주시 한림읍']]) })
 
     expect(html).toContain('제주시 한림읍')
-    expect(html).not.toContain('제주시 한림읍 ·')
+    expect(html).not.toContain('제주시 한림읍,')
   })
 })
 
@@ -159,26 +123,33 @@ describe('AiPlanDraftPreview — 직선거리 (이슈 #100)', () => {
     return render({ coords: new Map(entries) })
   }
 
+  /** `messages.plan.distanceFromPrevious` 를 거리(m) · 시간 자리만 바꾼 패턴 */
+  const distanceLine = (duration: string) =>
+    new RegExp(
+      messages.plan.distanceFromPrevious
+        .replace('{distance}', '\\d+m')
+        .replace('{duration}', duration),
+    )
+
   it('직전 항목으로부터의 거리를 낸다', () => {
     // 약 420m — 1km 미만이라 m 로 표기된다
-    expect(withCoords()).toMatch(/직선 \d+m 이동/)
+    expect(withCoords()).toMatch(distanceLine('.+?'))
   })
 
   it('이동 시간까지 치환한다 — 자리표시자가 그대로 보이지 않는다 (#1471)', () => {
     const html = withCoords()
 
-    // 앞부분만 보는 단언은 `· 약 {duration}` 이 남아도 통과했다 — 문장 끝까지 맞춘다
-    expect(html).toMatch(/직선 \d+m 이동 · 약 10분/)
+    expect(html).toMatch(distanceLine('10분'))
     expect(html).not.toMatch(/\{(distance|duration)\}/)
   })
 
   it('"직선" 이라고 말한다 — 주행거리로 읽히면 안 된다 (일정 상세와 같은 문구)', () => {
     const html = withCoords()
 
+    expect(messages.plan.distanceFromPrevious).toContain('직선')
     expect(html).toContain('직선')
-    expect(html).toContain('이동')
     // 기준 문구가 갈리지 않는다 — 초안은 숙소 기준을 쓰지 않는다 (draft-distance.ts)
-    expect(html).not.toContain(messages.plan.distanceFromLodging.replace('{distance}', ''))
+    expect(html).not.toContain('숙소')
   })
 
   it('일자의 첫 항목에는 붙이지 않는다 — 기준이 없다', () => {
@@ -261,7 +232,7 @@ describe('AiPlanDraftPreview — days 가 부족한 완료 (명세 S6)', () => {
 describe('AiPlanDraftPreview — 빈 날 (#1270)', () => {
   const LODGING = item({ itemType: 'LODGING', placeId: '9', title: '협재 펫 스테이' })
 
-  /** 일자 카드 하나 — 그 `h2` 를 가진 `<section>` 여는 태그부터 닫는 태그까지 */
+  /** 일자 절 하나 — 그 `h2` 를 가진 `<section>` 여는 태그부터 닫는 태그까지 */
   function dayCard(html: string, day: number): string {
     const sections = html.split('<section ').slice(1)
     const card = sections.find((section) => section.includes(`>${day}일차</h2>`))
@@ -270,7 +241,7 @@ describe('AiPlanDraftPreview — 빈 날 (#1270)', () => {
   }
 
   /** dev job `e0f1fd25…` — 세 날 모두 `items: []` 였다. 예전에는 제목뿐인 카드 셋이 섰다 */
-  it('모든 날이 비면 빈 상태로 간다 — 일자 카드를 세우지 않는다', () => {
+  it('모든 날이 비면 빈 상태로 간다 — 일자 절을 세우지 않는다', () => {
     const html = render({
       draft: {
         days: [
@@ -314,7 +285,7 @@ describe('AiPlanDraftPreview — 빈 날 (#1270)', () => {
     expect(html).toContain('3일 중 1일만 만들었어요.')
   })
 
-  it('빈 날 카드는 제목만 남기지 않고 채우지 못했다고 말한다', () => {
+  it('빈 날은 제목만 남기지 않고 채우지 못했다고 말한다', () => {
     const html = render({
       draft: {
         days: [
@@ -329,11 +300,11 @@ describe('AiPlanDraftPreview — 빈 날 (#1270)', () => {
 
     expect(empty).toContain(messages.aiPlan.emptyDayTitle)
     expect(empty).toContain(messages.aiPlan.emptyDayDescription)
-    // 항목이 없으면 빈 목록(`<ul>`)을 그리지 않는다 — 선만 두 겹이 된다
-    expect(empty).not.toContain('<ul')
+    // 항목이 없으면 빈 목록(`<ol>`)을 그리지 않는다 — 선만 두 겹이 된다
+    expect(empty).not.toContain('<ol')
   })
 
-  it('채운 날 카드에는 안내를 달지 않는다', () => {
+  it('채운 날에는 안내를 달지 않는다', () => {
     const html = render({
       draft: {
         days: [
@@ -366,8 +337,8 @@ describe('AiPlanDraftPreview — 빈 날 (#1270)', () => {
     expect(lodgingDay).toContain('협재 펫 스테이')
   })
 
-  /** 기간을 모르면 "N일 중" 을 단정하지 않는다 — 빈 날 카드는 그래도 말한다 */
-  it('기간을 모르면 배너 없이 빈 날 카드만 말한다', () => {
+  /** 기간을 모르면 "N일 중" 을 단정하지 않는다 — 빈 날은 그래도 말한다 */
+  it('기간을 모르면 배너 없이 빈 날만 말한다', () => {
     const html = render({
       draft: {
         days: [
@@ -381,26 +352,6 @@ describe('AiPlanDraftPreview — 빈 날 (#1270)', () => {
 
     expect(html).not.toContain('만들었어요.')
     expect(dayCard(html, 2)).toContain(messages.aiPlan.emptyDayTitle)
-  })
-})
-
-describe('AiPlanDraftPreview — 방문 전 확인 안내 (#1270)', () => {
-  /** 개요 카드 — 첫 `<section>` 이다 */
-  function overview(html: string): string {
-    const start = html.indexOf('<section ')
-    return html.slice(start, html.indexOf('</section>', start))
-  }
-
-  it('개요 카드에 운영 시간 · 동반 조건 확인을 한 줄 단다', () => {
-    expect(overview(render())).toContain(messages.aiPlan.previewVerifyNotice)
-  })
-
-  it('담은 초안에도 단다 — 담았다고 확인할 일이 사라지지 않는다', () => {
-    expect(overview(render({ committed: true }))).toContain(messages.aiPlan.previewVerifyNotice)
-  })
-
-  it('일자 카드마다 반복하지 않는다 — 한 번이다', () => {
-    expect(render().split(messages.aiPlan.previewVerifyNotice)).toHaveLength(2)
   })
 })
 
@@ -418,83 +369,59 @@ describe('AiPlanDraftPreview — delisting 과 빼기', () => {
   })
 })
 
-/*
-  **사진 → 유형 일러스트 → 회색 타일** — 일정 상세와 같은 순서다 (#1127 · #842).
-  dev 실측으로 사진 없는 장소가 70% 라 일러스트가 예외가 아니라 기본이다.
-*/
-describe('AiPlanDraftPreview — 썸네일 (#1127)', () => {
+describe('AiPlanDraftPreview — 빼기 · 다시 넣기 버튼', () => {
+  const onToggleExcluded = () => undefined
   const PLACE_ID = '212481712381923328'
-  const PHOTO = 'https://tong.visitkorea.or.kr/cms/resource/01/1_image3_1.jpg'
+  const labelOf = (template: string, title: string) => template.replace('{title}', title)
+  const button = (html: string, label: string) =>
+    new RegExp(`<button[^>]*aria-label="${label}"[^>]*>`).exec(html)?.[0] ?? ''
 
-  function renderOne(
-    overrides: Partial<AiPlanScheduleItem>,
-    thumbnails: ReadonlyMap<string, string | null>,
-  ) {
-    /*
-      **둘째 날에 방문 항목을 둔다** (#1270). 숙소 · 모르는 유형 하나뿐인 초안은 만든 날이
-      0 이라 빈 상태로 가고, 그러면 "일러스트가 없다" 류 단언이 행 없이 통과한다. 둘째 날
-      항목은 보강 중(키 없음)이라 회색 타일 — 사진도 일러스트도 내지 않는다.
-    */
-    return render({
+  it('장소 항목마다 이름에 장소명이 든 44px 버튼을 둔다', () => {
+    const html = render({ onToggleExcluded })
+    const remove = button(html, labelOf(messages.aiPlan.pinnedRemoveLabel, '협재해수욕장'))
+
+    // size-11.5 = 46px
+    expect(remove).toContain('size-11.5')
+    expect(remove).toContain('focus-visible:ring-2')
+    expect(button(html, labelOf(messages.aiPlan.pinnedRemoveLabel, '아라리오뮤지엄'))).not.toBe('')
+  })
+
+  it('뺀 항목의 버튼은 다시 넣기다', () => {
+    const html = render({ onToggleExcluded, excludedPlaceIds: new Set([PLACE_ID]) })
+
+    expect(button(html, labelOf(messages.aiPlan.itemIncludeLabel, '협재해수욕장'))).not.toBe('')
+    expect(button(html, labelOf(messages.aiPlan.pinnedRemoveLabel, '협재해수욕장'))).toBe('')
+  })
+
+  it('장소가 없는 항목에는 두지 않는다 — 뺄 기준이 없다', () => {
+    const html = render({
+      onToggleExcluded,
       draft: {
         days: [
-          { day: 1, items: [item(overrides)] },
-          { day: 2, items: [item({ placeId: 'filler', title: '채움' })] },
+          {
+            day: 1,
+            items: [item(), item({ placeId: null, itemType: 'MOVE', title: '애월로 이동' })],
+          },
         ],
         reasons: [],
       },
-      thumbnails,
     })
-  }
 
-  it('보강으로 얻은 사진을 그린다', () => {
-    const html = renderOne({}, new Map([[PLACE_ID, PHOTO]]))
-
-    // 테스트 환경의 next/image 는 `/_next/image?url=` 로 감싸 내보낸다
-    expect(html).toContain(encodeURIComponent(PHOTO))
-    expect(html).not.toContain('/illustrations/')
+    expect(button(html, labelOf(messages.aiPlan.pinnedRemoveLabel, '애월로 이동'))).toBe('')
   })
 
-  it('사진이 없는 장소는 항목 유형 일러스트가 선다', () => {
-    const html = renderOne({ itemType: 'LODGING' }, new Map([[PLACE_ID, null]]))
-
-    expect(html).toMatch(/<img[^>]*src="\/illustrations\/place-lodging\.webp"[^>]*alt=""/)
+  it('담을 수 없거나 이미 담은 초안(`onToggleExcluded` 없음)에는 두지 않는다', () => {
+    expect(render()).not.toContain(labelOf(messages.aiPlan.pinnedRemoveLabel, '협재해수욕장'))
   })
+})
 
-  /* 초안의 itemType 은 LLM 산출 raw string 이다 — 유형을 지어내지 않는다 (공통명세 S6) */
-  it('모르는 유형은 회색 타일이다', () => {
-    const html = renderOne({ itemType: 'SOMETHING_NEW' }, new Map([[PLACE_ID, null]]))
+describe('AiPlanDraftPreview — 줄에는 사진을 두지 않는다', () => {
+  it('사진이 있어도 시간 줄에는 그리지 않는다 — 사진은 요약 시트에 있다', () => {
+    const html = render({
+      thumbnails: new Map([['212481712381923328', 'https://tong.visitkorea.or.kr/1.jpg']]),
+    })
 
-    expect(html).not.toContain('/illustrations/')
-    expect(html).not.toContain('tong.visitkorea.or.kr')
-  })
-
-  /*
-    **보강 중에는 일러스트를 먼저 그리지 않는다.** 사진이 있는 장소에서 일러스트 → 사진으로
-    바뀌어 깜박인다. 회색 타일로 기다린다.
-  */
-  it('보강 중이면 회색 타일로 기다린다', () => {
-    const html = renderOne({ itemType: 'PLACE' }, new Map())
-
-    expect(html).not.toContain('/illustrations/')
-    expect(html).toContain('협재해수욕장')
-  })
-
-  it('placeId 가 없는 항목은 기다리지 않고 바로 유형 일러스트다', () => {
-    const html = renderOne({ placeId: null, itemType: 'MEAL' }, new Map())
-
-    expect(html).toContain('/illustrations/place-restaurant.webp')
-  })
-
-  /* 순번은 타일 좌상단 흰 원형 칩이다 — 담은 뒤 일정 상세와 같은 모양 (#856) */
-  it('순번 칩이 타일 안의 흰 원형이다', () => {
-    const html = renderOne({}, new Map([[PLACE_ID, null]]))
-    const chip = /<span aria-hidden="true" class="([^"]*)">1<\/span>/.exec(html)?.[1] ?? ''
-
-    expect(chip).toContain('absolute')
-    expect(chip).toContain('bg-bg')
-    expect(chip).toContain('rounded-full')
-    expect(chip).toContain('border-border-strong')
+    expect(html).not.toContain('<img')
   })
 })
 
@@ -506,79 +433,36 @@ describe('AiPlanDraftPreview — 초안이 비었을 때', () => {
     expect(html).not.toContain(messages.common.retry)
   })
 
-  /*
-    **빈 초안도 카드 안이다** (#440 · #473). 담기 패널은 카드 밖 L0 이므로, 여기까지
-    카드를 빼면 흰 면이 하나도 없는 화면이 된다.
-  */
-  it('빈 초안도 카드 안에서 성립한다', () => {
+  it('빈 초안에는 일자 절도 담기 안내도 서지 않는다', () => {
     const html = render({ draft: { days: [], reasons: [] } })
 
-    expect(html).toMatch(/^<section [^>]*class="[^"]*rounded-lg/)
+    expect(html).not.toContain('<section')
+    expect(html).toContain('<h2')
   })
 })
 
-/**
- * 표면 계약 — 3층 표면 전환 (#473).
- *
- * `renderToStaticMarkup` 결과에 대해 단언한다. 이 컴포넌트는 표시 전용이라 node 환경에서
- * 실제로 렌더되므로, 소스 문자열이 아니라 **나온 마크업**을 본다.
- */
-describe('AiPlanDraftPreview — 개요 카드 + 일자마다 카드 (#473)', () => {
-  /** L1 카드 = `Surface` 가 내는 `<section>` — radius 12 는 이 층에만 붙는다 */
-  function cardCount(html: string): number {
-    return (html.match(/<section [^>]*class="[^"]*rounded-lg/g) ?? []).length
-  }
-
-  it('개요 하나 + 일자 둘 = 카드 셋이다', () => {
-    expect(cardCount(render())).toBe(3)
-  })
-
-  it('일자가 늘면 카드도 늘어난다 — 일자마다 하나다', () => {
-    const html = render({
-      draft: { days: [{ day: 1, items: [item()] }], reasons: [] },
-      totalDays: null,
-    })
-
-    expect(cardCount(html)).toBe(2)
-  })
-
-  /*
-    **일자 제목이 `h2` 다.** 카드의 제목이고 개요 카드 제목과 같은 레벨이어야 한다 —
-    `h3` 로 남으면 일자 카드에 자기 이름이 없는 셈이 된다.
-  */
-  it('일자 제목이 h2 다', () => {
+describe('AiPlanDraftPreview — 일자 절 (#473)', () => {
+  /* 화면 제목이 h1 이라 일자는 h2, 항목은 h3 다 */
+  it('일자 제목이 h2 이고 항목 제목이 h3 다', () => {
     const html = render()
 
     expect(html).toMatch(/<h2[^>]*>1일차<\/h2>/)
     expect(html).toMatch(/<h2[^>]*>2일차<\/h2>/)
+    expect(html).toMatch(/<h3[^>]*><button[^>]*>협재해수욕장/)
   })
 
-  /* 개요 카드의 이름은 화면에 보이는 제목 그 자체다 — `aria-label` 로 따로 적지 않는다 */
-  it('개요 카드가 자기 h2 를 aria-labelledby 로 가리킨다', () => {
+  it('일자 절이 자기 h2 를 aria-labelledby 로 가리킨다', () => {
     const html = render()
 
-    expect(html).toContain('aria-labelledby="ai-plan-draft-heading"')
-    expect(html).toContain('id="ai-plan-draft-heading"')
+    for (const day of [1, 2]) {
+      expect(html).toContain(`<section aria-labelledby="ai-draft-day-${day}">`)
+      expect(html).toContain(`<h2 id="ai-draft-day-${day}"`)
+    }
   })
 
-  /*
-    **페이지 인셋 40(`md:px-10`)이 남아 있지 않다.** 카드가 이미 한 번 들어와 있어
-    안쪽까지 40 을 주면 내용이 두 번 밀린다 (§0).
-  */
-  it('카드 안 인셋이 card(16/20)다 — md:px-10 이 없다', () => {
-    const html = render()
-
-    expect(html).not.toContain('md:px-10')
-    expect(html).toContain('md:px-5')
-  })
-
-  /*
-    부분 생성 블록의 `--band` 채움은 카드 안 L2 채움이라 남는다 (§0).
-    `bg-band` 만 보면 항목 번호 배지(원형)에 걸려 늘 통과한다 — 블록의 서식까지 함께 본다.
-  */
-  it('부분 생성 블록은 bg-band 채움으로 남는다', () => {
-    expect(render()).toContain('bg-band rounded-md px-3 py-2')
-    expect(render({ totalDays: 2 })).not.toContain('bg-band rounded-md px-3 py-2')
+  it('부분 생성 안내는 옅은 면으로 가르고 일수가 맞으면 없다', () => {
+    expect(render()).toMatch(/<div class="bg-band[^"]*"><p[^>]*>3일 중 2일만/)
+    expect(render({ totalDays: 2 })).not.toContain('bg-band text-body-2 rounded-md')
   })
 })
 

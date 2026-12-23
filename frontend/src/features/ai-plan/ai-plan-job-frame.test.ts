@@ -14,7 +14,6 @@ import { AiPlanJobCondition } from '@/features/ai-plan/ai-plan-job-frame'
 function render(note: string) {
   return renderToStaticMarkup(
     createElement(AiPlanJobCondition, {
-      inset: 'main',
       label: '만드는 조건',
       summary: '제주시 · 2박 3일',
       note,

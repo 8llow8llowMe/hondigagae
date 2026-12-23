@@ -127,7 +127,7 @@ test.describe('AI 초안의 빈 날 (#1270)', () => {
     await expect(filledDay.getByText('이 날은 AI가 채우지 못했어요')).toHaveCount(0)
 
     await expect(
-      page.getByText('방문 전 운영 시간과 반려견 동반 조건을 한 번 더 확인해 주세요.'),
+      page.getByText('방문 전 운영 시간과 동반 조건을 한 번 더 확인해 주세요.'),
     ).toBeVisible()
 
     // 담기는 막히지 않는다 — 빈 날은 담은 뒤 일정 화면에서 채운다

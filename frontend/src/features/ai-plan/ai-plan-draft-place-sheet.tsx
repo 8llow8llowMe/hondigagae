@@ -1,12 +1,16 @@
 'use client'
 
+import Image from 'next/image'
+
+import type { ReactNode } from 'react'
+
 import { Badge } from '@/components/badge'
 import { BottomSheet } from '@/components/bottom-sheet'
-import { ThumbnailTile } from '@/components/thumbnail-tile'
+import { Button } from '@/components/button'
+import { ChevronRightIcon } from '@/components/icons'
 import type { DraftThumbnail } from '@/lib/ai-plan/draft-thumbnail'
 import { itemTypeLabel } from '@/lib/ai-plan/item-type'
 import { messages } from '@/lib/messages'
-import { planItemIllustration } from '@/lib/plan/illustration'
 import type { AiPlanScheduleItem } from '@/types/ai-plan'
 
 /** 시트가 그리는 한 항목 — 미리보기가 이미 가진 값만 모은다. 새 조회를 만들지 않는다 */
@@ -35,28 +39,41 @@ export type DraftPlaceSummary = {
 export function AiPlanDraftPlaceSheet({
   summary,
   onClose,
+  onToggleExcluded,
 }: {
   /** null 이면 닫혀 있다 */
   summary: DraftPlaceSummary | null
   onClose: () => void
+  /** 빼기 · 다시 넣기. 없으면 닫기만 있다 */
+  onToggleExcluded?: ((placeId: string) => void) | undefined
 }) {
-  const title = summary === null ? '' : summaryTitle(summary.item)
-
   return (
     <BottomSheet
       open={summary !== null}
       onClose={onClose}
-      title={title}
+      title={summary === null ? '' : summaryTitle(summary.item)}
       footer={
         summary === null ? undefined : (
-          <a
-            href={`/places/${encodeURIComponent(summary.placeId)}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="border-border-strong text-fg hover:bg-band focus-visible:ring-brand-500 text-body-2 flex h-11 items-center justify-center rounded-md border px-4 font-semibold break-keep focus-visible:ring-2 focus-visible:outline-none"
-          >
-            {messages.aiPlan.placeSheetOpenDetail}
-          </a>
+          <div className="flex gap-2">
+            {onToggleExcluded !== undefined && (
+              <Button
+                variant="secondary"
+                size="lg"
+                className="flex-1"
+                onClick={() => {
+                  onToggleExcluded(summary.placeId)
+                  onClose()
+                }}
+              >
+                {summary.excluded
+                  ? messages.aiPlan.placeSheetInclude
+                  : messages.aiPlan.placeSheetExclude}
+              </Button>
+            )}
+            <Button size="lg" className="flex-1" onClick={onClose}>
+              {messages.common.close}
+            </Button>
+          </div>
         )
       }
     >
@@ -69,63 +86,65 @@ export function AiPlanDraftPlaceSheet({
  * 시트 본문 — 표시 전용이라 node 환경에서 렌더 테스트가 된다 (`BottomSheet` 는 열리면 body 로
  * 포털하므로 그것까지는 렌더하지 않는다).
  *
- * 순서는 **사진 · 유형 → 시각 → AI 설명 → 주소** 다. 이 시트를 여는 이유가 "이 장소에 언제 가서
- * 무엇을 하는가" 라서 행과 같은 위계를 따른다 — 주소는 행에도 이미 있다.
+ * 순서는 **주소 · 사진 → AI 설명 → 시각** 다. 사진이 없으면 그림으로 메우지 않는다.
  */
 export function AiPlanDraftPlaceSummary({ summary }: { summary: DraftPlaceSummary }) {
-  const { item, meta, thumbnail, startTime, delisted, excluded } = summary
+  const { item, placeId, meta, thumbnail, startTime, delisted, excluded } = summary
   const typeLabel = itemTypeLabel(item.itemType)
   const note = (item.note ?? '').trim()
-  const illustration = thumbnail === null ? planItemIllustration(item.itemType) : null
 
   return (
-    <div className="flex flex-col gap-4 px-4 pb-4">
-      <div className="flex items-start gap-3">
-        <ThumbnailTile
-          src={typeof thumbnail === 'string' ? thumbnail : null}
-          illustration={illustration}
-        />
+    <div className="flex flex-col px-6 pb-2">
+      <p className="text-body-1 text-fg-muted break-words break-keep">
+        {[typeLabel, meta].filter((part) => part !== null && part !== undefined).join(', ')}
+      </p>
+      {delisted && <Badge tone="danger">{messages.aiPlan.itemPlaceDelisted}</Badge>}
 
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <div className="flex flex-wrap items-center gap-2">
-            {typeLabel !== null && (
-              <Badge tone="neutral" size="sm">
-                {typeLabel}
-              </Badge>
-            )}
-            {delisted && (
-              <Badge tone="danger" size="sm">
-                {messages.aiPlan.itemPlaceDelisted}
-              </Badge>
-            )}
-          </div>
-          {meta !== undefined && <p className="text-caption text-fg-muted break-words">{meta}</p>}
+      {typeof thumbnail === 'string' && (
+        <div className="bg-band relative mt-4 h-38 w-full overflow-hidden rounded-sm">
+          <Image
+            src={thumbnail}
+            alt=""
+            fill
+            sizes="(min-width: 768px) 448px, 100vw"
+            className="object-cover"
+          />
         </div>
-      </div>
-
-      {/*
-        **뺀 항목에는 시각을 말하지 않는다** — 담기가 싣지 않는다. 그 사실을 시각 자리에서 말한다.
-        시각이 없는 다른 경우(20:00 넘음)는 줄 자체가 없다 — 지어낼 값이 없다.
-      */}
-      {excluded ? (
-        <p className="text-body-2 text-fg-muted">{messages.aiPlan.placeSheetExcluded}</p>
-      ) : (
-        startTime !== null && (
-          <dl className="flex items-baseline gap-2">
-            <dt className="text-caption text-fg-muted">{messages.aiPlan.placeSheetTimeLabel}</dt>
-            <dd className="text-body-1 text-fg font-semibold tabular-nums">
-              <time dateTime={startTime}>{startTime}</time>
-            </dd>
-          </dl>
-        )
       )}
 
-      {note !== '' && (
-        <section>
-          <h3 className="text-caption text-fg-muted mb-1">{messages.aiPlan.placeSheetNoteLabel}</h3>
-          <p className="text-body-2 text-fg break-words">{note}</p>
-        </section>
+      <dl className="divide-border mt-2 divide-y">
+        {note !== '' && <SheetFact label={messages.aiPlan.placeSheetNoteLabel}>{note}</SheetFact>}
+        {!excluded && startTime !== null && (
+          <SheetFact label={messages.aiPlan.placeSheetTimeLabel}>
+            <time dateTime={startTime} className="tabular-nums">
+              {startTime}
+            </time>
+          </SheetFact>
+        )}
+      </dl>
+      {excluded && (
+        <p className="text-body-2 text-fg-muted pb-3">{messages.aiPlan.placeSheetExcluded}</p>
       )}
+
+      {/* 같은 탭으로 옮기면 고친 제목과 뺀 항목이 사라진다 */}
+      <a
+        href={`/places/${encodeURIComponent(placeId)}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="text-body-2 text-fg focus-visible:ring-brand-500 inline-flex h-11 items-center gap-1 self-start rounded-md font-semibold focus-visible:ring-2 focus-visible:outline-none"
+      >
+        {messages.aiPlan.placeSheetOpenDetail}
+        <ChevronRightIcon size={16} aria-hidden />
+      </a>
+    </div>
+  )
+}
+
+function SheetFact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="py-4">
+      <dt className="text-title-2 text-fg font-bold">{label}</dt>
+      <dd className="text-body-2 text-fg-muted break-words break-keep">{children}</dd>
     </div>
   )
 }

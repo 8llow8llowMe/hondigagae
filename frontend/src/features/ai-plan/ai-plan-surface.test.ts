@@ -1,72 +1,44 @@
 /**
- * AI 일정 생성·작업 상태 화면이 3층 표면 위에 선다 — 이슈 #473 (#455 로드맵 11번).
+ * AI 일정 만들기 · 작업 상태 화면의 화면 틀 계약 — 이슈 #473 · 4차 화면.
  *
  * **소스를 문자열로 읽는다.** `AiPlanCreateView` · `AiPlanJobView` 는 `usePetList` ·
  * `useForm` · `useAiPlanJob` · `useRouter` 가 걸려 있어 node 환경에서 렌더되지 않고
- * (`testing-guide.md` §1), 두 페이지는 서버 컴포넌트다. 여기서 지키려는 것은 렌더 결과가
- * 아니라 **표면 계약**이다 — 무엇이 바닥이고 무엇이 카드이며 인셋이 어느 값인가.
- * 일정 만들기(#453)의 `plan-create-surface.test.ts` · 반려견 폼(#464)의
- * `pet-form-surface.test.ts` 와 같은 방식이다.
+ * (`testing-guide.md` §1), 두 페이지는 서버 컴포넌트다. 여기서 지키는 것은 누가 h1 ·
+ * 돌아가기 · 본문 폭을 갖고, 상태마다 제목이 빠지지 않는가다.
  *
- * **렌더되는 표시 전용 컴포넌트는 여기서 보지 않는다** — `AiPlanDraftPreview` 의 카드 수 ·
- * 제목 레벨은 실제 마크업에 대해 `ai-plan-draft-preview.test.ts` 가 단언한다. 소스 문자열
- * 단언은 렌더할 수 없을 때의 차선이다.
+ * 렌더되는 표시 전용 컴포넌트는 각자의 테스트가 실제 마크업으로 본다.
  *
- * **주석을 걷은 사본에 대해 단언한다.** 이 저장소의 주석은 근거를 길게 적어 클래스명·
- * 컴포넌트명이 주석 안에 그대로 등장한다 — 걷지 않으면 **주석 문자열에 속아 통과한다**
- * (#451 의 전례). 반대로 "없어야 한다" 는 단언은 걷지 않으면 주석 때문에 실패한다.
+ * **주석을 걷은 사본에 대해 단언한다** — 주석에 클래스명·컴포넌트명이 그대로 등장한다.
  */
 import { describe, expect, it } from 'vitest'
 
-import { readSourceWithoutComments as code } from '@/test/source'
+import { openingTags, readSourceWithoutComments as code } from '@/test/source'
 
 const newPage = code('app/(main)/ai-plans/new/page.tsx')
 const jobPage = code('app/(main)/ai-plans/jobs/[jobId]/page.tsx')
 const createView = code('src/features/ai-plan/ai-plan-create-view.tsx')
-const createForm = code('src/features/ai-plan/ai-plan-create-form.tsx')
 const disclosure = code('src/features/ai-plan/ai-plan-details-disclosure.tsx')
 const optionsSection = code('src/features/ai-plan/ai-plan-options-section.tsx')
 const pickerSheet = code('src/features/ai-plan/ai-plan-place-picker-sheet.tsx')
 const jobView = code('src/features/ai-plan/ai-plan-job-view.tsx')
-const commitPanel = code('src/features/ai-plan/ai-plan-commit-panel.tsx')
-const itemRow = code('src/features/ai-plan/ai-plan-draft-item-row.tsx')
-const canceled = code('src/features/ai-plan/ai-plan-canceled.tsx')
+const jobFrame = code('src/features/ai-plan/ai-plan-job-frame.tsx')
 
-describe('/ai-plans/new — 페이지가 바닥과 쌓기를 가른다 (#473)', () => {
-  it('Canvas 와 SurfaceStack 을 쓴다 — 2a 프리미티브가 없다', () => {
-    expect(newPage).toContain("import { Canvas, SurfaceStack } from '@/components/surface'")
-    expect(newPage).toContain('<Canvas as="main" id="main-content">')
-    expect(newPage).toContain('<SurfaceStack')
+describe('/ai-plans/new — 화면 틀은 뷰가 갖는다', () => {
+  it('페이지는 틀도 h1 도 그리지 않는다 — 뷰의 PageShell 이 맡는다', () => {
+    expect(newPage).not.toContain('<h1')
+    expect(newPage).not.toContain('<main')
+    expect(newPage).not.toContain('<Canvas')
+    expect(newPage).toContain('<AiPlanCreateView')
   })
 
-  /*
-    바닥은 전폭이어야 한다 (§0). 폭 제한이 `Canvas` 쪽에 붙으면 컨테이너 바깥이 흰색으로
-    남는다 — 예전 `div` 하나가 `mx-auto max-w-screen-md … px-4 py-6` 로 바닥·폭·여백을
-    겸하고 있었다.
-  */
-  it('max-w-2xl 이 Canvas 가 아니라 SurfaceStack 에 붙는다', () => {
-    expect(newPage).toMatch(/<SurfaceStack className="[^"]*max-w-2xl/)
-    expect(newPage).not.toMatch(/<Canvas[^>]*max-w-/)
+  it('뷰가 좁은 PageShell 과 보이는 제목의 PageHead 를 그린다', () => {
+    expect(createView).toContain('<PageShell narrow>')
+    expect(createView).toMatch(
+      /<PageHead\s+back=\{\{ label: messages\.plan\.backToList, href: '\/plans' \}\}\s+title=\{messages\.aiPlan\.createTitle\}\s+lead=\{messages\.aiPlan\.createDescription\}/,
+    )
   })
 
-  /* 세로·좌우 여백은 `SurfaceStack` 이 준다 — 페이지가 다시 주면 두 번 밀린다 */
-  it('페이지가 자기 페이지 인셋을 다시 주지 않는다', () => {
-    expect(newPage).not.toMatch(/<Canvas[^>]*\bp[xy]?-\d/)
-    expect(newPage).not.toMatch(/<SurfaceStack className="[^"]*\bp[xy]?-\d/)
-  })
-
-  /* 카드를 뷰가 그린다 — 페이지가 그리기 시작하면 인셋 판정이 두 파일로 갈린다 */
-  it('페이지는 카드를 그리지 않는다', () => {
-    expect(newPage).not.toMatch(/<Surface[\s/>]/)
-  })
-
-  it('보이는 제목은 카드가 그린다 — 페이지 h1 은 sr-only 다', () => {
-    expect(newPage).toContain('<h1 className="sr-only">')
-    expect(newPage).not.toContain('text-title-1')
-    expect(newPage).not.toContain('text-display')
-  })
-
-  /* `?from` · `today` 를 서버에서 만드는 규약은 표면 전환으로 바뀌지 않는다 */
+  /* `?from` · `today` 를 서버에서 만드는 규약 */
   it('서버가 만들던 값(from · pet · today)을 그대로 내려보낸다', () => {
     expect(newPage).toContain('const { from, pet } = await searchParams')
     expect(newPage).toContain('fromJobId={singleParam(from)}')
@@ -74,74 +46,32 @@ describe('/ai-plans/new — 페이지가 바닥과 쌓기를 가른다 (#473)', 
     expect(newPage).toContain('requestedPetId={singleParam(pet)}')
     expect(newPage).toContain('today={today}')
   })
-})
 
-describe('/ai-plans/new — 네 상태가 한 카드에 든다 (#473)', () => {
-  /*
-    **`lead` 가 `<Surface>` 의 prop 이라는 것까지 잠근다.** `toContain('lead')` 로 두면
-    주석·변수명 어디에 있어도 통과해서, 제목이 `md:text-display` 를 잃어도 아무것도
-    실패하지 않는다 — 이 카드 제목은 예전 페이지 `h1` 의 크기를 이어받은 것이다.
-  */
-  it('뷰가 Surface 를 import 하고 lead 카드를 그린다', () => {
-    expect(createView).toContain("import { Surface } from '@/components/surface'")
-    expect(createView).toMatch(/<Surface\s+lead\b/)
-    expect(createView.match(/<Surface[\s/>]/g)).toHaveLength(1)
-  })
-
-  it('카드 제목·부제가 createTitle · createDescription 이다', () => {
-    expect(createView).toContain('title={messages.aiPlan.createTitle}')
-    expect(createView).toContain('{messages.aiPlan.createDescription}')
-  })
-
-  /*
-    **상태에 따라 카드가 생겼다 사라지지 않는다** (#440). 네 갈래가 전부 같은 껍데기를
-    거쳐야 하므로 `AiPlanCreateSurface` 의 사용처 수로 잠근다 — 하나를 빠뜨리면 그 상태에서
-    화면의 흰 면이 통째로 없어진다.
-  */
+  /* 어느 갈래에서도 h1 과 돌아가기가 남아야 한다 (#440) */
   it('조회 중 · 오류 · 0마리 · 폼 넷이 모두 같은 껍데기를 거친다', () => {
     expect(createView.match(/<AiPlanCreateSurface>/g)).toHaveLength(4)
   })
 
-  it('카드 안 상태 컴포넌트가 inset="card" 를 받는다', () => {
-    expect(createView).toMatch(/<ErrorState\s+inset="card"/)
-    expect(createView).toMatch(/<EmptyState\s+inset="card"/)
-  })
+  /* 화면 h1 바로 아래라 상태 제목은 h2 다 */
+  it('상태 컴포넌트가 h2 다 — h1 아래 한 단계', () => {
+    const states = openingTags(createView, /<(?:Empty|Error)State\b/g)
 
-  it('카드 안 인셋이 card(16/20)다 — 페이지 값 40 을 쓰지 않는다', () => {
-    expect(createView).toContain('INSET_CLASS.card')
-    expect(createView).not.toContain('INSET_CLASS.main')
-    expect(createView).not.toContain('md:px-10')
-  })
-
-  /*
-    **폼 래퍼의 세로 여백은 폼의 `gap` 에서 나온다** (#453 이 정한 리듬).
-    위 여백 + 제목 줄의 `pb-3`(12) = 폼 `gap`, 아래 여백 = 폼 `gap`.
-    `AiPlanCreateForm` 의 루트는 `gap-6`(24)이므로 `pt-3 pb-6` 이다 — 일정 만들기 폼
-    (`gap-5`)의 `pt-2 pb-5` 를 그대로 베끼면 12px 어긋난다.
-
-    **폼 쪽 `gap` 까지 함께 잠근다.** 폼이 `gap` 을 바꾸면 이 계산이 조용히 깨지는데,
-    폼의 테스트는 자기 간격만 보므로 아무것도 실패하지 않는다.
-  */
-  it('폼 래퍼 여백이 폼의 gap-6 과 같은 리듬이다 (pt-3 pb-6)', () => {
-    expect(createForm).toContain('className="flex flex-col gap-6"')
-    expect(createView).toContain("cn('pt-3 pb-6', INSET_CLASS.card)")
+    expect(states).toHaveLength(2)
+    for (const tag of states) expect(tag).toContain('headingLevel={2}')
   })
 })
 
-describe('접기 블록은 카드 안 L2 다 (#473)', () => {
-  /* 카드가 `h2` 를 가지므로 접기 머리글은 그 아래 한 단계다 */
-  it('토글 제목이 h3 다 — h2 가 아니다', () => {
-    expect(disclosure).toMatch(/<h3 className="flex flex-col">/)
-    expect(disclosure).not.toContain('<h2')
+describe('접기 블록의 제목 단계 (#473)', () => {
+  it('토글 제목이 h2 다 — 화면 h1 아래 한 단계', () => {
+    expect(disclosure).toMatch(/<h2>\s*<button/)
+    expect(disclosure).not.toContain('<h3')
   })
 
-  /* 접기 안의 구역은 접기보다 한 단계 아래다 — 같은 레벨이면 포함 관계가 뒤집힌다 */
-  it('접기 안 AiPlanOptionsSection 제목이 h4 다', () => {
-    expect(optionsSection).toContain('<h4')
-    expect(optionsSection).not.toContain('<h3')
+  it('접기 안의 꼭 넣을 장소 묶음은 보이는 이름을 가진 group 이다', () => {
+    expect(optionsSection).toContain('role="group" aria-labelledby="pinned-places-label"')
+    expect(optionsSection).toContain('id="pinned-places-label"')
   })
 
-  /* 자기 면·테두리를 갖지 않는다 — 카드 안에 카드를 넣으면 층 채널이 깨진다 (§0) */
   it('자기 카드·면·테두리를 그리지 않는다', () => {
     expect(disclosure).not.toMatch(/<Surface[\s/>]/)
     expect(disclosure).not.toContain('rounded-lg')
@@ -225,120 +155,78 @@ describe('피커 시트 — 2a 프리미티브의 마지막 사용처였다 (#47
   워크 비용만 남아서 걷었다.
 */
 
-describe('/ai-plans/jobs/[jobId] — 페이지는 바닥만 깐다 (#473)', () => {
-  it('Canvas 를 쓰고 카드·폭을 뷰에 맡긴다', () => {
-    expect(jobPage).toContain("import { Canvas } from '@/components/surface'")
-    expect(jobPage).toContain('<Canvas as="main" id="main-content">')
-    expect(jobPage).not.toContain('<SurfaceStack')
-    expect(jobPage).not.toMatch(/<Surface[\s/>]/)
+describe('/ai-plans/jobs/[jobId] — 화면 틀은 뷰가 갖는다', () => {
+  it('페이지는 틀을 그리지 않고 뷰에 맡긴다', () => {
+    expect(jobPage).not.toContain('<main')
+    expect(jobPage).not.toContain('<Canvas')
+    expect(jobPage).not.toContain('<h1')
+    expect(jobPage).toContain('<AiPlanJobView')
   })
 
-  it('페이지가 폭·여백을 직접 잡지 않는다', () => {
-    expect(jobPage).not.toContain('max-w-screen-md')
-    expect(jobPage).not.toMatch(/<Canvas[^>]*\bp[xy]?-\d/)
-  })
-
-  /* 폴링 화면이라 서버 프리페치를 하지 않는다는 규약은 표면 전환으로 바뀌지 않는다 */
+  /* 폴링 화면이라 서버 프리페치를 하지 않는다 */
   it('서버 프리페치를 하지 않는다', () => {
     expect(jobPage).not.toContain('HydrationBoundary')
     expect(jobPage).not.toContain('getServerQueryClient')
   })
-})
 
-describe('/ai-plans/jobs/[jobId] — 여섯 상태가 한 카드에 든다 (#473)', () => {
-  /*
-    404 · 조회 오류 · 대기 · 작업 실패 · 취소 · 빈 초안. 완료만 `bare` 로 빠진다
-    (초안 개요·일자 카드를 스스로 그리고 담기 패널은 카드 밖 L0 이다).
-
-    완료는 셋이다 — 이미 담음(#1041) · 조건 상실 · 담기.
-  */
-  it('여섯 상태가 껍데기를 거치고 완료 셋만 bare 다', () => {
-    // 대기는 카드 없는 흰 한 면이다(`plain`, #1401) — 껍데기(h1)는 그대로 거친다
-    expect(jobView.match(/<AiPlanJobShell>/g)).toHaveLength(5)
-    expect(jobView.match(/<AiPlanJobShell plain>/g)).toHaveLength(1)
-    expect(jobView.match(/<AiPlanJobShell bare>/g)).toHaveLength(3)
-  })
-
-  /*
-    #1401 — 대기만 흰 한 면. 바닥은 서버 페이지의 `Canvas` 라 표식을 달고 CSS 가 칠한다(DESIGN.md §0 예외).
-    `plain` 이 진행 갈래에만 있어야 한다 — 실패 · 취소까지 번지면 회색 바닥 규칙이 조용히 무너진다.
-  */
-  it('plain 은 진행 대기 갈래 하나이고 표식이 바닥 규칙과 이어진다', () => {
-    const wait = jobView.slice(jobView.indexOf('if (job === null || polling)'))
-    expect(wait.indexOf('<AiPlanJobShell plain>')).toBeLessThan(wait.indexOf('<AiPlanProgress'))
-    expect(jobView).toContain("plain && 'ai-plan-wait'")
-    expect(code('app/globals.css')).toMatch(
-      /\.page-canvas:has\(\.ai-plan-wait\)\s*\{\s*background-color:\s*var\(--bg\);/,
-    )
-  })
-
-  /*
-    **`h1` 이 껍데기에 있다** (#451 판단). 상태마다 그리면 하나를 빠뜨렸을 때 문서의
-    최상위 제목이 진행 표시의 `h2` 가 되어, 스크린리더 사용자가 무슨 화면인지 알 수 없다.
-  */
-  it('h1 이 껍데기에 한 번 있고 모든 상태가 그것을 공유한다', () => {
-    expect(jobView.match(/<h1\b/g)).toHaveLength(1)
-    expect(jobView).toContain('{messages.aiPlan.jobTitle}')
-  })
-
-  /* 머리는 카드가 아니다 (§0 판정) — 인셋만 카드 안 글줄과 같은 축이다 */
-  it('머리가 카드 밖이고 인셋만 카드 축이다', () => {
+  it('장면 화면의 껍데기가 돌아가기를 갖는다', () => {
     expect(jobView).toMatch(
-      /<header className=\{cn\('pt-4 pb-4 md:pt-0 md:pb-0', INSET_CLASS\.card/,
+      /function AiPlanJobShell[\s\S]*?<PageShell>\s*<PageBack back=\{\{ label: messages\.plan\.backToList, href: '\/plans' \}\}/,
     )
   })
 
-  /* 머리가 이름을 이미 그리므로 카드는 `aria-label` 만 갖는다 */
-  it('본문 카드는 aria-label 만 갖는다', () => {
-    expect(jobView).toMatch(/<Surface aria-label=\{messages\.aiPlan\.jobTitle\}>/)
-    expect(jobView.match(/<Surface[\s/>]/g)).toHaveLength(1)
+  it('장면(진행 · 실패 · 그만둠 · 조회 오류)의 h1 은 AiPlanStage 하나가 갖는다', () => {
+    expect(jobFrame.match(/<h1\b/g)).toHaveLength(1)
+    expect(jobView).not.toContain('<h1')
+    for (const file of ['progress', 'failed', 'canceled', 'job-error']) {
+      expect(code(`src/features/ai-plan/ai-plan-${file}.tsx`)).toContain('<AiPlanStage')
+    }
   })
 
-  it('카드 안 상태 컴포넌트가 전부 inset="card" 를 받는다', () => {
-    // 404 · 빈 초안 · 조건 상실 셋이 EmptyState, 조회 오류가 ErrorState 다
-    expect(jobView.match(/<EmptyState\s+inset="card"/g)).toHaveLength(3)
-    expect(jobView.match(/<ErrorState\s+inset="card"/g)).toHaveLength(1)
-    expect(jobView).toMatch(/<AiPlanProgress\s+inset="card"/)
-    expect(jobView).toContain('inset="card"')
-    expect(jobView).not.toContain('inset="main"')
+  /*
+    `AiPlanJobShell` 은 h1 을 그리지 않는다. 거기 서는 빈 · 없음 상태는 스스로 h1 이어야
+    한다 — 아니면 화면에 최상위 제목이 없다.
+  */
+  it('껍데기 안의 EmptyState 는 전부 h1 이다', () => {
+    const shells = [...jobView.matchAll(/<AiPlanJobShell>([\s\S]*?)<\/AiPlanJobShell>/g)].map(
+      (match) => match[1] ?? '',
+    )
+    const states = shells.flatMap((shell) => openingTags(shell, /<EmptyState\b/g))
+
+    expect(states).toHaveLength(2)
+    for (const tag of states) expect(tag).toContain('headingLevel={1}')
+  })
+
+  it('초안이 있는 화면은 PageHead 가 h1 · 돌아가기를 갖는다', () => {
+    expect(jobView).toMatch(/function DraftLayout[\s\S]*?<PageHead\s+back=/)
+    expect(jobView.match(/<DraftLayout\b/g)).toHaveLength(3)
   })
 })
 
-describe('완료 — 담기 패널은 카드 밖 L0 다 (#473)', () => {
-  /*
-    **`AiPlanDraftPreview` 의 `footer` prop 을 걷었다.** 미리보기가 카드 여럿이 되면서
-    액션을 자기 아래에 그릴 자리가 사라졌다 — 배치는 담는 쪽이 갖는다 (#464 가 `PetForm`
-    의 `footer` 를 걷은 것과 같은 이동).
-  */
-  it('미리보기가 footer 를 받지 않는다', () => {
+describe('완료 — 일자와 담기 (#473)', () => {
+  it('미리보기가 footer 를 받지 않는다 — 담기 패널은 옆 열이 갖는다', () => {
     expect(code('src/features/ai-plan/ai-plan-draft-preview.tsx')).not.toContain('footer')
     expect(jobView).not.toContain('footer=')
+    expect(jobView).toMatch(/side=\{\s*<AiPlanCommitPanel/)
+    expect(jobView).toMatch(/side=\{\s*<AiPlanCommittedPanel/)
   })
 
-  /* 래퍼로 묶으면 카드 사이 간격을 스택이 주지 못한다 (#451 과 같은 이유) */
-  it('미리보기 · 담기 패널 · 확인 모달이 스택의 직접 자식이다', () => {
-    const bareBlock = jobView.slice(jobView.lastIndexOf('<AiPlanJobShell bare>'))
-
-    expect(bareBlock).toContain('<AiPlanDraftPreview')
-    expect(bareBlock).toContain('<AiPlanCommitPanel')
-    expect(bareBlock).toContain('<ConfirmModal')
+  it('담기 화면에 모바일 하단 바와 버리기 확인 모달이 함께 선다', () => {
+    expect(jobView).toContain('bar={<AiPlanCommitBar submitting={form.isSubmitting} />}')
+    expect(jobView).toContain('<ConfirmModal')
   })
 
-  /* 이미 담은 작업(#1041)도 담기 패널이 서던 자리에 같은 배치로 선다 */
-  it('이미 담은 패널도 미리보기와 나란히 스택의 직접 자식이다', () => {
-    const bareBlock = jobView.slice(
-      jobView.indexOf('<AiPlanJobShell bare>'),
-      jobView.indexOf('</AiPlanJobShell>', jobView.indexOf('<AiPlanJobShell bare>')),
+  it('저장된 요청이 있을 때만 다시 만들기를 주고, 같은 조건으로 바로 만든다', () => {
+    expect(jobView).toContain('useAiPlanResubmit(stored)')
+    expect(jobView).toContain('onAgain={resubmit}')
+    expect(code('src/features/ai-plan/use-ai-plan-resubmit.ts')).toContain(
+      'resubmit: snapshot === null ? null',
     )
-
-    expect(bareBlock).toContain('<AiPlanDraftPreview')
-    expect(bareBlock).toContain('<AiPlanCommittedPanel')
   })
 
   /*
-    **이미 담은 작업 판정은 조건 판정보다 앞이다** (#1041). 담을 때 조건 보관본
-    (sessionStorage)을 지우므로, 순서가 뒤집히면 담은 작업을 다시 연 사람이 "조건을 다시
-    알려 주세요" 로 빠진다 — 이미 일정이 된 초안에는 조건이 필요 없다.
+    **이미 담은 작업 판정은 조건 판정보다 앞이다** (#1041). 담을 때 조건 보관본을 지우므로,
+    순서가 뒤집히면 담은 작업을 다시 연 사람이 "조건을 다시 알려 주세요" 로 빠진다.
   */
   it('이미 담은 작업 판정이 조건 판정보다 앞이다', () => {
     const committed = jobView.indexOf('committedPlanIdOf(job)')
@@ -349,49 +237,14 @@ describe('완료 — 담기 패널은 카드 밖 L0 다 (#473)', () => {
     expect(committed).toBeLessThan(snapshotGate)
   })
 
-  /*
-    **액션이라 카드가 아니다** (§0 판정에서 "액션 바" 가 빠진다). 위 구분선도 걷는다 —
-    3a 에서는 카드 사이 틈으로 비치는 L0 이 그 일을 하고, 선을 남기면 마지막 일자 카드의
-    테두리와 나란히 두 줄로 읽힌다.
-  */
-  it('담기 패널이 카드도 구분선도 갖지 않고 인셋만 카드 축이다', () => {
-    expect(commitPanel).not.toMatch(/<Surface[\s/>]/)
-    expect(commitPanel).not.toContain('border-t')
-    expect(commitPanel).not.toContain('md:px-10')
-    expect(commitPanel).toContain("cn('flex flex-col gap-4 pb-4 md:pb-0', INSET_CLASS.card)")
-  })
+  /* 담기 패널이 서지 않는 갈래에서도 초안은 보인다 — 확인 안내가 함께 있어야 한다 (#1270) */
+  it('조건을 잃은 초안에도 방문 전 확인을 말한다', () => {
+    const lost = jobView.slice(
+      jobView.indexOf('if (snapshot === null)'),
+      jobView.indexOf('<AiPlanCommitContainer'),
+    )
 
-  /* 초안 항목은 카드 안 L2 다 — 구분선은 `SurfaceList` 가 항목 사이에만 긋는다 */
-  it('초안 항목 행이 자기 구분선·페이지 인셋을 갖지 않는다', () => {
-    expect(itemRow).toContain('INSET_CLASS.card')
-    expect(itemRow).not.toContain('md:px-10')
-    /*
-      **낱말 경계로 본다** (#1127). 썸네일 순번 칩의 `border-border-strong` 이 부분 문자열로
-      `border-b` 를 품는다 — 그것은 칩의 테두리 색이지 행 구분선이 아니다.
-    */
-    expect(itemRow).not.toMatch(/\bborder-b\b/)
-  })
-})
-
-describe('AiPlanCanceled 의 inset 파라미터화 (#473)', () => {
-  /*
-    `AiPlanProgress` · `AiPlanFailed` 가 이미 가진 모양을 그대로 베낀다.
-    **기본값은 형제 둘과 같은 `main` 이다** — 세 표시의 계약을 한 값으로 맞춰 둔다.
-  */
-  /*
-    **인셋을 바르는 자리가 골격으로 옮겼다** (#710). 셋이 `AiPlanJobFrame` 을 공유하면서
-    `INSET_CLASS[inset]` 은 `AiPlanJobBlock` 한 곳에만 있다 — 계약(`inset` 을 받아 그대로
-    내려보낸다)은 그대로라 단언하는 대상만 바꾼다.
-  */
-  it('inset prop 을 받고 기본값이 main 이다', () => {
-    expect(canceled).toContain('inset?: Inset')
-    expect(canceled).toContain("inset = 'main'")
-    expect(canceled).toContain('inset={inset}')
-    expect(code('src/features/ai-plan/ai-plan-job-frame.tsx')).toContain('INSET_CLASS[inset]')
-  })
-
-  it('하드코딩 인셋이 남아 있지 않다', () => {
-    expect(canceled).not.toContain('md:px-10')
+    expect(lost).toContain('messages.aiPlan.previewVerifyNotice')
   })
 })
 

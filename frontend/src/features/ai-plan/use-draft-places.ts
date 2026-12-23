@@ -109,7 +109,7 @@ export function useDraftPlaces(draft: AiPlanDraft | null) {
         `addr2` 는 상세 주소라 목록 행에는 붙이지 않는다 — 한 줄이 길어진다.
         실내 낱말은 `indoor` 가 null 이면 빠진다 — "야외" 로 단정하지 않는다 (#112).
       */
-      const meta = placeMetaLine(detail.addr1, detail.indoor)
+      const meta = placeMetaLine(detail.addr1, detail.indoor, null, ', ')
       if (meta !== null) metaLines.set(placeId, meta)
 
       /*

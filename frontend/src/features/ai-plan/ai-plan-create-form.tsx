@@ -4,16 +4,18 @@ import { useEffect, useRef, useState } from 'react'
 
 import { AmountInput } from '@/components/amount-input'
 import { Button } from '@/components/button'
-import { CheckboxGroup } from '@/components/checkbox-group'
 import { Chip, ChipGroup } from '@/components/chip'
 import { DateField } from '@/components/date-field'
 import { Field } from '@/components/field'
 import { FormAlert } from '@/components/form-alert'
-import { InfoTip } from '@/components/info-tip'
+import { ChevronRightIcon } from '@/components/icons'
+import { Modal } from '@/components/modal'
 import { Textarea } from '@/components/textarea'
 import { AiPlanDetailsDisclosure } from '@/features/ai-plan/ai-plan-details-disclosure'
 import { AiPlanOptionsSection } from '@/features/ai-plan/ai-plan-options-section'
+import { SparkIcon } from '@/features/favorite/spark-icon'
 import { SIGUNGU_CODES, SIGUNGU_LABEL } from '@/features/place/filter-labels'
+import { PetTiles } from '@/features/plan/plan-pet-tiles'
 import { BUDGET_PRESETS_MANWON } from '@/lib/ai-plan/budget'
 import { type DetailsInput, detailsSummary, hasAnyDetail } from '@/lib/ai-plan/details'
 import { periodSummaryText } from '@/lib/ai-plan/period-label'
@@ -21,7 +23,6 @@ import { regionHintFromNote } from '@/lib/ai-plan/region-hint'
 import type { FormErrors } from '@/lib/form/field-errors'
 import { focusFirstError, hasFieldErrors } from '@/lib/form/focus-first-error'
 import { messages } from '@/lib/messages'
-import { describePet } from '@/lib/pet/describe'
 import type { AiPlanFormValues } from '@/types/ai-plan'
 import type { Pet } from '@/types/pet'
 
@@ -230,7 +231,7 @@ export function AiPlanCreateForm({
         지웠다: "필수 vs 선택" 이 접기라는 구조로 이미 드러나므로 라벨이 같은 말을 한 번
         더 하는 셈이 된다.
       */}
-      <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-2">
         {/*
           두 날짜는 한 줄에 나란히 — 기간은 하나의 값이다.
 
@@ -247,13 +248,13 @@ export function AiPlanCreateForm({
         **종료일이 비어 있을 때만 연다.** 이미 잡은 일정의 시작일만 하루 미루는 것은 흔한
         조작인데, 그때도 달력이 튀어나오면 참견이 된다.
       */}
-        <div className="flex flex-col gap-5 sm:flex-row sm:gap-4">
+        <div className="grid grid-cols-2 items-start gap-2">
           <Field
             id="startDate"
             label={messages.aiPlan.fieldStartDate}
             required
             error={errors.fields.startDate}
-            className="flex-1"
+            className="min-w-0"
           >
             <DateField
               id="startDate"
@@ -303,7 +304,7 @@ export function AiPlanCreateForm({
             label={messages.aiPlan.fieldEndDate}
             required
             error={errors.fields.endDate}
-            className="flex-1"
+            className="min-w-0"
           >
             <DateField
               id="endDate"
@@ -332,7 +333,7 @@ export function AiPlanCreateForm({
         </div>
 
         {totalDays !== null && (
-          <p className="text-caption text-fg-muted tabular-nums">
+          <p className="text-body-2 text-fg-muted tabular-nums">
             {/* `N박 M일` · 당일치기 (#1431) — 일수만 주면 숙박이 몇 번인지 다시 세야 한다 */}
             {periodSummaryText(totalDays)}
           </p>
@@ -344,25 +345,24 @@ export function AiPlanCreateForm({
         반려견 행마다 `describePet` 이 이미 크기·민감도를 적는데 그 아래에서 "크기·민감도가
         반영돼요" 를 한 번 더 말했다 — 행동을 바꾸지 않는 설명이라 원할 때 여는 채널로 옮긴다.
       */}
-      <CheckboxGroup
+      <PetTiles
         id="petIds"
         label={messages.aiPlan.fieldPet}
-        required
-        /* 라벨 바로 뒤라 열의 왼쪽이다 — 기본(왼쪽으로 펴기)이면 768 에서 화면 밖으로 나간다 */
-        trailing={
-          <InfoTip label={messages.aiPlan.fieldPetHintLabel} align="start">
-            {messages.aiPlan.fieldPetHint}
-          </InfoTip>
+        type="checkbox"
+        pets={pets}
+        selectedIds={values.petIds}
+        onSelect={(petId) =>
+          onValueChange(
+            'petIds',
+            values.petIds.includes(petId)
+              ? values.petIds.filter((selected) => selected !== petId)
+              : [...values.petIds, petId],
+          )
         }
-        options={pets.map((pet) => ({
-          value: pet.petId,
-          label: pet.name,
-          description: describePet(pet),
-        }))}
-        values={values.petIds}
-        onValuesChange={(petIds) => onValueChange('petIds', petIds)}
         error={errors.fields.petIds}
-      />
+      >
+        <PetUsageHint />
+      </PetTiles>
 
       {/*
         자유 입력은 **접기 밖에 남는다.** 기본값이 없고 결과 품질에 가장 크게 기여하는
@@ -371,12 +371,7 @@ export function AiPlanCreateForm({
         다만 **필수 둘보다는 뒤다.** 맨 위에 두면 빈 칸이 화면을 열어 "뭘 써야 하지" 에서
         막힌다 (아트보드 01 주석) — 기간·반려견을 먼저 답하고 나면 쓸 말이 생긴다.
       */}
-      <Field
-        id="requestNote"
-        label={messages.aiPlan.fieldNote}
-        hint={messages.aiPlan.fieldNoteHint}
-        error={errors.fields.requestNote}
-      >
+      <Field id="requestNote" label={messages.aiPlan.fieldNote} error={errors.fields.requestNote}>
         <Textarea
           id="requestNote"
           rows={3}
@@ -393,7 +388,7 @@ export function AiPlanCreateForm({
           **메모 바로 아래다** — 낱말을 적은 자리에서 묻는다. 고르면 접기를 펼쳐 바뀐 `지역` 칩을
           보여 준다. 지역 칩이 접기 안에 있어 메모와 연결되지 않았던 것이 #1381 의 원인이다.
         */
-        <div className="bg-band -mt-2 flex flex-col gap-2 rounded-md px-3 py-3">
+        <div className="bg-band -mt-2 flex flex-col gap-2 rounded-md px-4 py-4">
           {/* 문장 한 줄 · 버튼 한 줄 — 375 에서 버튼 하나만 다음 줄로 떨어지지 않게 둘을 묶는다 */}
           <p role="status" className="text-body-2 text-fg break-keep">
             {messages.aiPlan.regionSuggest.replace(
@@ -403,7 +398,7 @@ export function AiPlanCreateForm({
           </p>
           <div className="flex flex-wrap gap-2">
             <Button
-              variant="secondary"
+              variant="outline"
               size="sm"
               onClick={() => {
                 onValueChange('sigunguCode', regionSuggestion)
@@ -458,7 +453,7 @@ export function AiPlanCreateForm({
             접기를 펼쳤을 때 무엇을 고르는 칩인지 알 수 없다.
             `CheckboxGroup` 의 `legend` 와 같은 값이다.
           */}
-          <legend className="text-body-2 text-fg mb-1 font-medium">
+          <legend className="text-body-2 text-fg mb-1 font-semibold">
             {messages.aiPlan.fieldRegion}
           </legend>
 
@@ -553,14 +548,17 @@ export function AiPlanCreateForm({
               */}
               <AmountInput
                 id="budgetManwon"
+                placeholder={messages.aiPlan.fieldBudgetPlaceholder}
                 value={values.budgetManwon}
                 onValueChange={(budgetManwon) => onValueChange('budgetManwon', budgetManwon)}
                 invalid={errors.fields.budgetManwon !== undefined}
                 className="flex-1"
               />
-              <span className="text-body-2 text-fg-muted shrink-0">
-                {messages.aiPlan.fieldBudgetUnit}
-              </span>
+              {values.budgetManwon !== '' && (
+                <span className="text-body-2 text-fg-muted shrink-0">
+                  {messages.aiPlan.fieldBudgetUnit}
+                </span>
+              )}
             </div>
           </div>
         </Field>
@@ -590,13 +588,48 @@ export function AiPlanCreateForm({
       {/* 상한 2차 방어가 걸렸을 때만 나온다 — 시트가 이미 막는다 */}
       <FormAlert message={errors.fields.pinnedPlaces ?? null} />
 
-      <div className="flex flex-col gap-2">
-        <Button type="submit" size="lg" loading={submitting}>
+      <div className="mt-2 flex flex-col gap-2 text-center">
+        <Button
+          type="submit"
+          size="lg"
+          loading={submitting}
+          leading={<SparkIcon size={20} />}
+          className="w-full"
+        >
           {messages.aiPlan.createSubmit}
         </Button>
-        {/* 소요 시간과 저장 시점을 미리 말한다 — 기대를 맞춰 두면 대기 화면이 불안하지 않다 */}
         <p className="text-caption text-fg-muted">{messages.aiPlan.createSubmitHint}</p>
       </div>
     </form>
+  )
+}
+
+/** 반려견 정보를 어디에 쓰는지. 한 줄은 늘 보이고, 자세한 설명은 눌러서 본다 */
+function PetUsageHint() {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="mt-1.5 flex flex-col items-start">
+      <p className="text-caption text-fg-muted break-keep">{messages.aiPlan.fieldPetHint}</p>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+        className="text-body-2 text-fg focus-visible:ring-brand-500 inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-md font-semibold focus-visible:ring-2 focus-visible:outline-none"
+      >
+        {messages.aiPlan.fieldPetHintLabel}
+        <ChevronRightIcon size={16} aria-hidden />
+      </button>
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        title={messages.aiPlan.fieldPetHintLabel}
+        description={messages.aiPlan.fieldPetUsage}
+        footer={
+          <Button size="lg" onClick={() => setOpen(false)}>
+            {messages.aiPlan.fieldPetUsageConfirm}
+          </Button>
+        }
+      />
+    </div>
   )
 }

@@ -8,8 +8,6 @@ import { useQueryClient } from '@tanstack/react-query'
 import { ButtonLink } from '@/components/button'
 import { ConfirmModal } from '@/components/confirm-modal'
 import { EmptyState } from '@/components/empty-state'
-import { ErrorState } from '@/components/error-state'
-import { Surface, SurfaceStack } from '@/components/surface'
 import { AiPlanCanceled } from '@/features/ai-plan/ai-plan-canceled'
 import { AiPlanCommitBar } from '@/features/ai-plan/ai-plan-commit-bar'
 import {
@@ -19,6 +17,7 @@ import {
 } from '@/features/ai-plan/ai-plan-commit-panel'
 import { AiPlanDraftPreview } from '@/features/ai-plan/ai-plan-draft-preview'
 import { AiPlanFailed } from '@/features/ai-plan/ai-plan-failed'
+import { AiPlanJobError } from '@/features/ai-plan/ai-plan-job-error'
 import { AiPlanProgress } from '@/features/ai-plan/ai-plan-progress'
 import { aiPlanKeys } from '@/features/ai-plan/queries'
 import { aiPlanCommitSchema } from '@/features/ai-plan/schemas'
@@ -27,10 +26,12 @@ import { useAiPlanResubmit } from '@/features/ai-plan/use-ai-plan-resubmit'
 import { useDraftPlaces } from '@/features/ai-plan/use-draft-places'
 import { usePetList } from '@/features/pet/use-pet-list'
 import { SIGUNGU_LABEL } from '@/features/place/filter-labels'
+import { PageBack, PageHead, PageShell } from '@/features/plan/page-shell'
 import { planKeys } from '@/features/plan/queries'
 import { formatBudget } from '@/lib/ai-plan/budget'
 import { toAiPlanCommitErrors } from '@/lib/ai-plan/commit-error'
 import { requestNoteOf, snapshotFromConditions } from '@/lib/ai-plan/conditions'
+import { draftLead, tripDates } from '@/lib/ai-plan/draft-lead'
 import { defaultPlanTitle } from '@/lib/ai-plan/draft-title'
 import { draftToPlanPayload } from '@/lib/ai-plan/draft-to-plan'
 import {
@@ -48,9 +49,7 @@ import { focusSubmitFailure } from '@/lib/form/submit-failure-focus'
 import { useForm } from '@/lib/form/use-form'
 import type { LatLng } from '@/lib/geo/coord'
 import { messages } from '@/lib/messages'
-import { formatPlanDateRange, totalDaysBetween } from '@/lib/plan/date'
-import { INSET_CLASS } from '@/lib/ui/inset'
-import { cn } from '@/lib/utils/cn'
+import { totalDaysBetween } from '@/lib/plan/date'
 import type { AiPlanDraft, AiPlanRequestSnapshot } from '@/types/ai-plan'
 import type { PlanDetail } from '@/types/plan'
 
@@ -161,9 +160,10 @@ export function AiPlanJobView({ jobId, authed }: { jobId: string; authed: boolea
     if (status === 404) {
       return (
         <AiPlanJobShell>
-          {/* 카드 안이라 인셋이 `card`(16/20)다 — 페이지 값 40 을 쓰면 내용이 두 번 밀린다 */}
           <EmptyState
-            inset="card"
+            inset="main"
+            headingLevel={1}
+            character="sitLookup"
             title={messages.aiPlan.jobNotFoundTitle}
             description={messages.aiPlan.jobNotFoundDescription}
             action={
@@ -176,12 +176,7 @@ export function AiPlanJobView({ jobId, authed }: { jobId: string; authed: boolea
 
     return (
       <AiPlanJobShell>
-        <ErrorState
-          inset="card"
-          title={messages.aiPlan.jobErrorTitle}
-          description={messages.aiPlan.jobErrorDescription}
-          onRetry={() => void query.refetch()}
-        />
+        <AiPlanJobError onRetry={() => void query.refetch()} />
       </AiPlanJobShell>
     )
   }
@@ -240,10 +235,9 @@ export function AiPlanJobView({ jobId, authed }: { jobId: string; authed: boolea
 
   if (job === null || polling) {
     return (
-      /* 흰 한 면 — 회색 바닥 · 카드 테두리 없이 진행 표시만 (#1401 · DESIGN.md §0) */
-      <AiPlanJobShell plain>
+      /* 진행 표시만 둔다 (#1401 · DESIGN.md §0) */
+      <AiPlanJobShell>
         <AiPlanProgress
-          inset="card"
           status={job?.status ?? null}
           step={job?.step ?? null}
           stepProgress={jobStepProgress(job)}
@@ -277,7 +271,8 @@ export function AiPlanJobView({ jobId, authed }: { jobId: string; authed: boolea
     return (
       <AiPlanJobShell>
         <EmptyState
-          inset="card"
+          headingLevel={1}
+          character="sitLookup"
           title={messages.aiPlan.emptyDraftTitle}
           description={messages.aiPlan.emptyDraftDescription}
           action={<ButtonLink href="/ai-plans/new">{messages.aiPlan.jobNotFoundAction}</ButtonLink>}
@@ -299,39 +294,31 @@ export function AiPlanJobView({ jobId, authed }: { jobId: string; authed: boolea
   */
   const committedPlanId = committedPlanIdOf(job)
   if (committedPlanId !== null) {
-    const totalDays =
-      snapshot === null ? null : totalDaysBetween(snapshot.startDate, snapshot.endDate)
-
     return (
-      <AiPlanJobShell bare>
-        <AiPlanDraftPreview
-          draft={draft}
-          /*
-            **담은 일정의 제목을 모른다** — 잡 조회에는 아이디만 온다. 담을 때와 같은 기본
-            제목을 쓰고, 조건조차 없으면 `미리보기` 로 둔다. 고친 제목은 담은 일정에 있다.
-          */
-          title={
-            snapshot === null
-              ? messages.aiPlan.previewTitle
-              : defaultPlanTitle(petNamesLabel(snapshot.pets), totalDays ?? draft.days.length)
-          }
-          startDate={snapshot?.startDate ?? ''}
-          endDate={snapshot?.endDate ?? ''}
-          budget={snapshot?.budget ?? null}
-          totalDays={totalDays}
-          metaLines={metaLines}
-          coords={coords}
-          thumbnails={thumbnails}
-          delistedPlaceIds={delistedPlaceIds}
-          excludedPlaceIds={EMPTY_SET}
-          committed
-        />
-
-        <AiPlanCommittedPanel
-          planId={committedPlanId}
-          againHref={`/ai-plans/new?from=${encodeURIComponent(jobId)}`}
-        />
-      </AiPlanJobShell>
+      <DraftLayout
+        title={messages.aiPlan.previewCommitted}
+        lead={draftLead(snapshot, { committed: true })}
+        preview={
+          <AiPlanDraftPreview
+            draft={draft}
+            totalDays={
+              snapshot === null ? null : totalDaysBetween(snapshot.startDate, snapshot.endDate)
+            }
+            metaLines={metaLines}
+            coords={coords}
+            thumbnails={thumbnails}
+            delistedPlaceIds={delistedPlaceIds}
+            excludedPlaceIds={EMPTY_SET}
+            committed
+          />
+        }
+        side={
+          <AiPlanCommittedPanel
+            planId={committedPlanId}
+            againHref={`/ai-plans/new?from=${encodeURIComponent(jobId)}`}
+          />
+        }
+      />
     )
   }
 
@@ -341,118 +328,94 @@ export function AiPlanJobView({ jobId, authed }: { jobId: string; authed: boolea
       말한다 — 다른 기기에서 같은 URL 을 열면 실제로 이 상태가 된다.
     */
     return (
-      <AiPlanJobShell bare>
-        <AiPlanDraftPreview
-          draft={draft}
-          title={messages.aiPlan.previewTitle}
-          startDate=""
-          endDate=""
-          budget={null}
-          totalDays={null}
-          metaLines={metaLines}
-          coords={coords}
-          thumbnails={thumbnails}
-          delistedPlaceIds={delistedPlaceIds}
-          excludedPlaceIds={EMPTY_SET}
-          committed={false}
-        />
-
-        {/*
-          **담기 패널이 서던 자리다.** 카드 밖 L0 이고 인셋만 카드 안 글줄과 같은 축이라
-          위 카드의 첫 글자와 세로선이 맞는다 (`PlanDayRegenerateConfirm` 과 같은 처리).
-          카드로 만들지 않는다 — 이 자리는 액션 슬롯이고, 여기 오는 것은 "왜 담을 수
-          없는가" 한 줄이라 §0 판정 3문의 ③(담는 항목이 둘 이상)을 통과하지 못한다.
-        */}
-        <EmptyState
-          inset="card"
-          title={messages.aiPlan.conditionLostTitle}
-          description={messages.aiPlan.conditionLostDescription}
-          action={
-            <ButtonLink href="/ai-plans/new">{messages.aiPlan.conditionLostAction}</ButtonLink>
-          }
-        />
-      </AiPlanJobShell>
+      <DraftLayout
+        title={messages.aiPlan.reasonsTitle}
+        lead={draftLead(null, { committed: false })}
+        preview={
+          <AiPlanDraftPreview
+            draft={draft}
+            totalDays={null}
+            metaLines={metaLines}
+            coords={coords}
+            thumbnails={thumbnails}
+            delistedPlaceIds={delistedPlaceIds}
+            excludedPlaceIds={EMPTY_SET}
+            committed={false}
+          />
+        }
+        side={
+          <div className="flex flex-col gap-4">
+            <EmptyState
+              flush
+              title={messages.aiPlan.conditionLostTitle}
+              description={messages.aiPlan.conditionLostDescription}
+              action={
+                <ButtonLink href="/ai-plans/new">{messages.aiPlan.conditionLostAction}</ButtonLink>
+              }
+            />
+            <p className="bg-band text-body-2 text-fg rounded-md px-4 py-4 break-keep">
+              {messages.aiPlan.previewVerifyNotice}
+            </p>
+          </div>
+        }
+      />
     )
   }
 
   return (
-    <AiPlanJobShell bare>
-      <AiPlanCommitContainer
-        jobId={jobId}
-        draft={draft}
-        snapshot={snapshot}
-        metaLines={metaLines}
-        coords={coords}
-        thumbnails={thumbnails}
-        delistedPlaceIds={delistedPlaceIds}
-      />
-    </AiPlanJobShell>
+    <AiPlanCommitContainer
+      jobId={jobId}
+      draft={draft}
+      snapshot={snapshot}
+      stored={stored}
+      metaLines={metaLines}
+      coords={coords}
+      thumbnails={thumbnails}
+      delistedPlaceIds={delistedPlaceIds}
+    />
   )
 }
 
 const EMPTY_SET: ReadonlySet<string> = new Set()
 
-/**
- * 모든 상태가 공유하는 껍데기 — `h1` + L1 카드 하나 (`DESIGN.md §0`, #473).
- *
- * **여섯 상태 전부에 `h1` 이 있어야 한다.** 없으면 문서의 최상위 제목이 진행 표시의 `h2`
- * 가 되어 스크린리더 사용자가 무슨 화면인지 알 수 없다 (하루 재생성 #451 과 같은 판단 —
- * 이 화면은 옮기기 전까지 `h1` 이 아예 없었다).
- *
- * **머리는 카드가 아니다** — 페이지 머리(h1)는 §0 의 카드 판정에서 빠진다 (장소 상세
- * #443 · 일정 상세 #447 · 하루 재생성 #451 과 같은 결정). 인셋만 카드 안 글줄과 같은
- * 축으로 둬서 아래 카드의 첫 글자와 세로선이 맞는다.
- *
- * **본문은 카드 하나다.** 404 · 조회 오류 · 대기 · 작업 실패 · 취소 · 빈 초안이 전부 같은
- * 화자("이 작업이 어떻게 되고 있는가")가 이어 말하는 것이라 한 카드에 든다 (§0 "카드
- * 경계는 이야기 단위"). 상태마다 카드를 따로 그리면 하나를 빠뜨렸을 때 카드가 생겼다
- * 사라진다 (#440 판단). 머리가 이름을 이미 그리므로 카드는 `aria-label` 만 갖는다.
- *
- * **대기 상태만 흰 한 면이다** (`plain`, #1401 · DESIGN.md §0). 최대 80초를 기다리는 동안 볼 것은
- * 진행 표시 하나라, 회색 바닥 위 카드 한 장은 테두리 · 면 경계만 더해 화면을 무겁게 했다. 카드를 걷고
- * 바닥까지 흰색으로 둔다 — 바닥은 서버 페이지의 `Canvas` 라 여기서 칠할 수 없어 표식(`ai-plan-wait`)을
- * 달고 `.page-canvas:has(.ai-plan-wait)` 규칙이 칠한다(`app/globals.css`). 지도 아일랜드
- * (`body:has(.map-island)`)와 같은 수법이라 서버 렌더 첫 페인트부터 맞다.
- *
- * **폭은 옮기기 전 값(768) 그대로다.** `/ai-plans/new` 는 폼 규약(#453)을 따라 672 지만,
- * 이 화면은 완료 상태에서 일자 카드가 여럿 서는 목록형이라 좁히면 한 행에 드는 글자가
- * 준다 — 폭을 바꾸는 것은 이 이슈가 요구한 변경이 아니다.
- */
-function AiPlanJobShell({
-  /**
-   * `children` 이 **이미 자기 카드를 그린다** — 껍데기가 다시 감싸지 않는다.
-   *
-   * 완료 상태 하나뿐이다: 초안 개요와 일자마다가 각자 L1 카드이고 담기 패널은 액션이라
-   * 카드가 아니다. 카드 안에 카드를 넣으면 §0 의 "층마다 다른 채널" 이 깨진다.
-   */
-  bare = false,
-  /** 카드 없이 흰 바닥 위에 바로 선다 — 진행 대기 하나뿐이다 (#1401) */
-  plain = false,
-  children,
+/** 뒤로 가기는 모든 상태에 있다. 제목은 상태마다 달라 자식이 그린다 */
+function AiPlanJobShell({ children }: { children: ReactNode }) {
+  return (
+    <PageShell>
+      <PageBack back={{ label: messages.plan.backToList, href: '/plans' }} />
+      {children}
+    </PageShell>
+  )
+}
+
+/** 초안이 있는 화면. 왼쪽이 일자, 오른쪽이 담기다. 1024 미만에서는 담기가 일자 아래로 내려간다 */
+function DraftLayout({
+  title,
+  lead,
+  preview,
+  side,
+  bar,
 }: {
-  bare?: boolean
-  plain?: boolean
-  children: ReactNode
+  title: string
+  lead: string | null
+  preview: ReactNode
+  side: ReactNode
+  /** 화면 아래 행동 줄 (모바일) */
+  bar?: ReactNode
 }) {
   return (
-    <SurfaceStack className={cn('mx-auto w-full max-w-screen-md', plain && 'ai-plan-wait')}>
-      {/* 데스크톱 세로 여백은 `SurfaceStack` 의 `md:p-6` 이 준다 (#451 머리와 같은 값) */}
-      <header className={cn('pt-4 pb-4 md:pt-0 md:pb-0', INSET_CLASS.card)}>
-        {/* 화면 제목과 탭 제목이 같은 키를 쓴다 (R7) */}
-        <h1 className="text-title-1 text-fg lg:text-display font-bold lg:font-extrabold">
-          {messages.aiPlan.jobTitle}
-        </h1>
-      </header>
-
-      {bare ? (
-        children
-      ) : plain ? (
-        // 카드와 같은 이름의 영역 — 면 · 테두리만 걷는다
-        <section aria-label={messages.aiPlan.jobTitle}>{children}</section>
-      ) : (
-        <Surface aria-label={messages.aiPlan.jobTitle}>{children}</Surface>
-      )}
-    </SurfaceStack>
+    <PageShell>
+      <PageHead
+        back={{ label: messages.plan.backToList, href: '/plans' }}
+        title={title}
+        lead={lead}
+      />
+      <div className="mt-6 grid grid-cols-1 gap-11 md:gap-14 lg:mt-8 lg:grid-cols-[1fr_340px] lg:items-start lg:gap-16">
+        <div className="min-w-0">{preview}</div>
+        <div className="min-w-0 px-6 md:px-0">{side}</div>
+      </div>
+      {bar}
+    </PageShell>
   )
 }
 
@@ -518,8 +481,6 @@ function AiPlanFailedContainer({
 
   return (
     <AiPlanFailed
-      // 카드 안이다 — 껍데기가 이미 `Surface` 를 그렸다 (§0)
-      inset="card"
       errorMessage={errorMessage}
       hint={failureHint(errorCode, snapshot, totalDays)}
       conditionSummary={conditionSummary}
@@ -549,8 +510,6 @@ function AiPlanCanceledContainer({
 
   return (
     <AiPlanCanceled
-      // 카드 안이다 — 껍데기가 이미 `Surface` 를 그렸다 (§0)
-      inset="card"
       conditionSummary={conditionSummary}
       onRetry={resubmit}
       retrying={retrying}
@@ -564,6 +523,7 @@ function AiPlanCommitContainer({
   jobId,
   draft,
   snapshot,
+  stored,
   metaLines,
   coords,
   thumbnails,
@@ -572,6 +532,8 @@ function AiPlanCommitContainer({
   jobId: string
   draft: AiPlanDraft
   snapshot: AiPlanRequestSnapshot
+  /** 이 기기에 남은 요청 원본. 서버 조건에는 꼭 넣을 장소가 없어 다시 만들기는 이것으로만 한다 */
+  stored: AiPlanRequestSnapshot | null
   metaLines: ReadonlyMap<string, string>
   coords: ReadonlyMap<string, LatLng>
   thumbnails: ReadonlyMap<string, string | null>
@@ -592,6 +554,7 @@ function AiPlanCommitContainer({
   */
   const [excludedPlaceIds, setExcludedPlaceIds] = useState<ReadonlySet<string>>(EMPTY_SET)
   const [delistedBlocked, setDelistedBlocked] = useState(false)
+  const { resubmit, retrying } = useAiPlanResubmit(stored)
   const [discarding, setDiscarding] = useState(false)
 
   const form = useForm<{ title: string }, PlanDetail>({
@@ -673,60 +636,63 @@ function AiPlanCommitContainer({
     focusSubmitFailure(document.getElementById(AI_PLAN_COMMIT_FORM_ID), form.errors)
   }, [form.submitCount])
 
-  /*
-    **셋을 `SurfaceStack` 의 직접 자식으로 내보낸다** (#473). 예전에는 담기 패널을
-    `AiPlanDraftPreview` 의 `footer` 로 넘겨 미리보기가 남의 것을 자기 아래에 그렸는데,
-    3a 에서는 미리보기가 **카드 여럿**이 되고 담기 패널은 **액션이라 카드가 아니다** —
-    카드 안에 액션을 두면 초안의 마지막 일자 카드에 담기 폼이 딸려 들어간다.
-    **배치 책임을 담는 쪽(여기)이 갖는다**: #464 가 `PetForm` 의 `footer` 를 걷고 삭제
-    영역의 배치를 `PetEditView` 로 옮긴 것과 같은 이동이다.
+  function toggleExcluded(placeId: string): void {
+    setExcludedPlaceIds((prev) => {
+      const next = new Set(prev)
+      if (!next.delete(placeId)) next.add(placeId)
+      return next
+    })
+    setDelistedBlocked(false)
+    form.setErrors(NO_FORM_ERRORS)
+  }
 
-    래퍼(`div`)로 묶지 않는다 — 묶으면 카드 사이 간격을 스택이 주지 못한다 (#451 이
-    비교 두 열을 fragment 로 내보낸 것과 같은 이유).
-  */
   return (
     <>
-      <AiPlanDraftPreview
-        draft={draft}
-        title={form.values.title}
-        startDate={snapshot.startDate}
-        endDate={snapshot.endDate}
-        budget={snapshot.budget}
-        totalDays={totalDays}
-        metaLines={metaLines}
-        coords={coords}
-        thumbnails={thumbnails}
-        delistedPlaceIds={delistedPlaceIds}
-        excludedPlaceIds={excludedPlaceIds}
-        committed={false}
+      <DraftLayout
+        title={messages.aiPlan.reasonsTitle}
+        lead={draftLead(snapshot, { committed: false })}
+        preview={
+          <AiPlanDraftPreview
+            draft={draft}
+            totalDays={totalDays}
+            metaLines={metaLines}
+            coords={coords}
+            thumbnails={thumbnails}
+            delistedPlaceIds={delistedPlaceIds}
+            excludedPlaceIds={excludedPlaceIds}
+            committed={false}
+            onToggleExcluded={toggleExcluded}
+          />
+        }
+        side={
+          <AiPlanCommitPanel
+            title={form.values.title}
+            errors={form.errors}
+            submitting={form.isSubmitting}
+            delistedBlocked={delistedBlocked}
+            hasDelisted={delistedPlaceIds.size > 0}
+            excludedCount={excludedPlaceIds.size}
+            onTitleChange={(title) => form.setValue('title', title)}
+            onSubmit={() => void form.submit()}
+            onExcludeDelisted={() => {
+              setExcludedPlaceIds(new Set(delistedPlaceIds))
+              setDelistedBlocked(false)
+              /*
+                **직전 실패의 서버 문구를 함께 지운다.** 안 지우면 사용자가 이미 조치한
+                오류("일정에 포함된 장소를 찾을 수 없습니다")가 "N개 항목을 빼고 담아요"
+                옆에 남아, 방금 고친 것이 아직 문제인 것처럼 보인다 (실렌더에서 잡았다).
+              */
+              form.setErrors(NO_FORM_ERRORS)
+            }}
+            onResetExcluded={() => setExcludedPlaceIds(EMPTY_SET)}
+            onDiscard={() => setDiscarding(true)}
+            onAgain={resubmit}
+            againPending={retrying}
+            changeHref={`/ai-plans/new?from=${encodeURIComponent(jobId)}`}
+          />
+        }
+        bar={<AiPlanCommitBar submitting={form.isSubmitting} />}
       />
-
-      <AiPlanCommitPanel
-        title={form.values.title}
-        errors={form.errors}
-        submitting={form.isSubmitting}
-        delistedBlocked={delistedBlocked}
-        hasDelisted={delistedPlaceIds.size > 0}
-        excludedCount={excludedPlaceIds.size}
-        onTitleChange={(title) => form.setValue('title', title)}
-        onSubmit={() => void form.submit()}
-        onExcludeDelisted={() => {
-          setExcludedPlaceIds(new Set(delistedPlaceIds))
-          setDelistedBlocked(false)
-          /*
-            **직전 실패의 서버 문구를 함께 지운다.** 안 지우면 사용자가 이미 조치한
-            오류("일정에 포함된 장소를 찾을 수 없습니다")가 "N개 항목을 빼고 담아요"
-            옆에 남아, 방금 고친 것이 아직 문제인 것처럼 보인다 (실렌더에서 잡았다).
-          */
-          form.setErrors(NO_FORM_ERRORS)
-        }}
-        onResetExcluded={() => setExcludedPlaceIds(EMPTY_SET)}
-        onDiscard={() => setDiscarding(true)}
-        againHref={`/ai-plans/new?from=${encodeURIComponent(jobId)}`}
-      />
-
-      {/* 모바일 하단 고정 담기 (#1381) — 스택의 마지막 자식이라 sticky 가 페이지 끝까지 따라온다 */}
-      <AiPlanCommitBar submitting={form.isSubmitting} />
 
       <ConfirmModal
         open={discarding}
@@ -747,14 +713,18 @@ function AiPlanCommitContainer({
 /** 실패 화면이 "그대로 남아 있는 조건" 으로 보여 줄 요약. 조건이 없으면 null */
 function summarize(snapshot: AiPlanRequestSnapshot | null): string | null {
   if (snapshot === null) return null
-
-  const parts = [formatPlanDateRange(snapshot.startDate, snapshot.endDate)]
-
   const names = petNamesLabel(snapshot.pets)
-  if (names !== '') parts.push(names)
-
+  const region =
+    snapshot.sigunguCode === null || snapshot.sigunguCode === undefined
+      ? messages.aiPlan.fieldRegionAll
+      : SIGUNGU_LABEL[snapshot.sigunguCode]
   const budget = formatBudget(snapshot.budget)
-  if (budget !== null) parts.push(budget)
-
-  return parts.join(' · ')
+  return [
+    tripDates(snapshot),
+    names,
+    region,
+    budget === null ? messages.aiPlan.detailsBudgetAny : `${messages.plan.budgetLabel} ${budget}`,
+  ]
+    .filter((part) => part !== undefined && part !== '')
+    .join(', ')
 }

@@ -14,7 +14,7 @@ function render(overrides: Partial<DraftPlaceSummary> = {}) {
   const summary: DraftPlaceSummary = {
     item: aiPlanItem({ title: '협재해수욕장', note: '아침 산책으로 바다 감상해요' }),
     placeId: '212481712381923328',
-    meta: '제주시 한림읍 · 야외',
+    meta: '제주시 한림읍, 야외',
     thumbnail: null,
     startTime: '10:00',
     delisted: false,
@@ -30,7 +30,7 @@ describe('AiPlanDraftPlaceSummary — 장소 요약 시트 본문 (#1432 · 명�
     const html = render()
 
     expect(html).toContain(messages.aiPlan.placeSheetTimeLabel)
-    expect(html).toContain('<time dateTime="10:00">10:00</time>')
+    expect(html).toMatch(/<time dateTime="10:00"[^>]*>10:00<\/time>/)
   })
 
   it('AI 설명을 낸다 — 담으면 항목 메모로 들어가는 문장이다', () => {
@@ -41,7 +41,7 @@ describe('AiPlanDraftPlaceSummary — 장소 요약 시트 본문 (#1432 · 명�
   })
 
   it('보강으로 얻은 주소 줄을 낸다 — 새 조회를 만들지 않는다', () => {
-    expect(render()).toContain('제주시 한림읍 · 야외')
+    expect(render()).toContain('제주시 한림읍, 야외')
   })
 
   it('시각을 모르면(20:00 넘음) 시각 줄이 없다 — 지어내지 않는다', () => {
@@ -57,6 +57,27 @@ describe('AiPlanDraftPlaceSummary — 장소 요약 시트 본문 (#1432 · 명�
 
   it('조회되지 않는 장소는 배지로 지목한다', () => {
     expect(render({ delisted: true })).toContain(messages.aiPlan.itemPlaceDelisted)
+  })
+
+  /* 초안 줄에는 사진이 없다 — 사진은 이 시트가 유일한 자리다 */
+  it('보강으로 얻은 사진을 그린다', () => {
+    const html = render({ thumbnail: 'https://tong.visitkorea.or.kr/cms/resource/01/1.jpg' })
+
+    expect(html).toContain('https%3A%2F%2Ftong.visitkorea.or.kr%2Fcms%2Fresource%2F01%2F1.jpg')
+  })
+
+  it.each([
+    ['사진이 없으면', null],
+    ['보강 중이면', undefined],
+  ])('%s 그림 자리를 만들지 않는다', (_, thumbnail) => {
+    expect(render({ thumbnail })).not.toContain('<img')
+  })
+
+  /* 같은 탭으로 옮기면 고친 제목과 뺀 항목이 사라진다 */
+  it('장소 상세는 새 탭으로 연다', () => {
+    expect(render()).toMatch(
+      /<a href="\/places\/212481712381923328" target="_blank" rel="noopener noreferrer"/,
+    )
   })
 
   it('note 가 null 이면 설명 절을 그리지 않는다 — nullable 이다', () => {

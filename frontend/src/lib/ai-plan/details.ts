@@ -44,7 +44,7 @@ export function detailsSummary({
     parts.push(messages.aiPlan.detailsPinned.replace('{count}', String(pinnedCount)))
   }
 
-  return parts.join(' · ')
+  return parts.join(', ')
 }
 
 /**
