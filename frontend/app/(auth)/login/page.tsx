@@ -1,9 +1,10 @@
+import Link from 'next/link'
 import { redirect } from 'next/navigation'
 
 import type { Metadata } from 'next'
 
-import { AuthBrand } from '@/features/auth/auth-brand'
-import { AuthCardDog } from '@/features/auth/auth-card-dog'
+import { Dog } from '@/components/dog'
+import { ChevronLeftIcon } from '@/components/icons'
 import { LoginMethods } from '@/features/auth/login-form'
 import { LoginReasonNotice } from '@/features/auth/login-reason-notice'
 import { SignupDoneNotice } from '@/features/auth/signup-done-notice'
@@ -36,15 +37,28 @@ export default async function LoginPage({
       `gap-6` — 락업 · 소셜 · "또는" · 폼 · 링크 줄이 서로 다른 덩어리라 폼 안 간격(16)보다
       한 단계 벌린다.
     */
-    <div className="flex flex-col gap-6 pt-12 md:pt-0">
-      <AuthCardDog />
+    <div className="flex flex-col gap-6">
       {/*
         **보이는 "로그인" 제목을 걷는다** (#1283 C4). 락업이 이미 어느 서비스의 무슨 화면인지
         말하고, 그 아래 같은 무게의 "로그인" 이 또 서면 제목이 둘이 된다. 문서 개요에는 남겨
         두어야 하므로 sr-only 다 — 첫 제목이 락업보다 앞에 오게 둔다.
       */}
-      <h1 className="sr-only">{messages.auth.loginTitle}</h1>
-      <AuthBrand tagline={messages.auth.loginTagline} />
+      <div>
+        <div className="-ms-3 flex h-14 items-center md:hidden">
+          <Link
+            href="/"
+            aria-label={messages.auth.backHome}
+            className="focus-visible:ring-brand-500 inline-flex size-11 items-center justify-center rounded-md focus-visible:ring-2 focus-visible:outline-none"
+          >
+            <ChevronLeftIcon size={24} aria-hidden />
+          </Link>
+        </div>
+        <Dog pose="sit" className="-ms-3 mb-2 h-26" />
+        <h1 className="text-display text-fg font-bold tracking-tight">
+          <span className="sr-only">{messages.auth.loginTitle}, </span>
+          {messages.auth.loginTagline}
+        </h1>
+      </div>
       <SignupDoneNotice signedUp={signedUp} />
       {/* 비밀번호 변경·소셜 전용 전환·탈퇴로 세션이 끊긴 경우 그 이유를 알린다 */}
       <ReauthNotice reauth={reauth} />

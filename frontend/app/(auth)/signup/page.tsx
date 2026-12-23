@@ -2,7 +2,6 @@ import { redirect } from 'next/navigation'
 
 import type { Metadata } from 'next'
 
-import { AuthCardDog } from '@/features/auth/auth-card-dog'
 import { LoginReasonNotice } from '@/features/auth/login-reason-notice'
 import { SignupScreen } from '@/features/auth/signup-screen'
 import { readSession } from '@/lib/auth/session'
@@ -33,7 +32,6 @@ export default async function SignupPage({
   */
   return (
     <>
-      <AuthCardDog />
       <SignupScreen
         returnTo={target}
         notice={<LoginReasonNotice returnTo={target} screen="signup" />}

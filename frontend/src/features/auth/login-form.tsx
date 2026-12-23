@@ -419,19 +419,8 @@ export function LoginMethods({
  * 선 둘은 장식이라 `aria-hidden` 이고, 글자만 읽힌다. `role="separator"` 를 달지 않는 것은
  * 스크린리더가 "구분선" 을 한 번 더 읽어 글자와 겹치기 때문이다.
  */
-export function LoginDivider({
-  label = messages.auth.loginDivider,
-}: {
-  /** 회원가입 진입 화면은 아래가 폼이 아니라 버튼 하나라 "또는" 만 쓴다 (#1284) */
-  label?: string
-} = {}) {
-  return (
-    <div className="text-caption text-fg-muted flex items-center gap-3">
-      <span aria-hidden="true" className="bg-border h-px flex-1" />
-      {label}
-      <span aria-hidden="true" className="bg-border h-px flex-1" />
-    </div>
-  )
+export function LoginDivider({ label = messages.auth.loginDivider }: { label?: string } = {}) {
+  return <p className="text-body-2 text-fg-muted">{label}</p>
 }
 
 /**
@@ -449,20 +438,17 @@ export function LoginDivider({
  * 장식이라 `aria-hidden` — 링크 목록에서는 두 링크가 각자 이름으로 읽힌다.
  */
 export function LoginFooterLinks({ returnTo }: { returnTo: string }) {
+  const linkClass =
+    'text-body-2 text-fg focus-visible:ring-brand-500 inline-flex min-h-11 items-center rounded-md font-semibold focus-visible:ring-2 focus-visible:outline-none'
+
   return (
-    <div className="flex flex-col items-center">
-      <p className="text-body-2 text-fg-muted flex items-center justify-center">
-        <Link href="/password/reset" className="inline-flex min-h-11 items-center px-3">
-          {messages.auth.forgotPassword}
-        </Link>
-        <span aria-hidden="true" className="bg-border-strong h-3 w-px" />
-        <Link
-          href={`/signup?returnTo=${encodeURIComponent(returnTo)}`}
-          className="inline-flex min-h-11 items-center px-3"
-        >
-          {messages.auth.toSignup}
-        </Link>
-      </p>
+    <div className="-mt-2 flex flex-wrap items-center gap-x-5">
+      <Link href={`/signup?returnTo=${encodeURIComponent(returnTo)}`} className={linkClass}>
+        {messages.auth.toSignup}
+      </Link>
+      <Link href="/password/reset" className={linkClass}>
+        {messages.auth.forgotPassword}
+      </Link>
       <LoginEmailHelp />
     </div>
   )

@@ -84,10 +84,10 @@ test.describe('포커스 링 (#1084 L5 · 덤)', () => {
     await expect(email).toBeFocused()
     await expect(email).toHaveAttribute('aria-invalid', 'true')
 
-    // --danger-500 #D54040 · --brand-500 #2E9B6B
-    await expect(email).toHaveCSS('border-top-color', 'rgb(213, 64, 64)')
-    await expect(email).toHaveCSS('box-shadow', /rgb\(213, 64, 64\) 0px 0px 0px 1px/)
-    await expect(email).not.toHaveCSS('box-shadow', /rgb\(46, 155, 107\)/)
+    // --danger-500 #BF4A3B · --brand-500 #3D7A62
+    await expect(email).toHaveCSS('border-top-color', 'rgb(191, 74, 59)')
+    await expect(email).toHaveCSS('box-shadow', /rgb\(191, 74, 59\) 0px 0px 0px 1px/)
+    await expect(email).not.toHaveCSS('box-shadow', /rgb\(61, 122, 98\)/)
   })
 
   test('제출 실패 알림은 브라우저 기본 파랑이 아니라 토큰 링이다', async ({ page }) => {
@@ -103,6 +103,6 @@ test.describe('포커스 링 (#1084 L5 · 덤)', () => {
     const alert = page.locator('[data-form-alert]')
     await expect(alert).toBeFocused()
     await expect(alert).toHaveCSS('outline-style', 'none')
-    await expect(alert).toHaveCSS('box-shadow', /rgb\(46, 155, 107\) 0px 0px 0px 4px/)
+    await expect(alert).toHaveCSS('box-shadow', /rgb\(61, 122, 98\) 0px 0px 0px 4px/)
   })
 })
