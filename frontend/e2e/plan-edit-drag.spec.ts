@@ -25,7 +25,7 @@ async function openEditor(page: Page): Promise<Locator> {
   await page.goto(PLAN_PATH)
   await page.getByRole('button', { name: '순서 편집' }).first().click()
 
-  const list = page.locator('ol').filter({ has: page.getByRole('button', { name: '위로 이동' }) })
+  const list = page.locator('ol').filter({ has: page.getByRole('button', { name: '순서 바꾸기' }) })
   await expect(list.locator(':scope > li')).toHaveCount(3)
   await settle(page, list)
   return list
@@ -49,11 +49,9 @@ async function settle(page: Page, list: Locator) {
     .toBe(true)
 }
 
-/** 카드 제목 순서. 제목 칸(`min-w-0 flex-1`)의 첫 줄 첫 글자가 제목이다 — 버튼 글자는 빼야 한다 */
+/** 항목 제목 순서. 내용 칸의 첫 줄이 제목이다 */
 async function titles(list: Locator): Promise<string[]> {
-  return list
-    .locator(':scope > li .min-w-0.flex-1 > div:first-child > span:first-child')
-    .allTextContents()
+  return list.locator(':scope > li .min-w-0.flex-1 > p:first-child').allTextContents()
 }
 
 /** 카드의 들린 모양 — 끄는 중에만 붙는다 */
@@ -142,7 +140,10 @@ test.describe('순서 편집 — 마우스로 카드를 끈다 (#1029)', () => {
     const list = await openEditor(page)
     const before = await titles(list)
 
-    await list.locator(':scope > li').nth(0).getByRole('button', { name: '아래로 이동' }).click()
+    const first = list.locator(':scope > li').nth(0)
+    // 위·아래 버튼은 손잡이를 눌러 연다
+    await first.getByRole('button', { name: '순서 바꾸기' }).click()
+    await first.getByRole('button', { name: '아래로 이동' }).click()
 
     await expect.poll(() => titles(list)).toEqual([before[1], before[0], before[2]])
     await expect(lifted(list)).toHaveCount(0)
@@ -188,6 +189,8 @@ test.describe('순서 편집 — 터치로 카드를 끈다 (#1029)', () => {
   }
 
   test('짧게 스와이프하면 화면이 스크롤된다 — 끌기가 아니다', async ({ page }) => {
+    // 항목 셋이 한 화면에 다 들어와 굴릴 것이 없다. 화면을 낮춰 스크롤을 만든다
+    await page.setViewportSize({ width: 375, height: 480 })
     const list = await openEditor(page)
     await centerList(page, list)
     const before = await titles(list)
@@ -258,6 +261,10 @@ test.describe('순서 편집 — 이동 버튼 연타 (#1463)', () => {
 
   async function pressRepeatedly(list: Locator, press: (x: number, y: number) => Promise<void>) {
     const rows = list.locator(':scope > li')
+    // 앞의 두 항목만 맞바꾸므로 둘의 손잡이를 열어 두면 위·아래 버튼이 계속 보인다
+    for (const index of [0, 1]) {
+      await rows.nth(index).getByRole('button', { name: '순서 바꾸기' }).click()
+    }
     for (let step = 0; step < PRESSES; step += 1) {
       const before = await titles(list)
       // 짝수는 1행 ▼, 홀수는 2행 ▲ — 둘 다 앞의 두 항목을 맞바꾼다

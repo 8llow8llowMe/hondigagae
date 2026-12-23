@@ -1,13 +1,14 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { PlanBriefingBanner } from '@/features/plan/plan-briefing-banner'
+import { PlanDayJump } from '@/features/plan/plan-day-jump'
 import { PlanDaySection } from '@/features/plan/plan-day-section'
 import { PlanDayVerdict } from '@/features/plan/plan-day-verdict'
 import { PlanItemRow } from '@/features/plan/plan-item-row'
-import { PLAN_VERDICT_TOC_MAX_DAYS, PlanOverviewPanel } from '@/features/plan/plan-overview-panel'
+import { PlanOverviewPanel } from '@/features/plan/plan-overview-panel'
 import { LONG_TRIP_THRESHOLD_M } from '@/lib/geo/distance'
 import { messages } from '@/lib/messages'
 import {
@@ -23,6 +24,12 @@ import {
 } from '@/test/fixtures/plan'
 import type { PlaceDetail } from '@/types/place'
 import type { PlanDayWeatherItem } from '@/types/plan'
+
+/* 일자 칩은 경로와 `?day=` 를 읽는다 — node 환경에는 라우터 컨텍스트가 없다 */
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/plans/1',
+  useSearchParams: () => new URLSearchParams(),
+}))
 
 const TODAY = new Date('2026-09-01T00:00:00Z')
 
@@ -106,9 +113,7 @@ describe('PlanDayVerdict — 판정을 못 낸 것과 낮은 것을 구분한다
   })
 
   it('등급을 색으로만 전달하지 않는다 — 문구가 함께 간다', () => {
-    const markup = renderVerdict()
-
-    expect(markup).toContain('여행 적합')
+    expect(renderDaySection()).toContain(`${planVerdict.suitabilityLevel?.name}</span>`)
   })
 
   /* 출처는 근거 문단 맨 아래가 아니라 **큰 숫자 옆**이다 (#732) — 값과 이어져야 읽힌다 */
@@ -120,7 +125,7 @@ describe('PlanDayVerdict — 판정을 못 낸 것과 낮은 것을 구분한다
         forecastSourceName: '중기예보',
       },
     })
-    const value = midTerm.indexOf(messages.plan.verdictFeelsLikeLabel)
+    const value = midTerm.indexOf('최고 체감온도')
 
     expect(midTerm.indexOf('중기예보')).toBeGreaterThan(value)
     /*
@@ -143,24 +148,20 @@ describe('PlanDayVerdict — 판정을 못 낸 것과 낮은 것을 구분한다
     expect(renderVerdict(null)).toBe('')
   })
 
-  /*
-    **처음 받는 중이면 자리를 비우지 않는다** — 비우면 판정이 오는 순간 일자마다 밴드가
-    끼어들며 그날의 항목이 통째로 밀린다. 골격은 밴드와 같은 칸(`my-4` · 테두리 ·
-    `px-4 py-3`)이고 등급어를 지어내지 않는다.
-  */
-  it('처음 받는 중이면 판정 밴드 모양의 골격이 선다', () => {
+  /* 처음 받는 중이면 자리를 비우지 않는다 — 판정이 오는 순간 항목이 통째로 밀린다 */
+  it('처음 받는 중이면 문장 자리의 골격이 선다', () => {
     const markup = renderVerdict(null, { pending: true })
 
     expect(markup).toContain('animate-pulse')
-    expect(markup).toMatch(/class="[^"]*my-4[^"]*rounded-md[^"]*border[^"]*px-4 py-3/)
-    expect(markup).not.toContain(messages.common.metricAxisSuitability)
+    expect(markup).toMatch(/^<div aria-hidden="true"/)
+    expect(markup.replace(/<[^>]*>/g, '')).toBe('')
   })
 
   it('판정이 왔으면 pending 이어도 골격이 아니라 판정이다', () => {
     const markup = renderVerdict({}, { pending: true })
 
     expect(markup).not.toContain('animate-pulse')
-    expect(markup).toContain(messages.common.metricAxisSuitability)
+    expect(markup).toContain(planVerdict.reasons[0]!.description)
   })
 })
 
@@ -176,9 +177,7 @@ function renderDaySection(overrides = {}) {
       basisPetName: null,
       verdictFailed: false,
       onRetryVerdict: () => undefined,
-      editing: false,
       onStartEdit: () => undefined,
-      editor: null,
       add: planDayAdd,
       visit: planDayVisit,
       walkSafety: planDayWalkSafety,
@@ -248,35 +247,24 @@ describe('PlanDaySection', () => {
     expect(rainy).toContain('오설록 티뮤지엄 카페')
   })
 
-  /*
-    **면으로 묶는다** (#856). 예전에는 `border-t` 1px 하나로만 갈렸는데 그 선이 항목 행 사이
-    구분선과 색·굵기가 같아, 담긴 일정이 아니라 **제안**이라는 사실을 말하는 신호가 제목
-    글자 하나뿐이었다 — 훑으면 "다음 항목" 으로 읽힌다.
-
-    **블록의 여는 태그만 추린다.** 마크업 전체에서 `bg-band` 를 세면 다른 요소(호버 면 ·
-    중립 배지)에 속아 통과한다.
-  */
-  it('실내 대안이 면으로 묶인 블록이다 — 선 하나로 갈리지 않는다', () => {
+  /* 담긴 일정이 아니라 **제안**이다 — 자기 제목을 갖고 일정 목록 밖에 선다 (#856) */
+  it('실내 대안은 자기 제목을 갖고 일정 목록 밖에 선다', () => {
     const rainy = renderDaySection({
       verdict: {
         ...planVerdict,
         indoorAlternatives: [{ placeId: '212481712381923330', title: '오설록 티뮤지엄 카페' }],
       },
     })
-    const block = new RegExp(
-      `<div class="([^"]*)"><h4 class="[^"]*">[^<]*<svg[^>]*>.*?${messages.plan.indoorAlternativesTitle}`,
-    ).exec(rainy)
 
-    expect(block).not.toBeNull()
-    expect(block?.[1]).toContain('bg-band')
-    expect(block?.[1]).toContain('rounded-md')
+    expect(rainy).toMatch(
+      new RegExp(`<h3 class="[^"]*">${messages.plan.indoorAlternativesTitle}</h3>`),
+    )
+    expect(rainy.indexOf(messages.plan.indoorAlternativesTitle)).toBeGreaterThan(
+      rainy.indexOf('</ol>'),
+    )
   })
 
-  /*
-    **블록 안 항목 사이에 선이 있고 첫 줄은 받지 않는다** — 저장소 공통 패턴
-    (`[&>li+li]:border-t`). 색은 `--band` 면 위에서 `--border` 가 묻혀 한 단 진한
-    `--border-strong` 을 쓴다.
-  */
+  /* 블록 안 항목 사이에 선이 있고 첫 줄은 받지 않는다 */
   it('실내 대안 항목 사이에 구분선이 선다', () => {
     const rainy = renderDaySection({
       verdict: {
@@ -288,12 +276,11 @@ describe('PlanDaySection', () => {
       },
     })
 
-    /* 제목 뒤 첫 `ul` 이 이 블록의 목록이다 — 앞선 목록(항목 행)에 속지 않는다 */
     const block = rainy.slice(rainy.indexOf(messages.plan.indoorAlternativesTitle))
     const list = /<ul class="([^"]*)"/.exec(block)
 
     expect(list).not.toBeNull()
-    expect(list?.[1]).toContain('li+li]:border-border-strong')
+    expect(list?.[1]).toContain('li+li]:border-border')
     expect(list?.[1]).toContain('li+li]:border-t')
   })
 
@@ -336,14 +323,16 @@ describe('PlanDaySection', () => {
     R3-2. 빈 날을 채우는 것이 이 기능이 가장 쓸모 있는 순간이다 — `순서 편집` 과 달리
     항목 수를 보지 않는다 (`장소 추가` 와 같은 판단).
   */
-  it('항목이 0개인 날에도 남는다', () => {
+  it('항목이 0개인 날에도 남는다 — 메뉴가 아니라 버튼으로 선다', () => {
     const markup = renderDaySection({
       rows: [],
       day: 3,
       regenerateHref: '/plans/1/days/3/regenerate',
     })
 
-    expect(markup).toContain(messages.plan.dayMenuLabel.replace('{day}', '3'))
+    expect(markup).toContain('href="/plans/1/days/3/regenerate"')
+    expect(markup).toContain(messages.plan.regenerateEmptyDayAction)
+    expect(markup).not.toContain(messages.plan.dayMenuLabel.replace('{day}', '3'))
     expect(markup).toContain(messages.plan.addPlaceAction)
     expect(markup).not.toContain(messages.plan.editDayAction)
   })
@@ -381,7 +370,9 @@ describe('PlanDaySection', () => {
       .map((item) => ({ item, distanceMeters: null, distanceKind: null }))
     const markup = renderDaySection({ rows })
 
-    const verdict = markup.indexOf(messages.plan.verdictFeelsLikeLabel)
+    const verdict = markup.indexOf(
+      messages.plan.verdictFeelsLikeSentence.replace('{value}', '27.5'),
+    )
     /*
       **마지막 항목 기준으로 잰다.** 첫 항목만 보면 액션 줄이 항목 1과 2 사이로 가도
       통과한다 — 목록 **전체** 뒤에 있는지가 이 단언이 지키려는 것이다.
@@ -394,15 +385,12 @@ describe('PlanDaySection', () => {
     expect(action).toBeGreaterThan(lastItem)
   })
 
-  /* 오버플로는 제목 줄에 남는다 — 판정 위에서 걷어낸 것은 액션 셋이지 `⋯` 가 아니다 */
-  it('오버플로 트리거만 판정보다 위에 남는다', () => {
+  /* 오버플로는 액션 줄의 끝이다 — 판정과 항목 위에는 도구가 없다 */
+  it('오버플로 트리거는 액션 줄 끝에 선다', () => {
     const markup = renderDaySection()
-
     const trigger = markup.indexOf(messages.plan.dayMenuLabel.replace('{day}', '1'))
-    const verdict = markup.indexOf(messages.plan.verdictFeelsLikeLabel)
 
-    expect(trigger).toBeGreaterThan(-1)
-    expect(trigger).toBeLessThan(verdict)
+    expect(trigger).toBeGreaterThan(markup.indexOf(messages.plan.addMoveAction))
   })
 })
 
@@ -446,7 +434,7 @@ describe('PlanItemRow', () => {
     })
 
     // 12km × 1.3 ÷ 40km/h = 23.4분 → 10분 올림 30분 — AI 초안 담기의 근사와 같은 값이다
-    expect(markup).toContain('직선 12km 이동 · 약 30분')
+    expect(markup).toContain('직선 12km, 약 30분')
   })
 
   it('숙소 기준 첫 줄에는 이동 시간을 붙이지 않는다 — 항목 사이 이동만 말한다', () => {
@@ -468,7 +456,7 @@ describe('PlanItemRow', () => {
     })
 
     expect(markup).toContain('하루 이동이 길어요')
-    expect(markup).toContain('text-metric-low-700')
+    expect(markup).toContain('text-accent-700')
   })
 
   it('거리 기준이 없으면 거리 줄 자체가 없다', () => {
@@ -507,7 +495,6 @@ function renderOverview(overrides = {}) {
       companions: { kind: 'listed', pets: [pet], deletedCount: 0 },
       petPending: false,
       today: TODAY,
-      verdicts: [planVerdict],
       ...overrides,
     }),
   )
@@ -518,18 +505,14 @@ function verdictsOf(days: number) {
   return Array.from({ length: days }, (_, index) => ({ ...planVerdict, day: index + 1 }))
 }
 
-/**
- * 가운데 하루만 판정을 못 낸 사흘 (#847).
- *
- * **꼬리가 아니라 가운데다.** 꼬리의 `정보 없음` 은 이제 줄로 서지 않고 `외 N일` 에
- * 흡수되므로, 정보 없음 **배지**를 보는 단언은 앞뒤가 판정으로 막힌 날을 써야 한다.
- */
-function verdictsWithUnjudgedMiddle() {
-  return [
-    { ...planVerdict, day: 1 },
-    { ...planVerdict, day: 2, score: null, suitabilityLevel: null },
-    { ...planVerdict, day: 3 },
-  ]
+function renderJump(overrides: Partial<Parameters<typeof PlanDayJump>[0]> = {}) {
+  return renderToStaticMarkup(
+    createElement(PlanDayJump, { totalDays: 3, verdicts: verdictsOf(3), ...overrides }),
+  )
+}
+
+function chipsOf(markup: string): string[] {
+  return [...markup.matchAll(/<a [^>]*>.*?<\/a>/g)].map((match) => match[0])
 }
 
 describe('PlanOverviewPanel', () => {
@@ -542,53 +525,20 @@ describe('PlanOverviewPanel', () => {
     expect(markup).toContain('총 3일')
   })
 
-  /*
-    #841. 한 마리면 일자 판정의 `basisPetName` 이 `null` 이라 일자 카드가 이름을 부르지
-    않는다 — 두 줄짜리 카드로 세울 이유가 없다. 이름과 특성이 한 줄로 붙는다.
-  */
-  it('동행이 한 마리면 이름과 특성이 한 줄로 붙는다', () => {
-    const markup = renderOverview()
-
-    expect(markup).toContain('</span> \u00b7 \ud478\ub4e4 \uc18c\ud615\uacac')
+  it('동행이 한 마리면 이름과 특성이 한 마디로 붙는다', () => {
+    expect(renderOverview()).toContain('몽실이(푸들, 소형견)와 함께')
   })
 
   /*
     #218. 대표 한 마리만 세우면 일자 판정이 `verdictBasisPet` 으로 부르는 이름이 화면
-    어디에도 없게 된다 — 같은 화면이 두 사실을 동시에 말한다.
+    어디에도 없게 된다.
   */
-  it('동행이 두 마리면 둘 다 세운다 — 기준 아이 이름이 카드 안에 있어야 한다', () => {
+  it('동행이 두 마리면 둘 다 부른다 — 기준 아이 이름이 머리에 있어야 한다', () => {
     const markup = renderOverview({
       companions: { kind: 'listed', pets: [pet, secondPet], deletedCount: 0 },
     })
 
-    expect(markup).toContain('몽실이')
-    expect(markup).toContain('초코')
-    // 카드 고유 정보(품종)로 판정한다 — 이름은 일정 제목에도 들어 있다
-    expect(markup).toContain('푸들')
-    expect(markup).toContain('리트리버')
-  })
-
-  /*
-    #1364 — 한 마리당 한 줄이라 두 마리면 약 125px 이었고 1일차가 첫 화면 밖으로 밀렸다(375 y=605).
-    `md` 미만은 아바타 + 이름을 한 줄로 흘리고 품종 · 크기는 `md` 이상에만 둔다. 범위는 품종을 감싼
-    여는 태그 · 두 행을 감싼 여는 태그로 좁힌다.
-  */
-  it('동행 두 마리는 md 미만에서 한 줄로 흐르고 품종은 md 이상에만 선다', () => {
-    const markup = renderOverview({
-      companions: { kind: 'listed', pets: [pet, secondPet], deletedCount: 0 },
-    })
-    const traitTag = markup.slice(
-      markup.lastIndexOf('<p', markup.indexOf('리트리버')),
-      markup.indexOf('>', markup.lastIndexOf('<p', markup.indexOf('리트리버'))) + 1,
-    )
-    // 이름 `<p>` → 이름 칸 `div` → 행 `div` → 두 행을 감싼 `div` 순으로 세 칸 올라간다
-    let wrapper = markup.indexOf('몽실이</p>')
-    for (let level = 0; level < 3; level += 1) wrapper = markup.lastIndexOf('<div', wrapper - 1)
-    const wrapperTag = markup.slice(wrapper, markup.indexOf('>', wrapper) + 1)
-
-    expect(traitTag).toMatch(/class="[^"]*\bhidden\b[^"]*\bmd:block\b/)
-    expect(wrapperTag).toContain('flex-wrap')
-    expect(wrapperTag).toContain('md:flex-col')
+    expect(markup).toContain('몽실이, 초코와 함께')
   })
 
   it('반려견 조회가 실패하면 동행 반려견이 없다고 단정하지 않는다 (#1042)', () => {
@@ -684,84 +634,14 @@ describe('PlanOverviewPanel', () => {
   })
 
   it('서버가 모르는 상태 코드를 내려도 이름 그대로 초안처럼 그린다 (공통명세 S7)', () => {
-    const markup = renderOverview({
-      plan: {
-        ...planDetail,
-        status: { code: 'ARCHIVED', name: '보관됨', description: null },
-      },
+    const badgeClass = (markup: string, name: string) =>
+      new RegExp(`<span class="([^"]*)">${name}</span>`).exec(markup)?.[1]
+    const unknown = renderOverview({
+      plan: { ...planDetail, status: { code: 'ARCHIVED', name: '보관됨', description: null } },
     })
 
-    expect(markup).toContain('보관됨')
-    expect(markup).toContain('border-dashed')
-  })
-
-  it('판정 목차가 앵커 링크다 — 요약이면서 목차다', () => {
-    const markup = renderOverview()
-
-    expect(markup).toContain('href="#day1"')
-    expect(markup).toContain('여행 적합')
-  })
-
-  /*
-    #841. 축 라벨을 배지마다 붙이면 한 카드에서 세 번 선다. #652 의 요구("혼잡도의 `보통`
-    과 구분")는 **보이는 화면에서는** 섹션 머리(`messages.plan.verdictTocTitle`)가 충족한다 —
-    그 문구가 축 이름을 담고 있어야 이 근거가 서므로 **문구를 주석에 박지 않고 상수로
-    지칭한다.**
-
-    **`sr-only` 는 세지 않는다** (#848). 줄 단위로 도는 스크린 리더는 섹션 머리를 듣지
-    못하므로 앵커가 축을 `sr-only` 로 따로 갖는데, 그것까지 세면 이 단언이 **보이는 글자**에
-    대해 말하는 것을 멈춘다. 두 채널은 아래 `#848` 단언들이 따로 잠근다.
-  */
-  it('목차 배지는 보이는 축 라벨을 반복하지 않는다 — 섹션 머리가 그 자리를 갖는다', () => {
-    const markup = withoutSrOnly(renderOverview({ verdicts: verdictsOf(3) }))
-
-    /* 보이는 글자에서 `적합도` 가 딱 한 번 — 섹션 머리다. 배지 셋에는 없다 */
-    expect(markup.split(messages.common.metricAxisSuitability)).toHaveLength(2)
-    expect(markup).toContain(messages.plan.verdictTocTitle)
-    expect(markup).toContain(`>${planVerdict.suitabilityLevel?.name}</span>`)
-  })
-
-  /*
-    #841. 보이는 제목이 생겼으므로 `nav` 의 이름은 그 문단을 가리킨다 — `aria-label` 을
-    그대로 두면 랜드마크 진입 시 이름으로 한 번 · 문단으로 또 한 번 읽힌다.
-  */
-  it('목차의 이름이 보이는 제목을 가리킨다 — 같은 문구를 두 번 읽지 않는다', () => {
-    const markup = renderOverview()
-
-    expect(markup).toContain('aria-labelledby="plan-verdict-toc-title"')
-    expect(markup).toContain('id="plan-verdict-toc-title"')
-    expect(markup).not.toContain(`aria-label="${messages.plan.verdictTocTitle}"`)
-  })
-
-  /* 앵커라는 신호가 없어 누르는 것인 줄 몰랐다 (#841). 꺾쇠는 장식이라 이름을 갖지 않는다 */
-  it('목차 줄 안에 앵커임을 알리는 꺾쇠가 선다', () => {
-    const markup = renderOverview()
-    const tocItem = markup.slice(markup.indexOf('href="#day1"'), markup.indexOf('</a>'))
-
-    expect(tocItem).toContain('<svg')
-    expect(tocItem).toContain('aria-hidden="true"')
-  })
-
-  it('판정을 못 낸 날은 목차에서 점선 unknown 이다 — 낮은 등급으로 칠하지 않는다', () => {
-    const markup = renderOverview({ verdicts: verdictsWithUnjudgedMiddle() })
-
-    expect(markup).toContain(messages.plan.verdictTocUnavailable)
-    expect(markup).toContain('border-dashed')
-  })
-
-  /*
-    판정을 못 낸 배지도 같은 규칙이다 — 무엇의 판정인지는 섹션 머리가 말한다 (#841).
-
-    **범위가 앵커에서 배지로 좁아졌다** (#848). 앵커 안에는 이제 `sr-only` 축이 있으므로
-    "앵커에 축이 없다" 는 더 이상 이 규칙을 말하지 않는다 — 규칙은 **배지가 축을 그리지
-    않는다** 이고, 그 범위에서 재야 뜻이 유지된다.
-  */
-  it('판정을 못 낸 목차 배지도 축 라벨 없이 정보 없음만 쓴다', () => {
-    const markup = renderOverview({ verdicts: verdictsWithUnjudgedMiddle() })
-    const badge = tocBadgeTag(markup, messages.plan.verdictTocUnavailable)
-
-    expect(badge).not.toContain(messages.common.metricAxisSuitability)
-    expect(badge).toContain(`>${messages.plan.verdictTocUnavailable}</span>`)
+    expect(badgeClass(unknown, '보관됨')).toBeDefined()
+    expect(badgeClass(unknown, '보관됨')).toBe(badgeClass(renderOverview(), '초안'))
   })
 
   /*
@@ -776,8 +656,8 @@ describe('PlanOverviewPanel', () => {
     expect(markup).not.toContain(messages.plan.budgetLabel)
   })
 
-  it('예산이 있으면 천 단위로 끊어 쓴다', () => {
-    expect(renderOverview()).toContain('400,000')
+  it('예산이 있으면 만 원 단위로 읽는다', () => {
+    expect(renderOverview()).toContain(`${messages.plan.budgetLabel} 40만 원`)
   })
 
   /*
@@ -798,279 +678,92 @@ describe('PlanOverviewPanel', () => {
 })
 
 /**
- * 일자별 적합도 목차 (#732 · #841).
- *
- * 데스크톱 전용이던 `일자별 판정` 목차 **카드**를 대신한다 — 모바일 1순위 제품에서 전체
- * 판정 요약이 데스크톱에만 있었다. #841 에서 가로 한 줄을 다시 세로 목록으로 되돌렸다:
- * 걷어낼 이유였던 것은 `hidden lg:block` 이었지 세로 레이아웃 자체가 아니었고, 카드를
- * 만들지 않고 개요 카드 안에 두면 모든 폭에서 선다.
+ * 일자 칩 (#732 · #841). 개요 안의 `일자별 적합도` 목차와 지도의 일자 칩이 한 줄(`PlanDayJump`)이
+ * 되었다. 일자마다 칩이 서고 등급어를 글자로 붙인다. 모든 폭에 선다.
  */
-/**
- * 목차 앵커의 여는 태그만 추린다 — `px-2` · `rounded-md` 는 배지에도 있어 전체 마크업에서
- * 세면 다른 요소의 클래스에 속아 통과한다 (#845).
- */
-function tocAnchors(markup: string): string[] {
-  return [...markup.matchAll(/<a [^>]*href="#day\d+"[^>]*>/g)].map((match) => match[0])
-}
+describe('PlanDayJump — 일자별 적합도 (#732 · #841)', () => {
+  const name = planVerdict.suitabilityLevel!.name
+  const axis = messages.common.metricAxisSuitability
 
-/**
- * `sr-only` 마디를 걷어낸 마크업 (#848).
- *
- * **보이는 글자를 세는 단언에 쓴다.** 목차 앵커가 축 이름을 `sr-only` 로 갖게 되면서,
- * 문자열을 통째로 세는 단언은 "화면에 몇 번 서는가" 가 아니라 "마크업에 몇 번 있는가" 를
- * 재게 됐다 — 그 둘이 갈리는 순간 단언이 말하던 규칙이 조용히 바뀐다.
- *
- * **`class="sr-only"` 로 정확히 일치시킨다** — `not-sr-only` 가 `sr-only` 를 부분
- * 문자열로 품는 함정이 있다 (`src/test/markup.ts` 의 `classesOf` 주석).
- */
-function withoutSrOnly(markup: string): string {
-  return markup.replace(/<span class="sr-only">[^<]*<\/span>/g, '')
-}
+  it('일자마다 그 날로 가는 앵커이고 일차 · 축 · 등급을 낱말로 말한다', () => {
+    const chips = chipsOf(renderJump())
 
-/**
- * 목차 한 줄의 앵커 전체 (`<a …>` ~ `</a>`) — 그 줄의 접근성 이름이 나오는 범위다 (#848).
- */
-function tocRow(markup: string, day: number): string {
-  const start = markup.indexOf(`href="#day${day}"`)
-
-  if (start === -1) throw new Error(`목차 ${day}일차 줄을 찾지 못했다`)
-
-  const open = markup.lastIndexOf('<a ', start)
-
-  return markup.slice(open, markup.indexOf('</a>', start) + 4)
-}
-
-/** 태그를 걷어 그 줄이 낱말로 무엇을 말하는지 본다 — 스크린 리더가 듣는 것에 가깝다 */
-function tocRowText(markup: string, day: number): string {
-  return tocRow(markup, day)
-    .replace(/<[^>]*>/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-}
-
-/**
- * 목차 줄의 **배지 여는 태그부터 닫는 태그까지** — 앵커 전체가 아니다 (#848).
- *
- * 앵커에는 이제 `sr-only` 축이 함께 들어 있어, 배지에 대해 말하는 단언을 앵커 범위에서
- * 재면 뜻이 달라진다.
- */
-function tocBadgeTag(markup: string, label: string): string {
-  const match = new RegExp(`<span class="[^"]*"[^>]*>${label}</span>`).exec(markup)
-
-  if (match === null) throw new Error(`목차 배지를 찾지 못했다: ${label}`)
-
-  return match[0]
-}
-
-describe('PlanOverviewPanel — 일자별 적합도 목차 (#732 · #841)', () => {
-  /* 구획 2(상태)가 구획 3(목차) 위다 — 언제 떠나는지를 먼저 읽고 어느 날이 좋은지를 본다 */
-  it('D-day 가 목차보다 먼저 온다', () => {
-    const markup = renderOverview()
-    const dday = markup.indexOf(messages.plan.dday.replace('{days}', '11'))
-    const badge = markup.indexOf('href="#day1"')
-
-    expect(dday).toBeGreaterThan(-1)
-    expect(dday).toBeLessThan(badge)
-  })
-
-  it('D-day 를 한 카드에 두 번 세우지 않는다', () => {
-    const markup = renderOverview()
-    const label = messages.plan.dday.replace('{days}', '11')
-
-    expect(markup.split(label)).toHaveLength(2)
-  })
-
-  it('지난 일정은 D-day 자리가 비고 판정만 선다 — D+3 을 지어내지 않는다', () => {
-    const markup = renderOverview({
-      plan: { ...planDetail, startDate: '2026-08-20', endDate: '2026-08-22' },
+    expect(chips).toHaveLength(3)
+    chips.forEach((chip, index) => {
+      expect(chip).toContain(`#day${index + 1}"`)
+      expect(chip).toContain(
+        `${messages.plan.dayLabel.replace('{day}', String(index + 1))}<span><span class="sr-only">${axis} </span>${name}</span>`,
+      )
+      // 칩이 flex 라 일차와 축이 한 낱말로 붙어 읽히지 않는다 (#848)
+      expect(chip).toMatch(/class="[^"]*\binline-flex\b/)
     })
-
-    expect(markup).not.toContain('D-')
-    expect(markup).toContain('href="#day1"')
   })
 
-  /*
-    여행은 최대 30일이다 (`PLAN_PERIOD_MAX_DAYS`) — 전부 세우면 요약이 아니라 목록이 되고,
-    390 에서 개요 카드가 일자 카드보다 길어진다.
-  */
-  it('상한을 넘는 일자는 개수로 말한다 — 없는 척하지 않는다', () => {
-    const markup = renderOverview({ verdicts: verdictsOf(PLAN_VERDICT_TOC_MAX_DAYS + 3) })
+  it('보이는 글자에 축 접두어를 되풀이하지 않는다', () => {
+    const visible = renderJump().replace(/<span class="sr-only">[^<]*<\/span>/g, '')
 
-    expect(markup).toContain(`href="#day${PLAN_VERDICT_TOC_MAX_DAYS}"`)
-    expect(markup).not.toContain(`href="#day${PLAN_VERDICT_TOC_MAX_DAYS + 1}"`)
-    expect(markup).toContain(messages.plan.verdictStripMore.replace('{count}', '3'))
+    expect(visible.replace(/<[^>]*>/g, '')).not.toContain(axis)
   })
 
-  it('상한 안이면 남은 일자를 말하지 않는다', () => {
-    const markup = renderOverview({ verdicts: verdictsOf(PLAN_VERDICT_TOC_MAX_DAYS) })
-
-    expect(markup).not.toContain('외 ')
+  it('목차는 이름을 가진 nav 다', () => {
+    expect(renderJump()).toContain(`<nav aria-label="${messages.plan.verdictTocTitle}">`)
   })
 
-  /*
-    세로로 돌아와도 줄당 44px 은 그대로다 (D6) — 목차 줄이 처음부터 갖고 있던 값이다.
-    **개수를 센다** — `toContain` 은 어느 한 줄에만 있어도 통과해서 "각 줄" 을 증명하지 못한다.
-  */
-  it('표시되는 모든 줄이 44px 터치 영역을 갖는다', () => {
-    const markup = renderOverview({ verdicts: verdictsOf(3) })
-
-    expect(markup.split('min-h-11')).toHaveLength(3 + 1)
-  })
-
-  /*
-    **이 이슈가 세운 것을 잠근다.** 위 단언들은 전부 목차에서 **뗀 것**(축 라벨 · 예산 칸 ·
-    저장 안내)을 보는데, #841 의 표제 변경은 카드를 신원 · 상태 · 목차 **세 구획**으로 가른
-    것이다 — 한 구획으로 되돌려도 나머지가 전부 통과한다.
-
-    **선을 개수로 센다.** 카드 머리(구획 1)는 선을 받지 않고 구획 2(상태) · 구획 3(목차)만
-    자기 위에 선을 가지므로 둘이다. 목차 줄 사이 선(`[&>li+li]:border-t`)은 `pt-4` 를 달지
-    않아 이 단언에 걸리지 않는다.
-  */
-  it('카드 안이 구획선 둘로 갈린다', () => {
-    expect(renderOverview().split('border-t pt-4')).toHaveLength(2 + 1)
-  })
-
-  /*
-    **상한은 절대값으로 잠근다.** 위 두 단언은 `PLAN_VERDICT_TOC_MAX_DAYS` 를 import 해
-    **상대적으로** 재므로 값을 4 로 되돌려도 그대로 통과한다 — 이 이슈가 올린 값 자체를
-    잡는 단언이 하나도 없었다.
-
-    **일곱인 근거는 줄당 44px × 7 = 308px** 이고, 구획선 · 섹션 머리 · `mb-1` 까지 더한
-    `nav` 실측은 **353px** 이다 (1024 폭 2026-09-22 · D18-2). 그 이상은 요약이 아니라
-    목록이 된다.
-  */
-  it('목차 상한이 일곱이다', () => {
-    expect(PLAN_VERDICT_TOC_MAX_DAYS).toBe(7)
-  })
-
-  /*
-    **상한이 세는 것은 판정이 있는 일자다** (#847). 일곱이라는 값은 세로 예산에서 나왔지만
-    (줄당 44px), 일곱 줄을 채우려고 요약하지 않는 줄을 세우지는 않는다 — 꼬리의
-    `정보 없음` 은 앵커로 가 봐야 일자 카드가 같은 사유 문장 하나를 낼 뿐이라 `외 N일` 이
-    개수로 말하는 편이 짧고 정확하다.
-
-    **`PLAN_VERDICT_TOC_MAX_DAYS` 로 재지 않는다** — 상한과 무관하게 성립하는 규칙이라
-    상한 안쪽(넷)에서 잰다. 상한과 함께 재면 둘 중 어느 것이 접었는지 못 가린다.
-  */
-  it('꼬리의 정보 없음은 줄로 서지 않고 개수로 접힌다', () => {
-    const markup = renderOverview({
-      verdicts: [
-        ...verdictsOf(2),
-        { ...planVerdict, day: 3, score: null, suitabilityLevel: null },
-        { ...planVerdict, day: 4, score: null, suitabilityLevel: null },
-      ],
-    })
-
-    expect(tocAnchors(markup)).toHaveLength(2)
-    expect(markup).not.toContain('href="#day3"')
-    expect(markup).toContain(messages.plan.verdictStripMore.replace('{count}', '2'))
-    expect(markup).not.toContain(messages.plan.verdictTocUnavailable)
-  })
-
-  /*
-    **앞·중간은 떼지 않는다.** 거기서 `정보 없음` 은 그 날의 사실이고, 떼면 목차가 일자를
-    건너뛰어(1 · 3일차) "2일차는 어디 갔나" 가 된다.
-  */
-  it('가운데 정보 없음은 그대로 선다 — 목차가 일자를 건너뛰지 않는다', () => {
-    const markup = renderOverview({ verdicts: verdictsWithUnjudgedMiddle() })
-
-    expect(tocAnchors(markup)).toHaveLength(3)
-    expect(markup).toContain('href="#day2"')
-    expect(markup).not.toContain('외 ')
-  })
-
-  /*
-    **요약할 것이 없으면 구획을 내지 않는다** (#1426 · D27-2 — #847 의 "한 문장" 을 걷었다).
-    예보 지평선보다 먼 일정 · 지난 일정 · 장소를 안 담은 일정이 여기로 떨어진다. 이유는 일자 열
-    맨 위 예보 안내와 일자 카드가 각자 말하므로, 섹션 머리 + `확인할 수 있는 날이 없어요` 두 줄은
-    아무것도 요약하지 않으면서 개요 카드의 자리를 차지했다.
-
-    **`nav` 가 없는 것까지 잰다.** 링크 없는 랜드마크는 링크 목록에도 로터에도 잡히지
-    않으면서 이름만 차지한다 (#848 이 보는 경로와 같다).
-  */
-  it('전부 정보 없음이면 목차 구획이 통째로 없다 — 머리 · 구획선 · 빈 문장 모두', () => {
-    const markup = renderOverview({
-      verdicts: verdictsOf(7).map((verdict) => ({
-        ...verdict,
-        score: null,
-        suitabilityLevel: null,
-      })),
-    })
-    const judged = renderOverview({ verdicts: verdictsOf(3) })
-
-    expect(markup).not.toContain(messages.plan.verdictTocTitle)
-    expect(markup).not.toContain('확인할 수 있는 날이 없어요')
-    expect(tocAnchors(markup)).toHaveLength(0)
-    expect(markup).not.toContain('<nav')
-    // 목차가 선 화면보다 구획선이 하나 적다 — 다른 구획(동행 · D-N)은 그대로다
-    expect(markup.split('border-t pt-4').length).toBe(judged.split('border-t pt-4').length - 1)
-  })
-
-  /*
-    **호버 면이 글자보다 넓다** (#845). 인셋 없이 `hover:bg-band` 만 있던 동안에는 회색
-    면이 글자에 딱 붙은 각진 띠였다. `-mx-2 px-2` 는 **면만** 넓히는 짝이라 둘을 함께
-    센다 — `px-2` 만 남으면 글자가 카드 기준선에서 8px 안으로 밀리고, `-mx-2` 만 남으면
-    글자가 카드 밖으로 나간다.
-  */
-  it('목차 줄의 호버 면이 글자 좌우로 8px 씩 넓다', () => {
-    const anchors = tocAnchors(renderOverview({ verdicts: verdictsOf(3) }))
-
-    expect(anchors).toHaveLength(3)
-    for (const anchor of anchors) {
-      expect(anchor).toContain('-mx-2')
-      expect(anchor).toMatch(/\bpx-2\b/)
-    }
-  })
-
-  it('목차 줄의 면과 포커스 링이 모서리를 갖는다', () => {
-    for (const anchor of tocAnchors(renderOverview({ verdicts: verdictsOf(3) }))) {
-      expect(anchor).toContain('rounded-md')
-    }
-  })
-
-  /*
-    **줄 단위로 도는 경로에서도 축이 들린다** (#848).
-
-    섹션 머리는 `nav aria-labelledby` 로만 배지와 이어져 있고 `aria-labelledby` 는 **랜드마크에
-    진입할 때 한 번** 읽힌다. 링크 목록(NVDA `Insert+F7`)이나 Tab 으로 도는 사용자는 그 이름을
-    듣지 않으므로, 축은 **줄 자신**이 갖고 있어야 한다.
-
-    **낱말로 잰다.** 태그를 걷어낸 문자열이 곧 그 줄이 말하는 것이고, 공백이 빠져 한 낱말로
-    붙는 함정(`1일차적합도보통`)까지 이 단언 하나가 잡는다.
-  */
-  it('목차 줄이 낱말로 일차 · 축 · 등급을 말한다', () => {
-    const markup = renderOverview({ verdicts: verdictsOf(3) })
-
-    expect(tocRowText(markup, 1)).toBe(
-      `${messages.plan.dayLabel.replace('{day}', '1')} ${messages.common.metricAxisSuitability} ${planVerdict.suitabilityLevel?.name}`,
+  it('판정을 못 낸 날은 일차만 적는다 — 낮은 등급으로 칠하지 않는다', () => {
+    const chips = chipsOf(
+      renderJump({
+        verdicts: [
+          { ...planVerdict, day: 1 },
+          { ...planVerdict, day: 2, score: null, suitabilityLevel: null },
+        ],
+      }),
     )
+
+    expect(chips).toHaveLength(3)
+    expect(chips[1]).not.toContain(axis)
+    expect(chips[1]).not.toMatch(/metric-|danger/)
+    expect(chips[2]).not.toContain(axis)
   })
 
-  /* 판정을 못 낸 줄도 같다 — 무엇의 판정이 없는지는 그 줄이 말해야 한다 */
-  it('정보 없음 줄에도 축이 붙는다', () => {
-    const markup = renderOverview({ verdicts: verdictsWithUnjudgedMiddle() })
+  it('판정이 하나도 없어도 일자 이동은 남는다', () => {
+    const chips = chipsOf(renderJump({ verdicts: [] }))
 
-    expect(tocRowText(markup, 2)).toBe(
-      `${messages.plan.dayLabel.replace('{day}', '2')} ${messages.common.metricAxisSuitability} ${messages.plan.verdictTocUnavailable}`,
-    )
+    expect(chips).toHaveLength(3)
+    expect(chips.join('')).not.toContain(axis)
   })
 
-  /*
-    **보이는 글자는 늘지 않는다** (#841 이 뗀 것을 되돌리지 않는다). 축이 배지에 다시
-    그려지면 `적합도` 가 한 카드에서 네 번 선다 — `sr-only` 는 그 자리를 차지하지 않는다.
-  */
-  it('축은 sr-only 로만 는다 — 배지에 보이는 접두어가 돌아오지 않는다', () => {
-    const markup = renderOverview({ verdicts: verdictsOf(3) })
-    const badge = tocBadgeTag(markup, planVerdict.suitabilityLevel?.name ?? '')
+  it('긴 여행도 일자를 접거나 빠뜨리지 않는다', () => {
+    expect(chipsOf(renderJump({ totalDays: 30, verdicts: [] }))).toHaveLength(30)
+  })
 
-    expect(badge).not.toContain(messages.common.metricAxisSuitability)
-    expect(withoutSrOnly(markup).split(messages.common.metricAxisSuitability)).toHaveLength(2)
+  it('모든 칩이 44px 터치 높이를 갖는다', () => {
+    for (const chip of chipsOf(renderJump())) expect(chip).toMatch(/class="[^"]*\bh-11\b/)
+  })
+
+  /* #1364 — 모바일에서 여러 줄로 쌓이면 1일차가 첫 화면 밖으로 밀린다 */
+  it('md 미만은 가로로 미는 한 줄이고 md 부터 줄을 바꾼다', () => {
+    const ul = /<ul class="([^"]*)"/.exec(renderJump())?.[1]?.split(' ') ?? []
+
+    expect(ul).toContain('overflow-x-auto')
+    expect(ul).toContain('md:flex-wrap')
+    expect(ul).not.toContain('flex-wrap')
+    expect(ul).not.toContain('hidden')
+  })
+
+  it('판정을 기다리는 동안 칩마다 골격이 서고, 대기가 아니면 없다', () => {
+    const pending = renderJump({ verdicts: [], verdictsPending: true })
+
+    expect(chipsOf(pending)).toHaveLength(3)
+    expect(pending.match(/animate-pulse/g)).toHaveLength(3)
+    expect(renderJump({ verdicts: [] })).not.toContain('animate-pulse')
   })
 })
 
 describe('PlanDayVerdict — 기준 반려견 (#176)', () => {
+  const sentence = messages.plan.verdictBasisPet.replace('{name}', '초코')
+
   it('한 마리 일정이면 줄이 없다', () => {
-    expect(renderVerdict()).not.toContain('기준이에요')
+    expect(renderVerdict()).not.toContain(messages.plan.verdictBasisPet.split('{name}')[0]!)
   })
 
   /*
@@ -1078,10 +771,8 @@ describe('PlanDayVerdict — 기준 반려견 (#176)', () => {
     사용자는 "왜 이 아이지" 를 알 수 없다.
   */
   it('기준 아이 이름과 그 이유를 함께 말한다', () => {
-    const markup = renderVerdict({}, { basisPetName: '초코' })
-
-    expect(markup).toContain('초코 기준이에요')
-    expect(markup).toContain('가장 힘든 아이')
+    expect(sentence).toContain('가장 힘든 초코')
+    expect(renderVerdict({}, { basisPetName: '초코' })).toContain(sentence)
   })
 
   /*
@@ -1100,59 +791,32 @@ describe('PlanDayVerdict — 기준 반려견 (#176)', () => {
   })
 })
 
-describe('3층 표면 (#447)', () => {
-  const SURFACE = /<section[^>]*class="bg-bg border-border border-y md:rounded-lg md:border[^"]*"/g
-
-  it('일자 섹션은 카드 하나다 — 밴드·페이지 인셋이 없고 항목은 카드 안 목록이다', () => {
+describe('카드 없는 본문 (#447)', () => {
+  it('일자 섹션은 이름 있는 section 하나이고 카드 · 밴드 · 페이지 인셋이 없다', () => {
     const markup = renderDaySection()
 
-    expect(markup.match(SURFACE)).toHaveLength(1)
+    expect(markup.match(/<section /g)).toHaveLength(1)
+    expect(markup).not.toContain('md:rounded-lg')
     expect(markup).not.toContain('bg-band h-2')
     expect(markup).not.toContain('md:px-10')
-    expect(markup).toContain('[&amp;&gt;li+li]:border-t')
-    expect(markup).toContain('md:px-5')
+    expect(markup).toContain('<ol')
   })
 
-  it('빈 일자도 카드 안에서 위 선 아래 안내만 낸다', () => {
+  it('빈 일자는 목록 없이 안내만 낸다', () => {
     const markup = renderDaySection({ rows: [] })
 
-    expect(markup.match(SURFACE)).toHaveLength(1)
     expect(markup).toContain(messages.plan.dayEmpty)
-    expect(markup).not.toContain('[&amp;&gt;li+li]')
+    expect(markup).not.toContain('<ol')
   })
 
-  /*
-    **개요도 카드다** (#553). #447 은 "페이지 머리라 카드가 아니다" 로 두었는데, 이 줄은
-    제목만이 아니라 상태 · 기간 · 예산 · D-day · 동행 반려견을 담은 개요라 §0 의 판정 3문에
-    셋 다 걸린다. 근거는 `plan-overview-panel.tsx` 머리주석이 정본이다.
-  */
-  it('개요가 카드 하나다 — 판정 목차는 그 안의 구획이라 별도 카드가 아니다 (#732 · #841)', () => {
-    const markup = renderOverview()
-    const h1 = markup.indexOf('<h1')
-
-    expect(h1).toBeGreaterThan(-1)
-    expect(markup.match(SURFACE)).toHaveLength(1)
-    // 개요 카드가 `h1` 을 감싼다 — 카드가 먼저 열려야 한다
-    expect(markup.search(SURFACE)).toBeLessThan(h1)
-  })
-
-  /* 예전에는 `hidden lg:block` 카드라 모바일에서 전체 판정을 볼 방법이 없었다 (#732) */
-  it('판정 목차는 폭으로 숨지 않는다 — 모바일이 1순위다', () => {
+  it('개요는 h1 하나에 일정 이름을 담는다', () => {
     const markup = renderOverview()
 
-    expect(markup).toContain(messages.plan.verdictTocTitle)
-    expect(markup).not.toContain('hidden lg:block')
+    expect(markup.match(/<h1[ >]/g)).toHaveLength(1)
+    expect(markup).toMatch(new RegExp(`<h1[^>]*>${planDetail.title}</h1>`))
   })
 
-  it('판정이 없으면 목차 부분을 만들지 않는다 — 빈 nav 를 세우지 않는다', () => {
-    const markup = renderOverview({ verdicts: [] })
-
-    expect(markup.match(SURFACE)).toHaveLength(1)
-    expect(markup).not.toContain(messages.plan.verdictTocTitle)
-  })
-
-  /* 구획 1 안쪽이라 선이 없다 — 경계는 아래 구획선(구획 2 의 `border-t`)이 갖는다 (#841) */
-  it('동행 반려견 줄은 구획 1 안이라 선을 긋지 않는다', () => {
+  it('동행 반려견 줄에 선을 긋지 않는다', () => {
     const markup = renderOverview()
     const start = markup.indexOf('푸들')
     const around = markup.slice(Math.max(0, start - 400), start)
@@ -1221,84 +885,19 @@ describe('PlanBriefingBanner — 날짜 축 하나로만 노출을 가른다 (D1
     expect(renderBriefingBanner('2026-09-13')).not.toContain('date=')
   })
 
-  /*
-    **강조가 시간에 묶여 있다** (#732 · DESIGN.md §0-3). 서 있는 동안이 곧 강조할 동안이라
-    별도 판정 축이 없다 — 병원·약국 배너는 상시라 중립을 지킨다.
-  */
-  it('날짜가 맞는 동안은 brand 테두리 + tint 로 선다', () => {
+  /* 서 있는 동안이 곧 강조할 동안이다 — 띠 위에 채운 버튼 하나 (#732) */
+  it('날짜가 맞는 동안은 띠 위에 주 버튼으로 선다', () => {
     for (const today of ['2026-09-11', '2026-09-13']) {
       const markup = renderBriefingBanner(today)
 
-      expect(markup).toContain('border-brand-500')
-      expect(markup).toContain('bg-row-selected')
+      expect(markup).toContain('bg-band')
+      expect(markup).toMatch(
+        /<a [^>]*class="[^"]*\bbg-fg\b[^"]*"[^>]*href="[^"]*\/briefing"|<a [^>]*href="[^"]*\/briefing"[^>]*class="[^"]*\bbg-fg\b/,
+      )
     }
   })
 
   it('강조에 그림자를 쓰지 않는다 — 카드는 눕지 뜨지 않는다 (§6)', () => {
     expect(renderBriefingBanner('2026-09-11')).not.toContain('shadow')
-  })
-})
-
-/*
-  **목차도 판정을 기다리는 동안 자리를 잡는다.** 1024 미만에서는 개요 카드가 본문 위라,
-  비워 두면 판정이 오는 순간 이 구획이 끼어들며 화면 전체가 밀린다.
-*/
-describe('일자별 적합도 목차 — 판정 대기 골격', () => {
-  it('판정이 없고 대기 중이면 제목과 골격 행이 선다', () => {
-    const markup = renderOverview({ verdicts: [], verdictsPending: true })
-
-    expect(markup).toContain(messages.plan.verdictTocTitle)
-    expect(markup).toContain('animate-pulse')
-    expect(markup.match(/min-h-11/g)).toHaveLength(
-      Math.min(planDetail.totalDays, PLAN_VERDICT_TOC_MAX_DAYS),
-    )
-  })
-
-  it('대기가 아니면 예전처럼 목차를 세우지 않는다', () => {
-    const markup = renderOverview({ verdicts: [], verdictsPending: false })
-
-    expect(markup).not.toContain(messages.plan.verdictTocTitle)
-  })
-})
-
-/*
-  #1364 — 일자별 적합도 목차는 `md` 미만에서 칩 줄이다. 세로 목록(줄당 44px)이 모바일 개요 카드를
-  키워 1일차를 첫 화면 밖으로 밀었다. #841 이 가로를 되돌린 근거(고아 행 · 앵커 신호 · 축 라벨)는
-  모두 해소돼 있다 — 칩마다 `›` 가 서고 높이 44 를 지킨다.
-*/
-describe('PlanOverviewPanel — 목차는 md 미만에서 칩이다 (#1364)', () => {
-  it('목록이 md 미만은 줄바꿈 칩 줄, md 이상은 세로 목록이다', () => {
-    const markup = renderOverview({ verdicts: verdictsOf(3) })
-    const nav = markup.indexOf('aria-labelledby="plan-verdict-toc-title"')
-    const ulAt = markup.indexOf('<ul', nav)
-    const ul = markup.slice(ulAt, markup.indexOf('>', ulAt) + 1)
-
-    expect(ul).toContain('flex-wrap')
-    expect(ul).toContain('md:flex-col')
-    // 줄 사이 선은 세로 목록에만 — 칩 사이에 선을 긋지 않는다
-    expect(ul).toContain('md:[&amp;&gt;li+li]:border-t')
-    expect(ul).not.toMatch(/(?<![\w:])\[&amp;&gt;li\+li\]:border-t/)
-  })
-
-  it('모든 앵커가 md 미만에서 테두리 알약이고 md 이상에서 세로 줄로 돌아간다', () => {
-    const anchors = tocAnchors(renderOverview({ verdicts: verdictsOf(3) }))
-
-    expect(anchors).toHaveLength(3)
-    for (const anchor of anchors) {
-      expect(anchor).toMatch(/\brounded-full\b/)
-      expect(anchor).toMatch(/(?<![\w:-])border(?![\w-])/)
-      expect(anchor).toContain('md:border-0')
-      expect(anchor).toContain('md:-mx-2')
-      expect(anchor).toContain('min-h-11')
-    }
-  })
-
-  it('대기 골격도 같은 틀이다 — 판정이 와도 구획이 튀지 않는다', () => {
-    const markup = renderOverview({ verdicts: [], verdictsPending: true })
-    const ulAt = markup.indexOf('<ul aria-hidden')
-    const ul = markup.slice(ulAt, markup.indexOf('>', ulAt) + 1)
-
-    expect(ul).toContain('flex-wrap')
-    expect(ul).toContain('md:flex-col')
   })
 })

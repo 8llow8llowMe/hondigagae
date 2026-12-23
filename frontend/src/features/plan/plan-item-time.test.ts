@@ -3,10 +3,12 @@ import { renderToStaticMarkup } from 'react-dom/server'
 
 import { describe, expect, it } from 'vitest'
 
+import { PlanDayEditor } from '@/features/plan/plan-day-editor'
 import { PlanDaySection } from '@/features/plan/plan-day-section'
 import { PlanItemRow, timeChipFocusKey } from '@/features/plan/plan-item-row'
 import { PlanItemTimeView, type PlanItemTimeViewProps } from '@/features/plan/plan-item-time-view'
 import { messages } from '@/lib/messages'
+import { toEditItems } from '@/lib/plan/day-items'
 import type { PlanItemRowModel } from '@/lib/plan/detail'
 import {
   planDayAdd,
@@ -88,8 +90,8 @@ describe('PlanItemRow — 시간 칩 (#1028)', () => {
   it('칩이 제목보다 앞이다 — D14-3 시각 줄 자리 그대로다', () => {
     const markup = renderRow({ ...PLACE_ITEM, startTime: '10:30:00' })
 
-    // 칩 이름(aria-label)에도 제목이 있으므로 제목 요소(`<h4`)로 잰다
-    expect(markup.indexOf('>10:30<')).toBeLessThan(markup.indexOf('<h4'))
+    // 칩 이름(aria-label)에도 제목이 있으므로 제목 요소(`<h3`)로 잰다
+    expect(markup.indexOf('>10:30<')).toBeLessThan(markup.indexOf('<h3'))
   })
 
   it('칩은 링크 밖이다 — 링크 안에 버튼을 넣지 않는다 (D6)', () => {
@@ -158,7 +160,7 @@ describe('PlanItemRow — 시간 칩 (#1028)', () => {
 })
 
 describe('PlanDaySection — 시간 칩 배선 (#1028)', () => {
-  function renderDay(editing: boolean) {
+  function renderDay() {
     return renderToStaticMarkup(
       createElement(PlanDaySection, {
         day: 1,
@@ -170,9 +172,7 @@ describe('PlanDaySection — 시간 칩 배선 (#1028)', () => {
         basisPetName: null,
         verdictFailed: false,
         onRetryVerdict: () => undefined,
-        editing,
         onStartEdit: () => undefined,
-        editor: editing ? createElement('p', null, '편집기') : null,
         add: planDayAdd,
         visit: planDayVisit,
         walkSafety: planDayWalkSafety,
@@ -183,11 +183,31 @@ describe('PlanDaySection — 시간 칩 배선 (#1028)', () => {
   }
 
   it('일자 카드의 행마다 칩이 선다', () => {
-    expect(renderDay(false)).toContain(messages.plan.itemTimeAddLabel.replace('{title}', TITLE))
+    expect(renderDay()).toContain(messages.plan.itemTimeAddLabel.replace('{title}', TITLE))
   })
 
   it('편집 중에는 칩이 없다 — 행이 편집기로 바뀐다', () => {
-    expect(renderDay(true)).not.toContain(messages.plan.itemTimeAddAction)
+    const markup = renderToStaticMarkup(
+      createElement(PlanDayEditor, {
+        day: 1,
+        items: toEditItems(planDetail.items),
+        dirty: false,
+        saving: false,
+        error: null,
+        announcement: '',
+        focusTarget: null,
+        onClearFocus: () => undefined,
+        onMove: () => undefined,
+        onToggleRemoved: () => undefined,
+        onSave: () => undefined,
+        onCancel: () => undefined,
+        onSaveWithTimes: () => undefined,
+      }),
+    )
+
+    expect(markup).toContain(TITLE)
+    expect(markup).not.toContain('data-plan-time-chip')
+    expect(markup).not.toContain(messages.plan.itemTimeAddAction)
   })
 })
 
@@ -307,7 +327,7 @@ describe('PlanItemTimeView — 전자시계 모달 (#1028)', () => {
   */
   it('설명이 방향키를 말하지 않는다 — 모바일에는 없다', () => {
     expect(messages.plan.itemTimeModalDescription).not.toContain('방향키')
-    expect(messages.plan.itemTimeModalDescription).toContain('▲▼')
+    expect(messages.plan.itemTimeModalDescription).toContain('화살표를 누르거나')
   })
 
   it('설명은 aria-describedby 로 열 때 함께 읽힌다', () => {

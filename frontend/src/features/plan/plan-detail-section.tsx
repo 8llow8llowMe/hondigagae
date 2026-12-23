@@ -1,18 +1,20 @@
 'use client'
 
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import Link from 'next/link'
 
-import { Banner } from '@/components/banner'
 import { ConfirmModal } from '@/components/confirm-modal'
-import { EmergencyIcon } from '@/components/icons'
-import { Surface, SurfaceList, SurfaceStack } from '@/components/surface'
+import { ChevronRightIcon } from '@/components/icons'
+import { Surface, SurfaceList } from '@/components/surface'
+import { focusPlanDay } from '@/features/plan/focus-plan-day'
 import { PlanBriefingBanner } from '@/features/plan/plan-briefing-banner'
 import { PlanDayEditor } from '@/features/plan/plan-day-editor'
+import { PlanDayJump } from '@/features/plan/plan-day-jump'
 import { PlanDayMoveAddModal } from '@/features/plan/plan-day-move-add-modal'
 import { memoEditFocusKey, PlanDaySection } from '@/features/plan/plan-day-section'
 import { PlanForecastNotice } from '@/features/plan/plan-forecast-notice'
 import { PlanItemMemoModal } from '@/features/plan/plan-item-memo-modal'
-import { PlanItemRow, timeChipFocusKey } from '@/features/plan/plan-item-row'
+import { PlanItemMeta, timeChipFocusKey } from '@/features/plan/plan-item-row'
 import { PlanItemTimeModal } from '@/features/plan/plan-item-time-modal'
 import { PlanManageMenu } from '@/features/plan/plan-manage-menu'
 import { PlanOverviewPanel } from '@/features/plan/plan-overview-panel'
@@ -33,6 +35,7 @@ import { dayRegenerateBlock } from '@/lib/ai-plan/regenerate'
 import { todayDay } from '@/lib/date/day'
 import { useUnsavedWarning } from '@/lib/form/use-unsaved-warning'
 import { messages } from '@/lib/messages'
+import { placeHrefFromPlan } from '@/lib/place/plan-context'
 import { basisPetNameOf } from '@/lib/plan/basis-pet'
 import { initialClockTime, toClockTime } from '@/lib/plan/clock-time'
 import type { PlanCompanions } from '@/lib/plan/companion-pets'
@@ -40,12 +43,7 @@ import { planConfirmCheck } from '@/lib/plan/confirm-check'
 import { addPlanDays, planPhaseOf } from '@/lib/plan/date'
 import { placeIdsOf, placeItemTypeOf } from '@/lib/plan/day-items'
 import { dayItemsLock, dayItemsSaveLocks } from '@/lib/plan/day-items-lock'
-import {
-  groupItemsByDay,
-  lodgingBasisFor,
-  type PlanItemRowModel,
-  toItemRows,
-} from '@/lib/plan/detail'
+import { groupItemsByDay, isPlaceTarget, lodgingBasisFor, toItemRows } from '@/lib/plan/detail'
 import { planForecastNotice } from '@/lib/plan/forecast-notice'
 import {
   itemMemoModalProps,
@@ -64,6 +62,7 @@ import {
   dayHasLookupFailed,
   walkSafetyByItemId,
 } from '@/lib/plan/walk-safety'
+import { INSET_CLASS } from '@/lib/ui/inset'
 import type { Pet } from '@/types/pet'
 import type { PlaceDetail } from '@/types/place'
 import type {
@@ -73,26 +72,7 @@ import type {
   PlanWeatherResponse,
 } from '@/types/plan'
 
-/**
- * 일정 상세 레이아웃 — 좌 레일(개요) + 우 본문(일자 섹션).
- *
- * **`.rail-layout` 을 그대로 쓰고 `.rail-layout-detail` 변형은 쓰지 않는다.** 그 변형은
- * DOM 순서와 데스크톱 배치가 다른 장소 상세용이다. 일정 상세는 모바일에서도 개요가 맨
- * 위라 **DOM 순서 그대로(레일 먼저)** 두면 두 레이아웃이 같이 성립한다 (D1).
- *
- * **3층 표면이다** (`DESIGN.md §0`, 이슈 #447). `main` 이 L0 바닥(`Canvas`, 페이지가 건다),
- * 좌 레일과 우 열이 각각 `SurfaceStack` 으로 L1 카드를 쌓는다. **열 구분선과 밴드를
- * 걷었다** — 카드 사이·열 사이로 바닥이 비쳐 L0 이 그 일을 한다 (홈 #428 과 같은 구조).
- *
- * **카드 판정**:
- * - 제목 줄(제목 · 상태 · 기간 · D-day · 동행 반려견)도 **카드다** (#553) — 판정 3문에
- *   셋 다 걸린다. 근거는 `PlanOverviewPanel` 머리주석이 정본이다.
- * - 좌 레일 카드: `개요` · `일자별 적합도` 목차 · `준비물` · **완료면 `후기`** · `병원 배너`
- *   (홈이 배너를 카드에 넣는 것과 같다 — 상시 진입점은 자기 카드를 갖지 않지만 레일의 한
- *   이야기 "위급하면" 은 카드다).
- * - 우 열은 **일자마다 카드 하나** (`PlanDaySection`), 기간 밖 항목도 카드.
- * - 확정 버튼은 **액션이라 카드가 아니다** — 개요 카드 아래, 바닥 위에 선다 (#553).
- */
+/** 일정 상세. 머리와 일자 칩 아래로 왼쪽은 일자 일정, 오른쪽은 확정·준비물·급할 때. 좁은 화면은 한 줄로 잇는다 */
 /**
  * 준비물 카드의 앵커 (#732). **빈 갈래의 스트립이 가리키는 곳이다.**
  *
@@ -196,11 +176,21 @@ export function PlanDetailSection({
   })
 
   /**
-   * **한 번에 한 일자만 편집한다** — 일괄 교체 단위가 일자다 (E0).
-   * `pendingDay` 는 편집 중에 다른 일자를 눌렀을 때 확인 모달이 들고 있는 대상이다.
+   * **한 번에 한 일자만 편집한다** — 일괄 교체 단위가 일자다 (E0). 편집 화면이 상세를 통째로
+   * 대신하므로 편집 중에 다른 일자를 여는 길은 없다.
    */
   const [editingDay, setEditingDay] = useState<number | null>(null)
-  const [pendingDay, setPendingDay] = useState<number | null>(null)
+  /** 편집을 닫고 돌아갈 일자. 상세가 다시 그려진 뒤 그 제목으로 화면과 포커스를 옮긴다 */
+  const returnDayRef = useRef<number | null>(null)
+  useEffect(() => {
+    if (editingDay !== null) {
+      returnDayRef.current = editingDay
+      return
+    }
+    if (returnDayRef.current === null) return
+    focusPlanDay(returnDayRef.current)
+    returnDayRef.current = null
+  }, [editingDay])
   const [discarding, setDiscarding] = useState(false)
   /**
    * 열린 편집기가 동선 다시 정렬 제안을 받아 추천 순서로 열렸다 (#1462 · D31-2). 안내 줄은 `dirty` 일 때만
@@ -412,25 +402,17 @@ export function PlanDetailSection({
     edit.start(group.items, order)
   }
 
-  /** 편집 중이면 먼저 묻는다. 아니면 바로 연다 */
   function requestEditor(day: number) {
     /*
       그 일자 저장(담기 · 이동 추가 · 시각 · 메모)이 도는 중이면 낡은 목록으로 열린다 (F6). 버튼이
       `disabled` 로 서지만(#1488) 누른 순간에도 한 번 더 본다 — 반영 전 클릭이 있다.
     */
     if (dayItemsLockState.blocksEntry(day)) return
-    if (editingDay !== null && edit.dirty) {
-      setPendingDay(day)
-      setDiscarding(true)
-      return
-    }
     openEditor(day)
   }
 
   function requestCancel() {
     if (edit.dirty) {
-      // 대상이 없으면 "닫기" 다
-      setPendingDay(null)
       setDiscarding(true)
       return
     }
@@ -525,339 +507,180 @@ export function PlanDetailSection({
   const packing = usePlanPackingList(plan.planId)
   const packingPlace = packingPlacement(plan, today, packing.data ?? null)
 
-  /*
-    준비물 (#155). **개요를 근거로 만드는 일정 전체의 것이라 좌측 레일이다** — 특정 일자
-    옆에 두면 그 날 것으로 읽힌다.
-
-    **한 자리에만 선다.** 두 자리에 렌더하고 한쪽을 `hidden` 으로 두지 않는다 —
-    스크린리더가 두 번 읽고, `PlanPackingList` 가 `useQuery` 를 들어 **마운트가 둘**이
-    된다 (D11-9-3 의 기각 표).
-
-    **`id` 는 빈 갈래의 스트립이 가리키는 곳이다** (#732). `scroll-mt` 는 `sticky` 헤더
-    (`h-14`) 뒤로 제목이 들어가지 않게 한다 — `Surface` 의 `titleId` 가 같은 값을 쓴다.
-  */
-  const packingCard = (
-    <div id={PLAN_PACKING_ANCHOR_ID} className="scroll-mt-20">
-      <Surface aria-label={messages.plan.packingHeading}>
-        <PlanPackingList planId={plan.planId} preview={packingPlace === 'promoted'} />
-      </Surface>
-    </div>
-  )
-
   return (
-    <div className="rail-layout rail-layout-split">
-      {/*
-        **레일을 고정하지 않는다 — 페이지가 레일만큼 길어진다.**
-
-        레일은 자기 높이대로 서고, grid 행 높이가 `max(좌, 우)` 가 되어 페이지가 그만큼
-        늘어난다. `.rail-layout` 의 `min-block-size: 100dvh - 헤더` 는 최소값이므로 레일이
-        더 길면 그쪽이 이긴다.
-
-        **고정을 두 번 시도했다가 걷었다.** 처음에는 `lg:sticky lg:self-start` 였는데, 개요가
-        카드가 되고 확정 액션까지 레일로 들어오면서(#553) 초안 일정의 레일이 1000px 을
-        넘었다 — **고정된 요소가 뷰포트보다 길면 아래쪽이 화면 밖에 영원히 남는다.**
-        그래서 `rail-sticky`(자기 스크롤)로 바꿨더니 이번엔 **레일 안에 세로 막대**가 떴다.
-
-        둘 다 "레일이 뷰포트보다 길다" 는 같은 사실의 다른 증상이다. 고정을 걷으면 그 사실
-        자체가 문제가 아니게 된다 — 레일 아래쪽은 페이지를 굴리면 그대로 올라온다.
-
-        **치르는 값**: 우측 일자 카드를 길게 내려가면 개요와 확정 버튼이 화면에서 사라진다.
-        "짧으면 고정, 길면 흐름" 은 CSS 로 쓸 수 없어(고정 요소의 높이를 조건으로 걸 수단이
-        없다) 둘 중 하나를 골라야 했고, **손이 닿지 않는 쪽보다 사라지는 쪽**을 골랐다.
-
-        `PlanOverviewPanel` 안쪽에 고정을 되살리지 않는다 — 첫 블록만 고정하면 준비물·병원
-        배너가 그 위로 올라와 글자가 겹친다 (실측 scrollY=700: 개요 top 64~519 고정,
-        준비물 top −181, 배너 top −18).
-      */}
-      {/* 열 사이 24 — 마주 보는 쪽만 절반을 낸다 (globals.css `.rail-layout` 주석, #559) */}
-      <SurfaceStack className="rail-split-top lg:pr-3">
-        <PlanOverviewPanel
-          plan={plan}
-          companions={companions}
-          petPending={petPending}
-          today={today}
-          verdicts={weather?.days ?? []}
-          verdictsPending={weatherLoading}
-          /*
-            관리 진입점은 일정의 신원 옆에 둔다 — `PlanManageMenu` 주석 참고.
-            **역방향 상태 변경도 이 메뉴 안이다** (#653). 출발 전에는 `여행 완료하기` 도
-            여기로 내려온다 (#732).
-          */
-          menu={
-            <PlanManageMenu
-              plan={plan}
-              pets={pets}
-              today={todayDay(today)}
-              status={status}
-              statusActions={statusLayout.menu}
-            />
-          }
-          /*
-            **확정 액션이 개요 카드 바로 아래다** (이슈 #553). 예전에는 우측 일자 열의
-            **맨 끝**이라, 3일 일정이면 마지막 날 카드까지 굴려야 버튼이 나왔다 — 초안을
-            확정하는 것은 특정 일자가 아니라 **일정 전체**의 상태 변경인데 자리가 마지막
-            일자에 딸린 것처럼 읽혔다.
-
-            **상태 배지 바로 아래가 맞는 자리다.** `초안 → 확정` 은 그 배지가 말하는 값을
-            바꾸는 일이다. 페이지 맨 위에서 늘 보이고, 마지막 날 카드까지 굴려야 나오던
-            예전보다 훨씬 가깝다 — 다만 레일이 고정이 아니므로 길게 내려가면 함께 올라간다
-            (위 레일 주석의 "치르는 값").
-
-            **출발 전에는 이 자리가 빌 수 있다** (#732 · #971). `여행 완료하기` 는 D-1 에 누를
-            수 있는 일이 아닌데도 화면에서 가장 큰 색면이었다 — 시작일 전에는 서버가
-            `PLAN_026` 으로 거절하므로 어디에도 없고, 출발 당일에는 `⋮` 메뉴로 내려간다.
-            그 빈 자리를 판정 스트립(개요 카드 안)이 대신 갖는다. 초안의 `확정하기` 는
-            그대로 남는다.
-          */
-          action={
-            <PlanStatusAction
+    <>
+      {editingDay !== null ? (
+        <div className="mx-auto flex w-full max-w-140 flex-1 flex-col">
+          <PlanDayEditor
+            // 다른 날로 옮겨 열면 스크롤과 포커스를 처음부터 다시 잡는다
+            key={editingDay}
+            day={editingDay}
+            resetsVisits={days[editingDay - 1]?.items.some((item) => item.visited) ?? false}
+            reorderPreview={reorderPreview && edit.dirty}
+            items={edit.items}
+            dirty={edit.dirty}
+            saving={edit.saving}
+            error={edit.error}
+            announcement={edit.announcement}
+            focusTarget={edit.focusTarget}
+            onClearFocus={edit.clearFocus}
+            onMove={edit.move}
+            onToggleRemoved={edit.toggle}
+            onSave={() => {
+              if (!dayItemsBusy) edit.save(editingDay)
+            }}
+            onCancel={requestCancel}
+            timeRealign={edit.timeRealign}
+            onSaveWithTimes={(realign) => {
+              if (!dayItemsBusy) edit.saveWithTimes(editingDay, realign)
+            }}
+            blocked={dayItemsBusy}
+          />
+        </div>
+      ) : (
+        <>
+          <PlanOverviewPanel
+            plan={plan}
+            companions={companions}
+            petPending={petPending}
+            today={today}
+            menu={
+              <PlanManageMenu
+                plan={plan}
+                pets={pets}
+                today={todayDay(today)}
+                status={status}
+                statusActions={statusLayout.menu}
+              />
+            }
+          />
+          <div className="mt-4 flex flex-col gap-3 empty:hidden">
+            <PlanBriefingBanner
               planId={plan.planId}
-              statusCode={plan.status.code}
-              action={statusLayout.button}
-              saving={status.saving}
-              failure={status.failure}
-              result={status.result}
-              // 확정 전 점검 (#1425 · D26) — 기간 밖 항목은 고치러 갈 일자가 없어 넣지 않는다
-              confirmCheck={planConfirmCheck(days)}
-              onAction={status.run}
+              startDate={plan.startDate}
+              endDate={plan.endDate}
+              today={todayDay(today)}
             />
-          }
-        />
-
-        {/*
-          출발 전 여행 브리핑 진입점 (#626 · 명세 D16-1). **개요 카드 바로 아래, 위
-          레일이다** — 아래 레일(준비물·후기·응급 배너)은 모바일에서 일자 카드 뒤라,
-          출발 당일 아침에 여는 사람에게 그날 브리핑이 거기 있으면 늦다.
-
-          **노출은 날짜 축 하나로 가른다** — 배너 컴포넌트가 `pickBriefingDate` 로 판정하고
-          기간 밖이면 스스로 `null` 을 낸다 (`plan-briefing-banner.tsx` 머리주석).
-        */}
-        <PlanBriefingBanner
-          planId={plan.planId}
-          startDate={plan.startDate}
-          endDate={plan.endDate}
-          today={todayDay(today)}
-        />
-
-        {/*
-          **승격 갈래에서 준비물이 여기 붙는다** (#665 · D11-9-3). 옮기는 것은 이 카드
-          **하나**이고 `.rail-layout-split` 규칙도 새 클래스도 건드리지 않는다 — 옮겨야
-          하는 카드가 하필 `row 1`/`row 2` 의 이음매에 있어서, 데스크톱 좌측 열에서 읽는
-          자리는 두 갈래가 **같다**(개요 → 준비물 → (후기) → 배너). 모바일 순서만 바뀐다.
-
-          **자기 여백을 붙이지 않는다** — 카드 사이 간격은 `SurfaceStack` 이 낸다
-          (모바일 8 · `md` 24). 승격해도 정방향 상태 버튼보다는 아래다: 확정·완료 액션은
-          `PlanOverviewPanel` 이 `action` 으로 카드 안에 내므로 상태 배지와 그 배지를
-          바꾸는 버튼 사이에 이 카드가 끼지 않는다.
-
-          **승격은 담을 것이 있을 때만이다** (#732) — 비면 아래 스트립이 대신 선다.
-        */}
-        {packingPlace === 'promoted' && packingCard}
-
-        {/*
-          **빈 갈래의 한 줄** (#732 · 진단 665-3). 승격 창은 열렸는데 목록이 비었을 때,
-          카드 대신 이 줄이 선다 — 진입점은 남기고 면적은 주지 않는다.
-
-          **브리핑 배너 아래다.** 둘 다 그날의 과업이지만 브리핑은 **읽을 것이 이미 있는**
-          진입점이고 이 줄은 아직 만들지 않은 것을 가리킨다. 강조(brand)를 받은 쪽이 위다.
-        */}
-        {packingPlace === 'strip' && <PlanPackingStrip targetId={PLAN_PACKING_ANCHOR_ID} />}
-      </SurfaceStack>
-
-      {/*
-        우: 일자마다 카드 하나. 카드 사이 간격(24 / 모바일 8)이 2a 밴드의 자리를 대신한다.
-
-        **위 여백** — 모바일은 앞 스택(레일)과 8, 태블릿 한 컬럼은 앞 스택의 아래 24 가 이미
-        있어 0, 데스크톱 2단은 자기 열의 첫 요소라 24 다 (장소 상세 #443 과 같은 처리).
-      */}
-      <SurfaceStack className="rail-split-main pt-2 md:pt-0 lg:pt-6 lg:pl-3">
-        {/*
-          동선 지도 (#743). **일자 카드 위, 같은 열이다** — 레일이 고정이 아니라(위 주석)
-          지도를 왼쪽에 두면 카드를 읽으며 내려가는 동안 화면에서 사라진다. 지도와 목록은
-          서로를 가리키는 한 쌍이라 떨어지면 대응이 끊긴다.
-
-          **찍을 좌표가 없으면 스스로 `null` 을 낸다** — 여기서 갈래를 만들지 않는다.
-        */}
-        <PlanRouteCard totalDays={plan.totalDays} days={days} />
-
-        {forecastNotice !== null && <PlanForecastNotice sentences={forecastNotice.sentences} />}
-
-        {days.map((group, index) => (
-          <PlanDaySection
-            key={group.day}
-            day={group.day}
-            planId={plan.planId}
-            date={addPlanDays(plan.startDate, group.day - 1)}
-            rows={toItemRows(group.items, lodgingBasisFor(group.day, days))}
-            routeReorder={dayRouteReorder(group.day, group.items)}
-            reorderPreview={reorderPreview && editingDay === group.day && edit.dirty}
-            places={places}
-            verdict={weather?.days.find((entry) => entry.day === group.day)}
-            petConditionApplied={weather?.petConditionApplied ?? true}
-            basisPetName={basisPetNameOf(
-              weather?.days.find((entry) => entry.day === group.day)?.basisPetId ?? null,
-              plan.petIds,
-              petNames,
+            {packingPlace !== 'default' && (
+              <PlanPackingStrip targetId={PLAN_PACKING_ANCHOR_ID} list={packing.data ?? null} />
             )}
-            verdictFailed={weatherFailed}
-            verdictPending={weatherLoading}
-            onRetryVerdict={onRetryWeather}
-            editing={editingDay === group.day}
-            onStartEdit={() => requestEditor(group.day)}
-            editBlocked={dayItemsLockState.blocksEntry(group.day)}
-            regenerateHref={
-              regenerateBlocked ? null : `/plans/${plan.planId}/days/${group.day}/regenerate`
-            }
-            add={{
-              href: `/plans/${plan.planId}/days/${group.day}/add`,
-              addedPlaceIds: placeIdsOf(group.items),
-              /*
-                  **일자로 좁혀 넘긴다.** 훅은 화면 전체에 하나뿐이라, 좁히지 않으면
-                  3일차에서 난 실패가 실내 대안 블록이 있는 **모든 일자**에 뜨고
-                  같은 장소가 두 일자의 대안일 때 두 행이 함께 스피너를 낸다.
-                */
-              pendingPlaceId: addPlace.pending?.day === group.day ? addPlace.pending.placeId : null,
-              busy: dayItemsBusy,
-              error: addPlace.failure?.target.day === group.day ? addPlace.failure.error : null,
-              onAdd: (alternative) =>
-                addPlace.add({
-                  day: group.day,
-                  // **그 일자의 현재 항목 전부**를 되싣는다 — 일괄 교체다 (E1)
-                  dayItems: group.items,
-                  /*
-                    **실내 대안도 음식점은 `MEAL` 로 담는다** (#1516 · 일정상세 D26-5). 대안의
-                    `contentType` 은 nullable 이라 모르면 `PLACE` 다 — 판정은 `placeItemTypeOf` 하나.
-                  */
-                  place: {
-                    placeId: alternative.placeId,
-                    title: alternative.title,
-                    itemType: placeItemTypeOf(alternative),
-                  },
-                }),
-              onAddMove: () => openMoveAdd(group.day),
-            }}
-            visit={{
-              visitOf: (planItemId) => ({
-                pending: visit.pending.has(planItemId),
-                error: visit.failures.get(planItemId) ?? null,
-                onToggle: (next) => visit.toggle(planItemId, next),
-                compact: beforeDeparture,
-                canMark,
-              }),
-            }}
-            itemTime={{ onOpen: (planItemId) => openItemTime(group.day, planItemId) }}
-            itemMemo={{ onOpen: (planItemId) => openItemMemo(group.day, planItemId) }}
-            forecastPending={forecastNotice?.pendingByDay.get(group.day) ?? null}
-            walkSafety={{
-              of: (planItemId) => walkSafetyMap.get(planItemId),
-              /*
-                **전체 5xx 는 일정 전체에 한 번뿐이다** — 첫 일자 카드에만 낸다
-                (D15-7 "재시도 버튼은 일자마다가 아니라 한 번"). 나머지 일자는 항목만
-                보여 준다.
-              */
-              failed: walkSafetyFailed && index === 0,
-              hasLookupFailed: dayHasLookupFailed(dayWalkSafety.get(group.day) ?? []),
-              onRetry: onRetryWalkSafety,
-            }}
-            editor={
-              editingDay !== group.day ? null : (
-                <PlanDayEditor
-                  items={edit.items}
-                  dirty={edit.dirty}
-                  saving={edit.saving}
-                  error={edit.error}
-                  announcement={edit.announcement}
-                  focusTarget={edit.focusTarget}
-                  onClearFocus={edit.clearFocus}
-                  onMove={edit.move}
-                  onToggleRemoved={edit.toggle}
-                  onSave={() => {
-                    // 다른 일자 저장이 id 를 바꾸는 중이면 편집 목록이 낡았다 (F6)
-                    if (!dayItemsBusy) edit.save(group.day)
+          </div>
+          <div className="mt-4">
+            <PlanDayJump
+              totalDays={plan.totalDays}
+              verdicts={weather?.days ?? []}
+              verdictsPending={weatherLoading}
+            />
+          </div>
+
+          <div className="mt-6 grid grid-cols-1 gap-11 md:gap-14 lg:grid-cols-[1fr_340px] lg:items-start lg:gap-16">
+            <div className="flex min-w-0 flex-col gap-11 md:gap-14">
+              <PlanRouteCard totalDays={plan.totalDays} days={days} />
+              {forecastNotice !== null && (
+                <PlanForecastNotice sentences={forecastNotice.sentences} />
+              )}
+              {days.map((group, index) => (
+                <PlanDaySection
+                  key={group.day}
+                  day={group.day}
+                  planId={plan.planId}
+                  date={addPlanDays(plan.startDate, group.day - 1)}
+                  rows={toItemRows(group.items, lodgingBasisFor(group.day, days))}
+                  routeReorder={dayRouteReorder(group.day, group.items)}
+                  places={places}
+                  verdict={weather?.days.find((entry) => entry.day === group.day)}
+                  petConditionApplied={weather?.petConditionApplied ?? true}
+                  basisPetName={basisPetNameOf(
+                    weather?.days.find((entry) => entry.day === group.day)?.basisPetId ?? null,
+                    plan.petIds,
+                    petNames,
+                  )}
+                  verdictFailed={weatherFailed}
+                  verdictPending={weatherLoading}
+                  onRetryVerdict={onRetryWeather}
+                  onStartEdit={() => requestEditor(group.day)}
+                  editBlocked={dayItemsLockState.blocksEntry(group.day)}
+                  regenerateHref={
+                    regenerateBlocked ? null : `/plans/${plan.planId}/days/${group.day}/regenerate`
+                  }
+                  add={{
+                    href: `/plans/${plan.planId}/days/${group.day}/add`,
+                    addedPlaceIds: placeIdsOf(group.items),
+                    pendingPlaceId:
+                      addPlace.pending?.day === group.day ? addPlace.pending.placeId : null,
+                    busy: dayItemsBusy,
+                    error:
+                      addPlace.failure?.target.day === group.day ? addPlace.failure.error : null,
+                    onAdd: (alternative) =>
+                      addPlace.add({
+                        day: group.day,
+                        dayItems: group.items,
+                        place: {
+                          placeId: alternative.placeId,
+                          title: alternative.title,
+                          itemType: placeItemTypeOf(alternative),
+                        },
+                      }),
+                    onAddMove: () => openMoveAdd(group.day),
                   }}
-                  onCancel={requestCancel}
-                  timeRealign={edit.timeRealign}
-                  onSaveWithTimes={(realign) => {
-                    if (!dayItemsBusy) edit.saveWithTimes(group.day, realign)
+                  visit={{
+                    visitOf: (planItemId) => ({
+                      pending: visit.pending.has(planItemId),
+                      error: visit.failures.get(planItemId) ?? null,
+                      onToggle: (next) => visit.toggle(planItemId, next),
+                      compact: beforeDeparture,
+                      canMark,
+                    }),
                   }}
-                  // 다른 일자 저장이 도는 동안 저장 답이 `disabled` 로 선다 (#1488). 위 두 판정은 반영 전 클릭용이다
-                  blocked={dayItemsBusy}
+                  itemTime={{ onOpen: (planItemId) => openItemTime(group.day, planItemId) }}
+                  itemMemo={{ onOpen: (planItemId) => openItemMemo(group.day, planItemId) }}
+                  forecastPending={forecastNotice?.pendingByDay.get(group.day) ?? null}
+                  walkSafety={{
+                    of: (planItemId) => walkSafetyMap.get(planItemId),
+                    failed: walkSafetyFailed && index === 0,
+                    hasLookupFailed: dayHasLookupFailed(dayWalkSafety.get(group.day) ?? []),
+                    onRetry: onRetryWalkSafety,
+                  }}
                 />
-              )
-            }
-          />
-        ))}
+              ))}
+              <PlanOutOfRangeSection items={outOfRange} />
+            </div>
 
-        <PlanOutOfRangeSection items={outOfRange} />
-      </SurfaceStack>
-
-      {/*
-        ── 준비물 · 후기 · 배너는 **일자 뒤**다 (#653 · 진단 PL-3 · 명세 D11-3)
-
-        예전에는 개요 바로 아래, 일자보다 위였다 — 390 실측에서 준비물(246px)과 배너(76px)가
-        세 상태 모두에서 일자를 아래로 밀었고, 완료 일정은 후기(304px)까지 더해져 `1일차` 가
-        **954px**(1.13 화면 아래)였다. 준비물은 **출발 전날 과업**이고 후기는 다녀온 뒤의
-        것이라, 오늘 이 화면을 연 사람이 찾는 것(그 날 판정과 담은 장소)보다 앞에 설 이유가 없다.
-
-        **그 근거가 뒤집히는 이틀만 준비물이 빠진다** (#665 · 명세 D11-9). `D-1` · `D-0` 에는
-        그날 이 화면을 연 사람이 찾는 것이 짐 목록이라 위 레일로 옮겨 간다. **후기·배너는
-        승격 대상이 아니다** — 후기는 다녀온 뒤의 것이고 배너는 상시 진입점이라 둘 다
-        D-day 와 무관하다.
-
-        **그 이틀에도 담을 것이 없으면 여기 남는다** (#732 · 진단 665-3). #665 는 시간만
-        보고 올렸는데, 그러면 전날 화면 맨 위에 서는 것이 설명 두 문단과 빈 상태였다 —
-        "그날 찾는 것이 짐 목록" 이라는 근거는 **목록이 있을 때**의 이야기다. 비면 개요
-        아래 한 줄(`PlanPackingStrip`)이 여기로 보내고, 카드는 자기 자리를 지킨다.
-
-        **데스크톱에서는 여전히 좌측 레일이다** — `.rail-layout-split` 이 이 블록을 1열 2행에
-        놓아 개요 아래로 되돌린다. 모바일 순서만 바뀐다 (globals.css).
-
-        간격은 `pt-2 md:pt-0` 이다 — 모바일 8, 그 위로는 0. **`lg:pt-6` 을 주지 않는다**:
-        일자 스택과 달리 이 블록은 데스크톱에서 **자기 열의 첫 요소가 아니라 위 레일 다음**
-        이고, `SurfaceStack` 의 `md:p-6` 이 위 레일 아래쪽에 이미 24 를 내고 있다. 주면
-        24 가 둘 겹쳐 48 이 된다 (실측). `md:pt-0` 을 빠뜨려도 같은 일이 768~1023 에서 난다.
-      */}
-      <SurfaceStack className="rail-split-bottom pt-2 md:pt-0 lg:pr-3">
-        {/*
-          준비물의 **기본 자리**다 (#653). 승격 갈래(`D-1` · `D-0` **이고 담을 것이 있을
-          때**)에서만 위 레일 끝으로 옮겨 가 여기서 빠진다 (#665 · D11-9 · #732).
-
-          **빈 갈래에서도 여기 있다** (#732) — 위에서 유도하는 스트립이 가리키는 곳이 바로
-          이 카드다. 비었다고 카드를 없애지 않는다: 만드는 버튼이 그 안에 있다.
-
-          **`pt-2 md:pt-0` 은 승격 갈래에서도 그대로다** — 이 스택은 두 갈래 모두 일자
-          뒤(모바일) · 위 레일 뒤(데스크톱)라 아래 근거가 그대로 성립한다.
-        */}
-        {packingPlace !== 'promoted' && packingCard}
-
-        {/*
-          여행 후기 (#615). **완료 일정에만 카드를 연다.** 초안·확정에서 GET 을 치면
-          `PLAN_016` 이 난다. 일정 전체의 이야기라 특정 일자 옆이 아니라 레일에 둔다.
-        */}
-        {isReviewSectionVisible(plan.status.code) && (
-          <Surface aria-label={messages.plan.reviewHeading}>
-            <PlanReviewList plan={plan} />
-          </Surface>
-        )}
-
-        {/*
-          응급 브리핑 진입점 (#125). **배너 하나만 둔다** — 응답이 일자 × 방문 장소 ×
-          최대 3곳이라 여기 펼치면 개요·준비물이 그만큼 밀린다. 홈이 `/emergency` 를
-          배너로 여는 것과 같은 형태다.
-
-          **상시로 둔다.** 담긴 장소가 없으면 브리핑이 비지만, 그 사실도 들어가서 봐야
-          알 수 있다 — 진입점을 감추면 기능이 있는 줄도 모른다.
-        */}
-        <Surface>
-          <Banner
-            href={`/plans/${plan.planId}/emergency`}
-            title={messages.plan.emergencyHeading}
-            description={messages.plan.emergencyBannerDescription}
-            leading={<EmergencyIcon size={24} />}
-            inset="card"
-          />
-        </Surface>
-      </SurfaceStack>
+            <div className="flex min-w-0 flex-col gap-11 md:gap-14">
+              <PlanStatusAction
+                planId={plan.planId}
+                statusCode={plan.status.code}
+                action={statusLayout.button}
+                saving={status.saving}
+                failure={status.failure}
+                result={status.result}
+                confirmCheck={planConfirmCheck(days)}
+                onAction={status.run}
+              />
+              {isReviewSectionVisible(plan.status.code) && <PlanReviewList plan={plan} />}
+              <div id={PLAN_PACKING_ANCHOR_ID} className="scroll-mt-20">
+                <PlanPackingList planId={plan.planId} />
+              </div>
+              <Surface title={messages.plan.emergencySectionTitle}>
+                <Link
+                  href={`/plans/${plan.planId}/emergency`}
+                  className="focus-visible:ring-brand-500 mx-6 flex items-center justify-between gap-4 rounded-md py-4 focus-visible:ring-2 focus-visible:outline-none md:mx-0"
+                >
+                  <span className="min-w-0">
+                    <span className="text-title-2 text-fg block font-bold break-keep">
+                      {messages.plan.emergencyHeading}
+                    </span>
+                    <span className="text-body-2 text-fg-muted block">
+                      {messages.plan.emergencyBannerDescription}
+                    </span>
+                  </span>
+                  <ChevronRightIcon size={20} aria-hidden className="text-fg shrink-0" />
+                </Link>
+              </Surface>
+            </div>
+          </div>
+        </>
+      )}
 
       <PlanDayMoveAddModal
         open={moveDay !== null}
@@ -973,15 +796,10 @@ export function PlanDetailSection({
       */}
       <ConfirmModal
         open={discarding}
-        onClose={() => {
-          setDiscarding(false)
-          setPendingDay(null)
-        }}
+        onClose={() => setDiscarding(false)}
         onConfirm={() => {
           setDiscarding(false)
-          if (pendingDay === null) setEditingDay(null)
-          else openEditor(pendingDay)
-          setPendingDay(null)
+          setEditingDay(null)
         }}
         title={messages.plan.editDiscardTitle}
         description={messages.plan.editDiscardDescription}
@@ -989,7 +807,7 @@ export function PlanDetailSection({
         cancelLabel={messages.plan.editCancel}
         destructive
       />
-    </div>
+    </>
   )
 }
 
@@ -1003,23 +821,31 @@ export function PlanDetailSection({
 function PlanOutOfRangeSection({ items }: { items: PlanDetail['items'] }) {
   if (items.length === 0) return null
 
-  const rows: PlanItemRowModel[] = items.map((item) => ({
-    item,
-    distanceMeters: null,
-    distanceKind: null,
-  }))
-
   return (
     <Surface
       titleId="plan-out-of-range"
       title={messages.plan.outOfRangeTitle}
       description={
-        <p className="text-body-2 text-fg-muted">{messages.plan.outOfRangeDescription}</p>
+        <p className="text-body-1 text-fg-muted">{messages.plan.outOfRangeDescription}</p>
       }
     >
-      <SurfaceList className="border-border border-t">
-        {rows.map((row) => (
-          <PlanItemRow key={row.item.planItemId} model={row} />
+      <SurfaceList className={INSET_CLASS.card}>
+        {items.map((item) => (
+          <li key={item.planItemId} className="py-4">
+            <h3 className="text-title-2 text-fg font-bold break-words">
+              {isPlaceTarget(item) ? (
+                <Link
+                  href={placeHrefFromPlan(item.targetId as string, null)}
+                  className="focus-visible:ring-brand-500 rounded-sm focus-visible:ring-2 focus-visible:outline-none"
+                >
+                  {item.title}
+                </Link>
+              ) : (
+                item.title
+              )}
+            </h3>
+            <PlanItemMeta item={item} />
+          </li>
         ))}
       </SurfaceList>
     </Surface>

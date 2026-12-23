@@ -7,16 +7,22 @@ import { BackLink } from '@/components/back-link'
 import { ButtonLink } from '@/components/button'
 import { EmptyState } from '@/components/empty-state'
 import { ErrorState } from '@/components/error-state'
-import { Surface, SurfaceStack } from '@/components/surface'
-import { ViewToggle } from '@/components/view-toggle'
+import { MapIcon } from '@/components/icons'
+import { SkipLink } from '@/components/skip-link'
 import { PlaceFilterChips } from '@/features/place/place-filter-chips'
 import { PlaceFilterPetSync } from '@/features/place/place-filter-pet-sync'
 import { PlaceListSection } from '@/features/place/place-list-section'
 import { PlaceMapView } from '@/features/place/place-map-view'
 import { PlaceSearchField } from '@/features/place/place-search-field'
 import { usePlaceList } from '@/features/place/use-place-list'
+import { PageHead, PageShell } from '@/features/plan/page-shell'
 import { planAddPlaceAction, planAddPlaceNotice } from '@/features/plan/plan-add-place-action'
 import { PlanAddPlaceRow } from '@/features/plan/plan-add-place-row'
+import {
+  PlanAddPlaceMore,
+  PlanAddPlaceRows,
+  PlanAddPlaceSkeleton,
+} from '@/features/plan/plan-add-place-rows'
 import { planDayAnchorId } from '@/features/plan/plan-day-section'
 import { usePlanAddPlace } from '@/features/plan/use-plan-add-place'
 import { usePlanDetail } from '@/features/plan/use-plan-detail'
@@ -33,7 +39,6 @@ import {
 } from '@/lib/plan/add-place-focus'
 import { itemInsertIndex, placeIdsOf, placeItemTypeOf } from '@/lib/plan/day-items'
 import { groupItemsByDay } from '@/lib/plan/detail'
-import { INSET_CLASS } from '@/lib/ui/inset'
 import { PLAN_ADD_DEFAULT_VIEW, type ViewMode, viewModeHref } from '@/lib/url/view-mode'
 import type { PlaceFilters, PlaceSummary } from '@/types/place'
 
@@ -169,24 +174,10 @@ export function PlanAddPlaceView({
   */
   if (detail.isPending) {
     return (
-      <PlanAddPlaceShell
-        day={day}
-        backHref={backHref}
-        listHref={listHref}
-        mapHref={mapHref}
-        view={view}
-      >
-        <PlaceListSection
-          /* 인셋을 넘기지 않는다 — 기본 `card`(16/20)가 카드 안 행(`PlanAddPlaceRow`)과 같은 값이다 (#451) */
-          places={[]}
-          loading
-          errorStatus={null}
-          hasNext={false}
-          loadingMore={false}
-          onLoadMore={() => undefined}
-          onRetry={() => undefined}
-          onResetFilters={() => undefined}
-        />
+      <PlanAddPlaceShell day={day} backHref={backHref} mapHref={mapHref}>
+        <div className="mt-6">
+          <PlanAddPlaceSkeleton />
+        </div>
       </PlanAddPlaceShell>
     )
   }
@@ -195,15 +186,9 @@ export function PlanAddPlaceView({
     // 400(숫자가 아닌 planId)은 재시도로 풀리지 않는다 — 상세 화면과 같은 판단 (D5)
     if (detail.error instanceof ApiError && detail.error.status === 400) {
       return (
-        <PlanAddPlaceShell
-          day={day}
-          backHref={backHref}
-          listHref={listHref}
-          mapHref={mapHref}
-          view={view}
-        >
+        <PlanAddPlaceShell day={day} backHref={backHref} mapHref={mapHref}>
           <EmptyState
-            inset="card"
+            inset="main"
             title={messages.plan.detailBadRequestTitle}
             description={messages.plan.detailBadRequestDescription}
           />
@@ -212,15 +197,10 @@ export function PlanAddPlaceView({
     }
 
     return (
-      <PlanAddPlaceShell
-        day={day}
-        backHref={backHref}
-        listHref={listHref}
-        mapHref={mapHref}
-        view={view}
-      >
+      <PlanAddPlaceShell day={day} backHref={backHref} mapHref={mapHref}>
         <ErrorState
-          inset="card"
+          full
+          inset="main"
           title={messages.plan.detailErrorTitle}
           description={messages.plan.errorDescription}
           onRetry={() => void detail.refetch()}
@@ -241,15 +221,9 @@ export function PlanAddPlaceView({
   */
   if (group === undefined) {
     return (
-      <PlanAddPlaceShell
-        day={day}
-        backHref={`/plans/${planId}`}
-        listHref={listHref}
-        mapHref={mapHref}
-        view={view}
-      >
+      <PlanAddPlaceShell day={day} backHref={`/plans/${planId}`} mapHref={mapHref}>
         <EmptyState
-          inset="card"
+          inset="main"
           title={messages.plan.addPlaceDayMissingTitle.replace('{day}', String(day))}
           description={messages.plan.addPlaceDayMissingDescription.replace(
             '{totalDays}',
@@ -414,16 +388,17 @@ export function PlanAddPlaceView({
     )
   }
 
+  const listed = list.error === null && places.length > 0
+  const notes = [listed ? nearbyCaption : null, visitResetNotice].filter(
+    (note): note is string => note !== null,
+  )
+
   return (
     <PlanAddPlaceShell
       day={day}
       backHref={backHref}
-      planTitle={detail.data.title}
-      notice={visitResetNotice}
       beforeLodging={itemInsertIndex(group.items) < group.items.length}
-      listHref={listHref}
       mapHref={mapHref}
-      view={view}
       tools={
         /*
           **`/places` 목록 머리와 같은 순서·같은 모양이다** (#1012) — 검색이 칩 위다. 검색어는
@@ -436,7 +411,7 @@ export function PlanAddPlaceView({
         /* `/plans` 는 proxy.ts `PROTECTED_PATHS` 라 미로그인이 여기 닿지 않는다 (#200) */
         <>
           <PlaceSearchField filters={filters} />
-          <PlaceFilterChips filters={filters} authed className="lg:hidden" />
+          <PlaceFilterChips filters={filters} authed />
           {/* 반려견이 바뀌면 체구 필터 URL 을 맞춘다 (#1301 D1-2 ②) — 지도 갈래는 `PlaceMapView` 가 맡는다 */}
           <PlaceFilterPetSync filters={filters} authed />
         </>
@@ -449,153 +424,104 @@ export function PlanAddPlaceView({
         **어느 장소에서 잰 것인지 이름으로 말한다** (#1221 — `‘카멜리아힐’에서 가까운 순이에요.`).
         문구 규칙은 `addPlaceNearbyCaption`. 이름이 길면 두 줄로 접힌다(`break-keep` — 어절 단위).
       */}
-      {nearbyCaption !== null && places.length > 0 && (
-        <p className={`text-caption text-fg-muted pt-3 font-medium break-keep ${INSET_CLASS.card}`}>
-          {nearbyCaption}
-        </p>
-      )}
-      <PlaceListSection
-        /*
-          **인셋을 넘기지 않는다** (#451). 기본값 `card`(16/20)가 곧 이 목록의 자리다 —
-          행(`PlanAddPlaceRow`)도 카드 안에서 같은 값을 쓴다. 하나라도 어긋나면 목록이
-          실데이터로 바뀌는 순간 왼쪽 선이 뛴다.
-
-          **`headingLevel` 은 `3` 이다** (#456① · #556). #451 때는 껍데기 카드가 `aria-label`
-          만 갖고 `h2` 를 그리지 않아 기본값 `2` 가 맞았는데, 제목이 카드 머리로 들어오면서
-          카드가 `h2` 를 그린다. **`inset` 이 `card` 라서가 아니라 그 카드가 제목을 갖기
-          때문이다** — 두 축은 여전히 다른 것을 묻는다 (`place-list-section` 주석).
-        */
-        headingLevel={3}
-        places={places}
-        /* 상세를 받기 전(조회가 꺼진 동안)에도 `isPending` 이라 골격이 선다 */
-        loading={list.isPending}
-        /*
-          **검색어 0건이면 그 말을 되돌려 준다** (#1220) — `/places` · 지도 폴백과 같다. 머리의
-          `PlaceSearchField` 가 같은 `?keyword=` 를 쓴다.
-        */
-        keyword={filters.keyword}
-        /* 거리순은 좌표 없는 장소가 빠진다 — 0건이면 그 사실도 덧붙인다 (#1217) */
-        emptyNote={listOrigin === null ? undefined : messages.plan.addPlaceNearbyEmptyNote}
-        errorStatus={toErrorStatus(list.error)}
-        errorMessage={list.error instanceof ApiError ? list.error.rawMessage : undefined}
-        hasNext={lastPage?.hasNext ?? false}
-        loadingMore={list.isFetchingNextPage}
-        onLoadMore={() => void list.fetchNextPage()}
-        onRetry={() => void list.refetch()}
-        onResetFilters={() => router.replace(resetHref, { scroll: false })}
-        renderRow={(place) => (
-          <PlanAddPlaceRow
-            key={place.placeId}
-            place={place}
-            added={addedPlaceIds.has(place.placeId)}
-            pending={addPlace.pending?.placeId === place.placeId}
-            disabled={addPlace.adding}
-            /* 실패를 그 행에 남긴다 — 헤더에 모으면 스크롤 아래에서는 보이지 않는다 (F4) */
-            error={
-              addPlace.failure?.target.placeId === place.placeId ? addPlace.failure.error : null
-            }
-            confirmReason={confirming?.placeId === place.placeId ? confirming.reason : null}
-            onAdd={onAdd}
-          />
+      <div id="plan-add-place-list" tabIndex={-1} className="outline-none">
+        {notes.length > 0 && (
+          <p className="text-body-2 text-fg-muted mt-1 px-6 break-keep md:px-0">
+            {notes.join(' ')}
+          </p>
         )}
-      />
+        {list.isPending ? (
+          <PlanAddPlaceSkeleton />
+        ) : listed ? (
+          <>
+            <PlanAddPlaceRows>
+              {places.map((place) => (
+                <PlanAddPlaceRow
+                  key={place.placeId}
+                  place={place}
+                  added={addedPlaceIds.has(place.placeId)}
+                  pending={addPlace.pending?.placeId === place.placeId}
+                  disabled={addPlace.adding}
+                  error={
+                    addPlace.failure?.target.placeId === place.placeId
+                      ? addPlace.failure.error
+                      : null
+                  }
+                  confirmReason={confirming?.placeId === place.placeId ? confirming.reason : null}
+                  onAdd={onAdd}
+                />
+              ))}
+            </PlanAddPlaceRows>
+            <PlanAddPlaceMore
+              hasNext={lastPage?.hasNext ?? false}
+              loadingMore={list.isFetchingNextPage}
+              onLoadMore={() => void list.fetchNextPage()}
+            />
+          </>
+        ) : (
+          // 오류 · 빈 결과의 갈래와 문구는 장소 목록과 한 벌이다
+          <div className="mt-6">
+            <PlaceListSection
+              places={[]}
+              loading={false}
+              keyword={filters.keyword}
+              emptyNote={listOrigin === null ? undefined : messages.plan.addPlaceNearbyEmptyNote}
+              errorStatus={toErrorStatus(list.error)}
+              errorMessage={list.error instanceof ApiError ? list.error.rawMessage : undefined}
+              hasNext={false}
+              loadingMore={false}
+              onLoadMore={() => undefined}
+              onRetry={() => void list.refetch()}
+              onResetFilters={() => router.replace(resetHref, { scroll: false })}
+            />
+          </div>
+        )}
+      </div>
     </PlanAddPlaceShell>
   )
 }
 
-/**
- * 목록 갈래의 모든 상태가 공유하는 껍데기 — 뒤로가기 · `h1` · 부제 + L1 카드 하나.
- *
- * **오류·빈 상태에도 `h1` 이 있어야 한다.** 없으면 문서의 최상위 제목이 필터의
- * `h2 "필터"` 가 되어, 스크린리더 사용자가 무슨 화면인지 알 수 없다 (실측으로 잡았다).
- *
- * **3층 표면이다** (`DESIGN.md §0`, #451). 페이지가 `Canvas` 로 L0 바닥을 깔고 여기서
- * `SurfaceStack` 이 그 위에 쌓는다.
- *
- * **카드를 여기서 그린다.** 상태마다 `Surface` 를 반복하면 로딩·오류·빈 결과 중 하나만
- * 빠뜨려도 카드가 생겼다 사라진다 — 상태에 따라 표면이 바뀌면 안 된다 (#440 판단).
- * 그래서 `children` 은 항상 카드 안이고, **목록을 좁히는 도구(검색 · 필터 칩)만 `tools` 로
- * 따로 받는다** — 도구는 목록을 좁히고 카드 본문은 그 결과를 담는다 (#439 · #440 · #1012).
- *
- * **머리가 카드 안으로 들어갔다** (#556). 뒤로가기 · 제목 · 부제 · 보기 토글 · 필터 칩이
- * 전부 `Surface` 의 머리 슬롯으로 가고, 카드는 `fill` 로 열 높이를 다 쓰며 **본문만 구른다.**
- * 뒤로가기가 특히 여기 있어야 한다 — **이 화면의 유일한 퇴로**라, 바닥 위에 두면 목록을
- * 내려가는 동안 화면 밖으로 사라진다.
- *
- * **보이는 제목은 카드의 `h2` 이고 `h1` 은 `sr-only` 다** — `/places` · `/plans` · `/emergency`
- * 가 모두 쓰는 방식이다(#472 · #445 · #556). 지도 갈래는 떠 있는 머리 카드에 자기 `h1` 을
- * 그리므로 두 갈래가 같은 문자열을 내고, 보기 전환이 문서 구조를 바꾸지 않는다.
- *
- * **덤으로 제목 탐색 개요가 고쳐진다.** #451 이 "이 화면만 `h2 필터` 가 `h1` 보다 먼저인
- * 채로 남는다" 고 적어 둔 것은 제목이 **보이는** 페이지 머리라 레일 앞으로 못 올렸기
- * 때문이었는데, 제목이 카드 머리로 들어가면서 그 제약이 풀렸다.
- *
- * **export 는 테스트 몫이다** — `PlanAddPlaceView` 는 조회 훅을 들어 node 환경에서 렌더되지
- * 않는다(`testing-guide.md` §1). 머리의 '다녀옴' 경고(#1066)를 이 껍데기로 잰다.
- */
+/** 머리와 도구. 상세를 못 받은 갈래에도 되돌아가기와 제목은 선다 */
 export function PlanAddPlaceShell({
   day,
   backHref,
-  planTitle,
-  listHref,
   mapHref,
-  view,
   tools,
-  notice = null,
   beforeLodging = false,
   children,
 }: {
   day: number
   backHref: string
-  /** 아직 못 받았으면 생략한다 — 제목은 `day` 만으로 쓸 수 있다 */
-  planTitle?: string | undefined
-  /** 부제 아래 한 줄 — '다녀옴' 초기화 경고 (#1066). 없으면 줄 자체가 없다 */
-  notice?: string | null
-  /** 그날 끝에 숙박이 있어 담는 곳이 맨 뒤가 아니다 (#1175) — 부제가 "숙소 앞" 이라고 말한다 */
-  beforeLodging?: boolean
-  listHref: string
   mapHref: string
-  view: ViewMode
-  /** 머리 안, 제목 줄 **아래**에 서는 도구 (검색 + 모바일 필터 칩, #1012). 없으면 그 줄 자체가 없다 */
+  /** 검색 · 필터. 상세를 못 받은 갈래에는 없다 */
   tools?: ReactNode
+  /** 숙소가 맨 뒤에 있으면 그 앞에 담긴다 — 거짓말하지 않게 문장을 가른다 */
+  beforeLodging?: boolean
   children: ReactNode
 }) {
-  const title = messages.plan.addPlaceTitle.replace('{day}', String(day))
-  const subtitle = (
-    beforeLodging ? messages.plan.addPlaceSubtitleBeforeLodging : messages.plan.addPlaceSubtitle
-  ).replace('{day}', String(day))
-
   return (
-    /*
-      **건너뛰기 링크의 목적지다** (#472). 페이지가 레일 맨 앞에 둔 `목록으로 건너뛰기` 가
-      여기로 온다 — 전역 스킵 링크(`#main`)는 레일 **앞**이라 이 구간을 못 건너뛴다.
-      `tabIndex={-1}` 의 근거는 `surface.tsx` 의 `SurfaceStack` 주석에 있다 — Chromium 만
-      보면 없어도 되지만 보조기기 조합을 위해 둔다.
-    */
-    <SurfaceStack id="plan-add-place-list" tabIndex={-1} className="list-column">
-      {/* `h1` 은 페이지가 레일 **앞**에 `sr-only` 로 낸다 (#556) — 여기 두면 레일 뒤가 된다 */}
-      <Surface
-        fill
-        titleId="plan-add-place-heading"
-        title={title}
-        description={
-          <>
-            <p className="text-caption text-fg-muted font-medium">
-              {planTitle === undefined ? subtitle : `${planTitle} · ${subtitle}`}
-            </p>
-            {notice !== null && (
-              <p className="text-caption text-fg-muted mt-1 font-medium break-keep">{notice}</p>
-            )}
-          </>
+    <PageShell>
+      {/* 목록이 있는 갈래에만 선다. 대기·오류 화면에는 도착할 자리가 없다 */}
+      {tools !== undefined && (
+        <div className="relative">
+          <SkipLink href="#plan-add-place-list">{messages.common.skipToList}</SkipLink>
+        </div>
+      )}
+      <PageHead
+        back={{ label: messages.plan.addPlaceBack, href: backHref }}
+        title={messages.plan.addPlaceTitle.replace('{day}', String(day))}
+        lead={(beforeLodging
+          ? messages.plan.addPlaceSubtitleBeforeLodging
+          : messages.plan.addPlaceSubtitle
+        ).replace('{day}', String(day))}
+        trailing={
+          <ButtonLink href={mapHref} variant="secondary" leading={<MapIcon size={18} />}>
+            {messages.place.showMap}
+          </ButtonLink>
         }
-        /* 네 화면이 같은 보기 전환 버튼을 쓴다 — 카드 제목 줄은 `sm`(36) 이다 (#1125) */
-        trailing={<ViewToggle current={view} listHref={listHref} mapHref={mapHref} size="sm" />}
-        /* `titleRow` — 모바일에서 제목 왼쪽 같은 줄에 선다 (#539, `Surface` 머리가 감싼다) */
-        leading={<BackLink href={backHref} label={messages.plan.addPlaceBack} variant="titleRow" />}
-        tools={tools}
-      >
-        {children}
-      </Surface>
-    </SurfaceStack>
+      />
+      {tools !== undefined && <div className="relative mt-1">{tools}</div>}
+      {children}
+    </PageShell>
   )
 }

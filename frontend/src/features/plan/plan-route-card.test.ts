@@ -14,7 +14,7 @@ import type { PlanItemDetail, PlanItemPlace, PlanItemWalkCourse } from '@/types/
 
   **`next/dynamic` 도 목한다.** `MapCanvas` 는 `ssr: false` 라 서버 렌더에서 아무것도
   내지 않는 것이 정상인데, 목을 두지 않으면 청크 로더가 node 환경에서 걸린다. 지도 자체는
-  이 테스트의 관심사가 아니다 — 여기서 보는 것은 **칩 · 요약 · 결손 고지**다.
+  이 테스트의 관심사가 아니다 — 여기서 보는 것은 **설명 줄 · 결손 고지 · 일자 칩**다.
 */
 const searchParams = new URLSearchParams()
 
@@ -26,6 +26,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('next/dynamic', () => ({ default: () => () => null }))
 
 const { PlanRouteCard } = await import('@/features/plan/plan-route-card')
+const { PlanDayJump } = await import('@/features/plan/plan-day-jump')
 
 const HYEOPJAE: LatLng = { lat: 33.394, lng: 126.2396 }
 const OSULLOC: LatLng = { lat: 33.3057, lng: 126.2896 }
@@ -94,6 +95,11 @@ describe('PlanRouteCard — 그릴 것이 없으면 카드가 없다', () => {
   })
 })
 
+/** 설명 줄의 앞머리 — 일차와 곳 수 */
+function caption(template: string, stops: number): string {
+  return template.replace('{day}', '1').replace('{n}', String(stops)).split('{distance}')[0]!
+}
+
 describe('PlanRouteCard — 요약 줄', () => {
   it('일자와 곳 수를 말한다', () => {
     const html = render([
@@ -103,7 +109,7 @@ describe('PlanRouteCard — 요약 줄', () => {
       },
     ])
 
-    expect(html).toContain(messages.map.routeSummary.replace('{day}', '1').replace('{n}', '2'))
+    expect(html).toContain(caption(messages.plan.routeCaption, 2))
   })
 
   /*
@@ -118,15 +124,17 @@ describe('PlanRouteCard — 요약 줄', () => {
       },
     ])
 
-    expect(html).toContain('직선 합계')
+    expect(html).toMatch(/모두 더하면 직선 [\d.]+(km|m)/)
   })
 
   /* 정류점이 하나면 이을 선이 없다 — `직선 합계 0m` 은 거짓말이다 */
   it('정류점이 하나뿐이면 합계를 말하지 않는다', () => {
     const html = render([{ day: 1, items: [item(1, { place: placeAt(HYEOPJAE) })] }])
 
-    expect(html).toContain(messages.map.routeSummary.replace('{day}', '1').replace('{n}', '1'))
-    expect(html).not.toContain('직선 합계')
+    expect(html).toContain(
+      messages.plan.routeCaptionSingle.replace('{day}', '1').replace('{n}', '1'),
+    )
+    expect(html).not.toContain('모두 더하면')
   })
 })
 
@@ -189,73 +197,47 @@ describe('PlanRouteCard — 결손 고지', () => {
       },
     ])
 
-    expect(html).toContain(messages.map.routeSummary.replace('{day}', '1').replace('{n}', '2'))
+    expect(html).toContain(caption(messages.plan.routeCaption, 2))
   })
 })
 
-describe('PlanRouteCard — 일자 칩', () => {
-  it('일자 수만큼 칩을 그리고 선택된 칩만 표시한다', () => {
-    const html = render([
-      {
-        day: 1,
-        items: [item(1, { place: placeAt(HYEOPJAE) }), item(2, { place: placeAt(OSULLOC) })],
-      },
-      { day: 2, items: [item(1, { day: 2, place: placeAt(OSULLOC) })] },
-    ])
-
-    expect(html).toContain(messages.map.routeDayChip.replace('{day}', '1'))
-    expect(html).toContain(messages.map.routeDayChip.replace('{day}', '2'))
-    expect(html.match(/aria-checked="true"/g)).toHaveLength(1)
-  })
-
-  /* 하루짜리 일정에 고를 것이 없다 — 칩 하나만 선 축은 축이 아니다 */
-  it('하루짜리 일정에는 칩을 그리지 않는다', () => {
+describe('PlanRouteCard — 영역 이름', () => {
+  it('지도 영역의 접근 이름이 여행 동선이다', () => {
     const html = render([{ day: 1, items: [item(1, { place: placeAt(HYEOPJAE) })] }])
 
-    expect(html).not.toContain(messages.map.routeDayAxis)
+    expect(html).toContain(`<section aria-label="${messages.map.routeHeading}"`)
+  })
+})
+
+/* 일자 칩은 지도 카드를 떠나 상세 맨 위 한 줄(`PlanDayJump`)이 되었다 — 지도는 `?day=` 로 따른다 */
+describe('PlanDayJump — 일자 칩', () => {
+  function renderJump(totalDays: number): string {
+    return renderToStaticMarkup(createElement(PlanDayJump, { totalDays, verdicts: [] }))
+  }
+  const chipsOf = (html: string) => html.match(/<a [^>]*>/g) ?? []
+
+  it('일자 수만큼 칩을 그리고 선택된 칩만 표시한다', () => {
+    const html = renderJump(2)
+
+    expect(chipsOf(html)).toHaveLength(2)
+    expect(html).toContain(messages.plan.dayLabel.replace('{day}', '1'))
+    expect(html).toContain(messages.plan.dayLabel.replace('{day}', '2'))
+    expect(html.match(/aria-current="true"/g)).toHaveLength(1)
   })
 
   /* 모바일에서는 지도와 일자 카드가 동시에 보이지 않아 해시가 그 일자로 데려간다 */
   it('칩 링크가 일자 앵커를 함께 싣는다', () => {
-    const html = render([
-      { day: 1, items: [item(1, { place: placeAt(HYEOPJAE) })] },
-      { day: 2, items: [item(1, { day: 2, place: placeAt(OSULLOC) })] },
-    ])
-
-    expect(html).toContain('?day=2#')
-  })
-})
-
-/*
-  **제목과 일자 탭이 한 줄이다** (#1016). 예전에는 탭 줄이 제목 아래 따로 서서 카드가 426px
-  이었고 1910×919 에서 첫 항목이 접힘 아래였다. 넘치면 제목 아래로 떨어지는 것은 `Surface` 의
-  `trailingWrap` 이 맡는다 (`surface.test.ts`).
-*/
-describe('PlanRouteCard — 제목 줄 (#1016)', () => {
-  const TWO_DAYS: PlanDayGroup<PlanItemDetail>[] = [
-    { day: 1, items: [item(1, { place: placeAt(HYEOPJAE) })] },
-    { day: 2, items: [item(1, { day: 2, place: placeAt(OSULLOC) })] },
-  ]
-
-  it('제목은 여행 동선이다', () => {
-    expect(messages.map.routeHeading).toBe('여행 동선')
-    expect(render(TWO_DAYS)).toContain(`>${messages.map.routeHeading}</h2>`)
+    expect(renderJump(2)).toContain('href="/plans/1?day=2#day2"')
   })
 
-  it('일자 탭이 제목과 같은 줄(접히는 제목 줄)의 오른쪽에 선다', () => {
-    const html = render(TWO_DAYS)
-    const row =
-      /<div class="([^"]*)"><div class="min-w-0"><h2[^>]*>[^<]*<\/h2><\/div><div class="min-w-0"><div role="radiogroup"/.exec(
-        html,
-      )
-
-    expect(row?.[1]?.split(' ')).toContain('flex-wrap')
-  })
-
-  it('탭은 44px 터치 높이를 그대로 갖는다', () => {
-    const chips = render(TWO_DAYS).match(/<a [^>]*role="radio"[^>]*>/g) ?? []
+  it('칩은 44px 터치 높이를 갖는다', () => {
+    const chips = chipsOf(renderJump(2))
 
     expect(chips).toHaveLength(2)
     for (const chip of chips) expect(chip).toMatch(/class="[^"]*\bh-11\b/)
+  })
+
+  it('칩 묶음은 이름을 가진 nav 다', () => {
+    expect(renderJump(2)).toContain(`<nav aria-label="${messages.plan.verdictTocTitle}">`)
   })
 })

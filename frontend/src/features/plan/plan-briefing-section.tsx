@@ -2,10 +2,10 @@ import Link from 'next/link'
 
 import type { ReactNode } from 'react'
 
-import { BackLink } from '@/components/back-link'
 import { Badge } from '@/components/badge'
 import { ButtonLink } from '@/components/button'
-import { Surface, SurfaceStack } from '@/components/surface'
+import { METRIC_BADGE_TONE } from '@/components/metric'
+import { Surface } from '@/components/surface'
 import { WalkTimesCurve } from '@/components/walk-times-curve'
 import { WeatherWarningBadge } from '@/components/weather-warning-badge'
 import { PlaceMiniMap } from '@/features/place/place-mini-map'
@@ -14,10 +14,17 @@ import {
   BriefingDayTimeline,
   BriefingScheduleEmpty,
 } from '@/features/plan/briefing-day-timeline'
+import { PageHead } from '@/features/plan/page-shell'
 import { planDayAnchorId } from '@/features/plan/plan-day-section'
 import { PlanDayVerdict, planDayVerdictIsBlank } from '@/features/plan/plan-day-verdict'
+import {
+  PlanItemTimeText,
+  type PlanItemVisit,
+  PlanTimelineRow,
+} from '@/features/plan/plan-item-row'
 import { toLatLng } from '@/lib/geo/coord'
 import { headlineGoldenSpan } from '@/lib/insight/golden-window'
+import { suitabilityTone } from '@/lib/insight/tone'
 import { messages } from '@/lib/messages'
 import {
   BRIEFING_REASON_LOOKUP_FAILED,
@@ -25,7 +32,7 @@ import {
   type BriefingTarget,
 } from '@/lib/plan/briefing'
 import { type BriefingDayFact, briefingDayFacts } from '@/lib/plan/briefing-day-facts'
-import { formatPlanDay } from '@/lib/plan/date'
+import { spokenDay } from '@/lib/plan/spoken-date'
 import { fillTemplate } from '@/lib/text/template'
 import { INSET_CLASS } from '@/lib/ui/inset'
 import { cn } from '@/lib/utils/cn'
@@ -55,8 +62,8 @@ export type PlanBriefingCurve = {
 }
 
 /**
- * 갈래별 화면 이름 — `h1` 과 대기·오류 카드의 접근 이름이 같은 값을 쓴다 (D13-5).
- * 기간 밖(`null`)만 중립 이름이다.
+ * 화면 제목. 진입 배너와 같은 말을 쓴다 — 같은 문이 두 이름을 갖지 않게 한다.
+ * 갈래를 모르면(기간 밖) 중립 이름이다.
  */
 export function briefingHeadingOf(kind: BriefingTarget['kind'] | null): string {
   if (kind === 'TODAY') return messages.plan.briefingHeadingToday
@@ -64,126 +71,47 @@ export function briefingHeadingOf(kind: BriefingTarget['kind'] | null): string {
   return messages.plan.briefingHeading
 }
 
-/** 머리 카드가 응답에서 받는 두 줄 — 일정 이름 · `10월 2일 (금) · 1일차` */
-export type PlanBriefingTrip = { title: string; dateLine: string }
-
 /**
- * 머리 카드 — 돌아가기 · `h1` · 일정 이름 · 날짜 줄 · (전날) 각주 (D14-1).
- *
- * **카드다.** 예전에는 §0 의 "페이지 머리(h1)는 카드가 아니다" 예외를 따라 회색 바닥 위에
- * 글줄만 섰는데, 태블릿 · 데스크톱에서 그 글줄이 흰 카드 사이에 떠 있어 어느 것의 제목인지
- * 흐렸고, 전날 각주까지 바닥 위에 떠 **회색 위 글줄이 두 군데**였다. 일정 상세가 같은 판단으로
- * `h1` 을 개요 카드에 담는다(`plan-overview-panel.tsx`) — 이 머리도 h1 하나가 아니라 일정
- * 이름 · 날짜 · 각주를 담는 묶음이라 카드 판정 3문을 통과한다.
- *
- * **일정 이름과 날짜를 두 줄로 가른다.** 예전 부제 `{제목} · {날짜} · {N}일차` 한 줄은
- * 캡션 크기에 셋이 같은 무게로 붙어, 무엇에 대한 브리핑인지가 날짜와 같은 크기였다.
- *
- * **`h1` 은 로딩·오류·기간 밖 갈래에도 있다** — 없으면 문서 최상위 제목이 상태 문구의
- * `h2` 가 된다. 그래서 `trip` 만 `null` 을 허용하고 머리 자체는 늘 선다.
+ * 머리. 응답이 없는 갈래(대기 · 오류)에도 `h1` 과 되돌아가기를 세운다.
+ * `lead` 는 응답이 온 뒤에만 있다 — 날짜 · 일차 · 일정 이름이다.
  */
 export function PlanBriefingHeader({
   planId,
   kind = null,
-  trip = null,
+  lead = null,
   note = null,
 }: {
   planId: string
-  /** 기간 밖(`pickBriefingDate` 가 `null`)이면 비운다 */
   kind?: BriefingTarget['kind'] | null
-  /** 응답이 와야 쓸 수 있다 — `null` 이면 두 줄을 비운다 */
-  trip?: PlanBriefingTrip | null
-  /** 전날 각주 (D11-1) — 접힌 카드 둘이 무엇인지 머리에서 말한다 */
+  lead?: string | null
   note?: string | null
 }) {
   return (
-    <Surface>
-      <header
-        className={cn('flex flex-wrap items-start gap-x-1 py-4 md:block md:py-5', INSET_CLASS.card)}
-      >
-        <BackLink href={`/plans/${planId}`} label={messages.plan.briefingBack} variant="titleRow" />
-
-        {/* 제목과 아래 두 줄이 한 덩어리다 — 모바일에서 돌아가기 아이콘 옆 한 세로선에 선다 (#539) */}
-        <div className="min-w-0 flex-1 md:mt-1 md:flex-none">
-          <h1 className="text-title-1 text-fg lg:text-display font-bold break-keep lg:font-extrabold">
-            {briefingHeadingOf(kind)}
-          </h1>
-          {trip !== null && (
-            <>
-              <p className="text-body-1 text-fg mt-2 font-semibold break-keep">{trip.title}</p>
-              <p className="text-caption text-fg-muted mt-1 font-medium tabular-nums">
-                {trip.dateLine}
-              </p>
-            </>
-          )}
-        </div>
-
-        {/*
-          **각주는 이 카드의 마지막 구획이다** (D14-1). 예전에는 카드 사이 회색 바닥 위에 떠
-          있었다 — 자기 제목이 없어 카드는 아니지만(§0), 바닥 위 글줄로 두면 어느 카드의 말인지
-          흐리다. 머리가 "내일 출발" 이라고 말한 바로 아래가 "그래서 무엇이 아직 없는지" 의 자리다.
-          굵기는 본문(400)이고 톤은 예고형이다 (D11-1).
-        */}
-        {note !== null && (
-          <p className="text-body-2 text-fg-muted border-border mt-4 basis-full border-t pt-3 break-keep">
-            {note}
-          </p>
-        )}
-      </header>
-    </Surface>
+    <>
+      <PageHead
+        back={{ label: messages.plan.briefingBack, href: `/plans/${planId}` }}
+        title={briefingHeadingOf(kind)}
+        lead={lead ?? undefined}
+      />
+      {note !== null && (
+        <p className="bg-band text-body-2 text-fg mx-6 mt-5 rounded-md px-4 py-4 break-keep md:mx-0">
+          {note}
+        </p>
+      )}
+    </>
   )
 }
 
-/**
- * 브리핑 배치 — 1024 이상은 두 열, 미만은 한 줄 (D14-2).
- *
- * **좌 400 = 오늘(내일) 상태**(머리 · 특보 · 날씨와 적합도), **우 = 언제 · 어디서**(산책 시간 ·
- * 일정)다. 예전에는 `max-w-2xl` 한 줄이 1280 · 1440 가운데에 서서 좌우로 회색이 각 300px
- * 넘게 비었고, 전날 갈래는 카드 두 장이라 화면이 텅 비어 보였다. 일정 상세 · 홈과 같은 2단
- * grid(`rail-layout`, 400 + 가변)라 상세 → 브리핑을 오가도 머리 카드가 같은 자리에 선다 — 일정
- * 상세의 `rail-layout-split` 변형은 쓰지 않는다(좌측이 위 · 아래로 갈리지 않는다).
- *
- * **곡선이 우측인 이유** — 시각 칸 가로 스크롤러라 넓은 열에서 더 많은 시각을 한 번에 보인다.
- *
- * **DOM 순서가 곧 한 줄 순서다** — 좌측 스택 다음 우측 스택. 1024 미만 순서(D13-1)가 그대로다.
- * 좌측은 sticky 를 걸지 않는다 — 특보 날에는 뷰포트보다 길어져 아래가 닿지 않는다(홈 #905 실측).
- *
- * 우측 `pt-2 md:pt-0 lg:pt-6` 은 일정 상세 우측 열과 같은 값이다 — 한 줄일 때 두 스택이 맞닿는
- * 자리에 모바일 카드 간격 8 을, 768 에서는 좌측 스택의 아래 패딩 24 하나만 남긴다.
- */
-export function PlanBriefingLayout({ aside, main }: { aside: ReactNode; main: ReactNode }) {
+/** 걷기 · 일정이 넓은 열이고 특보 · 준비물 · 병원이 곁 열이다. 좁은 폭에서는 이 순서로 쌓인다 */
+export function PlanBriefingLayout({ main, side }: { main: ReactNode; side: ReactNode }) {
   return (
-    <div className="rail-layout">
-      <SurfaceStack className="lg:pr-3">{aside}</SurfaceStack>
-      <SurfaceStack className="pt-2 md:pt-0 lg:pt-6 lg:pl-3">{main}</SurfaceStack>
+    <div className="mt-6 grid gap-y-11 md:gap-y-14 lg:grid-cols-[1fr_340px] lg:items-start lg:gap-x-16">
+      <div className="flex min-w-0 flex-col gap-11 md:gap-14">{main}</div>
+      <div className="flex min-w-0 flex-col gap-11 md:gap-14">{side}</div>
     </div>
   )
 }
 
-/**
- * 출발 전 여행 브리핑 — `GET /plans/{planId}/briefing?date=` (#626).
- *
- * **새 판정이 아니라 기존 판정의 합본이다.** 서버가 LLM 을 부르지 않고, 화면도 문장을
- * 지어내지 않는다 — `goldenWindowStatus` 같은 metadata 는 서버 `name`·`description` 을
- * 그대로 쓴다 (한국어 매핑 테이블 금지, 루트 `CLAUDE.md`).
- *
- * **카드 순서는 날씨 → 특보 → 골든타임 → 일정이다** (명세 D13-1). 예전에는 일정이 맨
- * 위였다 — 이 화면을 여는 사람이 묻는 것은 "오늘 나가도 되나 · 언제" 인데, 첫 화면을
- * 자기가 이미 아는 일정 요약이 채우고 판정은 접힘선 아래로 밀렸다. 일정 카드는 `이 날
- * 일정 보기` 로 끝나 화면의 출구가 된다.
- *
- * **발효 중인 특보만 맨 위로 올린다** (D13-2 · D8-6 재검토). 특보 없는 날이 대부분이라
- * 늘 맨 위에 두면 화면이 "없음" 으로 시작한다는 D8-6 의 근거는 그대로 맞다 — 그래서 자리를
- * 고정하지 않고 **값이 있을 때만** 올린다. 경보 날 스크린샷(폭염 주의보)에서 특보가 세 번째
- * 카드라 첫 화면에 닿지 않았다.
- *
- * **머리 카드까지 여기서 그린다** (D14). 머리의 일정 이름 · 날짜 줄은 응답에서 오고, 전날
- * 각주는 접힘 판정(`isDeferredDay`)을 따르므로 둘 다 이 컴포넌트가 이미 아는 값이다. 대기 ·
- * 오류 갈래의 머리는 `PlanBriefingView` 가 같은 `PlanBriefingHeader` 로 그린다.
- *
- * **표현 전용이다** — 조회는 `PlanBriefingView` 가 갖는다 (이 저장소 테스트가 jsdom 없이
- * 문자열로 검증하므로 훅을 든 컴포넌트는 provider 없이 렌더할 수 없다).
- */
 export function PlanBriefingSection({
   briefing,
   kind,
@@ -191,33 +119,33 @@ export function PlanBriefingSection({
   curve,
   onRetry,
   dayPlan,
+  visitOf,
+  extras,
 }: {
   briefing: PlanBriefingResponse
-  /**
-   * `pickBriefingDate` 가 이미 돌려주는 갈래 (#733). **새 판정 축을 만들지 않는다** —
-   * 화면이 다시 날짜를 비교하지 않고 진입 배너가 쓰던 값을 그대로 받는다.
-   */
   kind: BriefingTarget['kind']
-  /** 두 마리 이상 일정에서만 채워진다 — 판정은 `basisPetNameOf()` 가 갖는다 */
+  /** 판정이 누구 기준인지. 뷰가 목록에서 짝지어 내린다 (`basisPetNameOf`) */
   basisPetName: string | null
+  /** 시간대별 곡선 — **대표 장소 좌표로 따로 부른 것**이라 실패해도 창 · 상태는 남는다 */
   curve: PlanBriefingCurve
-  /**
-   * 브리핑 응답 자체를 다시 부른다 — **곡선 재시도(`curve.onRetry`)와 다른 것이다.**
-   * `LOOKUP_FAILED` 는 브리핑이 원격 조회에 실패한 것이라 곡선을 다시 불러도 풀리지 않는다.
-   */
+  /** 브리핑 전체 재조회. `LOOKUP_FAILED` 갈래가 이 한 벌을 나눠 쓴다 */
   onRetry: () => void
-  /** #1415 — 뷰가 상세에서 고른 그날. 없으면 예전 요약 카드(D15-6) */
+  /** 그날 전체 일정 — 뷰가 상세 캐시에서 고른다. `null` 이면 응답의 처음 · 마지막 요약으로 물러난다 */
   dayPlan: BriefingDayPlan | null
+  /** 항목별 `다녀옴` 토글. 전날에는 새로 표시할 수 없다 */
+  visitOf?: ((planItemId: string) => PlanItemVisit) | undefined
+  /** 남은 준비물 · 가까운 병원. 따로 받아 오는 값이라 뷰가 만들어 내린다 */
+  extras?: ReactNode
 }) {
   const deferred = isDeferredDay(briefing, kind)
   const blankWeather = isBlankWeatherCard(briefing)
+
   /*
-    **값으로만 가른다** — 사유 문장이 있는 갈래(확인 못 함 · 당일만)는 제자리다. `deferred`
-    와 겹치지 않는다: 그쪽은 `weatherWarning === null` 일 때만 참이다.
+    **발효 중인 특보가 있을 때만 맨 위로 올린다.** `확인하지 못했어요` 까지 올리면 특보가 없는
+    날에도 화면이 경고로 시작한다.
   */
   const warningFirst = briefing.weatherWarning !== null
-
-  const warningCard = (
+  const warning = (
     <Surface title={messages.plan.briefingWarningHeading}>
       <WeatherWarningCard
         warning={briefing.weatherWarning}
@@ -229,145 +157,121 @@ export function PlanBriefingSection({
   )
 
   return (
-    <PlanBriefingLayout
-      aside={
-        <>
-          <PlanBriefingHeader
-            planId={briefing.planId}
-            kind={kind}
-            trip={tripOf(briefing)}
-            /*
-              **전날에는 특보 · 골든타임 카드를 그리지 않고** (#733) 그 사실을 머리 각주로 말한다
-              (D14-1). 서버가 당일에만 채우는 값이라 카드가 서면 안내 한 줄만 담는다.
-            */
-            note={deferred ? messages.plan.briefingEveFootnote : null}
-          />
-
-          {warningFirst && warningCard}
-
-          {/*
-            **담을 것이 없으면 카드를 세우지 않는다** (#788 · 명세 D11-1). 판정과 지표 줄이
-            둘 다 빠지는 날(오늘 출발인데 항목 0개)에 제목만 남은 카드가 섰다 — 두 조각의
-            `null` 은 각자 옳고, 카드 하나를 통째로 내주는 쪽이 여기뿐이라 판정도 여기 있다.
-          */}
-          {!blankWeather && (
+    <>
+      <PlanBriefingHeader
+        planId={briefing.planId}
+        kind={kind}
+        lead={leadOf(briefing)}
+        note={deferred ? messages.plan.briefingEveFootnote : null}
+      />
+      <PlanBriefingLayout
+        main={
+          <>
+            {warningFirst && warning}
+            {!deferred && (
+              <section aria-labelledby="briefing-walk">
+                <h2 id="briefing-walk" className="sr-only">
+                  {messages.plan.briefingWalkHeading}
+                </h2>
+                <WalkTimesCard
+                  planId={briefing.planId}
+                  day={briefing.day}
+                  walkTimes={briefing.walkTimes}
+                  reasonCode={briefing.walkTimesUnavailableReasonCode}
+                  reason={briefing.walkTimesUnavailableReason}
+                  representativePlaceTitle={briefing.schedule.representativePlaceTitle}
+                  hasItems={briefing.schedule.itemCount > 0}
+                  curve={curve}
+                  onRetry={onRetry}
+                />
+              </section>
+            )}
+            {!blankWeather && (
+              <Surface
+                title={
+                  kind === 'EVE'
+                    ? messages.plan.briefingWeatherEveHeading
+                    : messages.plan.briefingWeatherTodayHeading
+                }
+              >
+                <div className={INSET_CLASS.card}>
+                  {briefing.weather?.suitabilityLevel != null && (
+                    <Badge
+                      tone={
+                        METRIC_BADGE_TONE[suitabilityTone(briefing.weather.suitabilityLevel.code)]
+                      }
+                      strong
+                      className="mb-2"
+                    >
+                      <span>
+                        <span className="sr-only">{`${messages.common.metricAxisSuitability} `}</span>
+                        {briefing.weather.suitabilityLevel.name}
+                      </span>
+                    </Badge>
+                  )}
+                  <DayFactsRow weather={briefing.weather?.weather ?? null} />
+                  {briefing.weather === null ? (
+                    <p className="text-body-1 text-fg-muted">
+                      {messages.plan.briefingWeatherMissing}
+                    </p>
+                  ) : (
+                    <PlanDayVerdict
+                      verdict={briefing.weather}
+                      petConditionApplied={briefing.petConditionApplied}
+                      basisPetName={basisPetName}
+                      failed={false}
+                      onRetry={() => undefined}
+                      dayHasItems={briefing.schedule.itemCount > 0}
+                    />
+                  )}
+                </div>
+              </Surface>
+            )}
             <Surface
               title={
                 kind === 'EVE'
-                  ? messages.plan.briefingWeatherEveHeading
-                  : messages.plan.briefingWeatherTodayHeading
+                  ? messages.plan.briefingScheduleEveHeading
+                  : messages.plan.briefingScheduleTodayHeading
               }
             >
-              {/*
-                **지표 줄이 판정 위다** (D13-3). `맑음 · 최고 · 최저 · 강수` 는 날씨 앱처럼 훑는
-                값이라 카드의 첫 줄이고, 판정 밴드가 그 날씨를 반려견 기준으로 읽어 준다. 예전에는
-                판정 아래 회색 캡션이라 근거 문장 셋을 지나야 하늘 상태가 나왔다.
-              */}
-              <div className={INSET_CLASS.card}>
-                <DayFactsRow weather={briefing.weather?.weather ?? null} />
-
-                {briefing.weather === null ? (
-                  <p className="text-body-2 text-fg-muted py-4">
-                    {messages.plan.briefingWeatherMissing}
-                  </p>
-                ) : (
-                  /*
-                    **일정 상세와 같은 컴포넌트다** — 서버가 같은 `PlanDayWeatherItem` 을 주므로
-                    (`PlanWeatherPresenter.toDayItem`) 여기서 다른 것을 만들면 두 화면이 갈린다.
-
-                    `failed={false}` — 이 카드만 따로 실패하는 경로가 없다. 브리핑은 한 응답이라
-                    날씨가 안 오면 화면 전체가 오류 갈래로 간다.
-
-                    **`petConditionApplied` 를 그대로 넘긴다** (명세 D5-2). 일반 조건 판정을
-                    알리는 줄은 이 컴포넌트가 이미 갖고 있어서, 화면 아래 같은 줄을 한 번 더
-                    두지 않는다 — 응답의 두 자리 중 **최상위 값 하나만** 말한다 (D5-4).
-                    `walkTimes.petConditionApplied` 는 읽지 않는다.
-                  */
-                  <PlanDayVerdict
-                    verdict={briefing.weather}
-                    petConditionApplied={briefing.petConditionApplied}
-                    basisPetName={basisPetName}
-                    failed={false}
-                    onRetry={() => undefined}
-                    dayHasItems={briefing.schedule.itemCount > 0}
-                  />
-                )}
-              </div>
+              {dayPlan === null ? (
+                <ScheduleCard
+                  planId={briefing.planId}
+                  day={briefing.day}
+                  schedule={briefing.schedule}
+                />
+              ) : (
+                <BriefingDayTimeline
+                  planId={briefing.planId}
+                  day={briefing.day}
+                  kind={kind}
+                  plan={dayPlan}
+                  representativePlaceId={briefing.schedule.representativePlaceId}
+                  representativePlaceTitle={briefing.schedule.representativePlaceTitle}
+                  visitOf={visitOf}
+                />
+              )}
             </Surface>
-          )}
-
-          {/* 발효 중이 아닌 특보(없음 · 확인 못 함)는 날씨 다음 제자리다 (D13-2) */}
-          {!deferred && !warningFirst && warningCard}
-        </>
-      }
-      main={
-        <>
-          {!deferred && (
-            <Surface title={messages.plan.briefingWalkHeading}>
-              <WalkTimesCard
-                planId={briefing.planId}
-                day={briefing.day}
-                walkTimes={briefing.walkTimes}
-                reasonCode={briefing.walkTimesUnavailableReasonCode}
-                reason={briefing.walkTimesUnavailableReason}
-                representativePlaceTitle={briefing.schedule.representativePlaceTitle}
-                hasItems={briefing.schedule.itemCount > 0}
-                curve={curve}
-                onRetry={onRetry}
-              />
-            </Surface>
-          )}
-
-          {/*
-            **일정은 마지막이다** (D13-1) — 판정을 다 읽은 뒤 `이 날 일정 보기` 로 나간다.
-            제목도 날씨 카드처럼 갈래가 말한다.
-          */}
-          <Surface
-            title={
-              kind === 'EVE'
-                ? messages.plan.briefingScheduleEveHeading
-                : messages.plan.briefingScheduleTodayHeading
-            }
-          >
-            {dayPlan === null ? (
-              <ScheduleCard
-                planId={briefing.planId}
-                day={briefing.day}
-                schedule={briefing.schedule}
-              />
-            ) : (
-              <BriefingDayTimeline
-                planId={briefing.planId}
-                day={briefing.day}
-                kind={kind}
-                plan={dayPlan}
-                representativePlaceId={briefing.schedule.representativePlaceId}
-                representativePlaceTitle={briefing.schedule.representativePlaceTitle}
-              />
-            )}
-          </Surface>
-        </>
-      }
-    />
+          </>
+        }
+        side={
+          <>
+            {!deferred && !warningFirst && warning}
+            {extras}
+          </>
+        }
+      />
+    </>
   )
 }
 
-/**
- * 머리 카드의 두 줄 — **응답의 값으로 만든다** (D14-1).
- *
- * 화면이 고른 날짜를 쓰지 않는다. 서버는 자기 `Clock` 을 보므로 자정 전후에 FE 가 고른
- * 날짜와 응답의 `date`·`day` 가 갈릴 수 있다 (`lib/plan/briefing.ts` 주석).
- *
- * **날짜 모양은 `formatPlanDay` 가 소유한다** (#732 · #733). 포맷터가 `null` 을 주는(못 읽는)
- * 날짜는 서버 문자열을 그대로 세운다 — 날짜 줄 하나 때문에 머리를 접지 않는다.
- */
-function tripOf(briefing: PlanBriefingResponse): PlanBriefingTrip {
-  return {
+/** `10월 3일(토), 1일차. 초코와 가을 서귀포` */
+function leadOf(briefing: PlanBriefingResponse): string {
+  return fillTemplate(messages.plan.briefingLead, {
+    date: spokenDay(briefing.date) ?? briefing.date,
+    day: String(briefing.day),
     title: briefing.planTitle,
-    dateLine: messages.plan.briefingDateLine
-      .replace('{date}', formatPlanDay(briefing.date) ?? briefing.date)
-      .replace('{day}', String(briefing.day)),
-  }
+  })
 }
 
 /**
@@ -455,8 +359,8 @@ function ScheduleCard({
   const basisLine = basisTitle !== null && !basisOnFirst && !basisOnLast ? basisTitle : null
 
   return (
-    <div className={cn('flex flex-col items-start gap-3 pb-4', INSET_CLASS.card)}>
-      <p className="text-body-2 text-fg tabular-nums">
+    <div className={cn('flex flex-col items-start gap-3', INSET_CLASS.card)}>
+      <p className="text-body-1 text-fg-muted tabular-nums">
         {messages.plan.briefingScheduleCounts
           .replace('{count}', String(schedule.itemCount))
           .replace('{visited}', String(schedule.visitedCount))}
@@ -468,12 +372,11 @@ function ScheduleCard({
 
         **`ol` 이다** — 라벨을 걷어도 순서가 마크업에 남아야 스크린리더가 같은 것을 읽는다.
       */}
-      <ol className="w-full">
+      <ol className="mt-3 w-full">
         <FlowNode
           item={schedule.firstItem}
           basis={basisOnFirst}
           betweenCount={last === null ? 0 : schedule.itemCount - 2}
-          connected={last !== null}
         />
         {/* 항목이 하나면 처음과 마지막이 같은 항목이다 — 같은 줄을 두 번 두지 않는다 */}
         {last !== null && <FlowNode item={last} basis={basisOnLast} betweenCount={0} />}
@@ -490,7 +393,7 @@ function ScheduleCard({
             */
             <Link
               href={`/places/${schedule.representativePlaceId}`}
-              className="text-link hover:text-link-hover focus-visible:ring-brand-500 focus-visible:ring-2 focus-visible:outline-none"
+              className="text-fg focus-visible:ring-brand-500 hover:underline focus-visible:ring-2 focus-visible:outline-none"
             >
               {fillTemplate(messages.plan.briefingScheduleBasisPlace, { title: basisLine })}
             </Link>
@@ -545,9 +448,9 @@ function ScheduleCard({
       */}
       <ButtonLink
         href={`/plans/${planId}#${planDayAnchorId(day)}`}
-        variant="primary"
+        variant="secondary"
         size="md"
-        className="mt-1 w-full"
+        className="w-full md:w-auto"
       >
         {messages.plan.briefingScheduleOpenDay}
       </ButtonLink>
@@ -555,84 +458,30 @@ function ScheduleCard({
   )
 }
 
-/**
- * 동선의 한 마디 — 점 · 이어지는 선 · 항목 (#733).
- *
- * **시각은 문자열 슬라이스로 만든다.** `Date` 로 파싱하면 서버가 준 지역 시각이 브라우저
- * 타임존으로 밀린다 (홈 `hourMinute` 과 같은 규칙). 시각이 없는 항목은 그 칸을 비운다 —
- * `--:--` 같은 자리표시를 만들지 않는다.
- *
- * **선 사이에 이동 거리를 넣지 못했다.** 브리핑 응답의 `schedule` 에는 좌표가 없어
- * (`walkTimes` 안에만 온다) 거리를 낼 수 없다 — 대신 응답이 아는 값(사이에 낀 항목 수)을
- * 센다. 거리는 BE 후속 요청이다.
- */
+/** 요약의 한 마디. `betweenCount` 는 처음과 마지막 사이에 낀 항목 수다 */
 function FlowNode({
   item,
   basis,
   betweenCount,
-  connected = false,
 }: {
   item: PlanBriefingItemSummary
-  /** 그날 판정의 기준이 된 장소인가 — 맞으면 별도 줄 대신 태그로 붙는다 */
   basis: boolean
-  /** 이 마디와 다음 마디 사이에 낀 항목 수. `0` 이면 줄을 내지 않는다 */
   betweenCount: number
-  /** 아래로 선을 잇는가 (마지막 마디는 잇지 않는다) */
-  connected?: boolean
 }) {
   return (
-    <li className="flex gap-3 pb-4 last:pb-0">
-      {/*
-        점과 선은 장식이다 — 순서는 `ol` 이 이미 말한다.
-
-        **선을 `absolute` 로 띄우지 않는다.** `flex-1` 이 마디 높이만큼 늘어나므로 제목이
-        두 줄로 접히는 긴 장소명(한국어 실데이터)에서도 선이 따라 자란다.
-      */}
-      <span aria-hidden className="flex w-2 shrink-0 flex-col items-center pt-2">
-        <span className="bg-border-strong size-2 shrink-0 rounded-full" />
-        {connected && <span className="bg-border w-px flex-1" />}
-      </span>
-
-      <div className="min-w-0 flex-1">
-        <p className="text-body-1 text-fg font-semibold break-keep">
-          {item.startTime !== null && (
-            <span className="text-fg-muted tabular-nums">{item.startTime.slice(0, 5)} </span>
-          )}
-          {item.title}
+    <PlanTimelineRow time={<PlanItemTimeText startTime={item.startTime?.slice(0, 5) ?? null} />}>
+      <h3 className="text-title-2 text-fg font-bold break-words">{item.title}</h3>
+      <p className="text-body-2 text-fg-muted">
+        <span className="sr-only">{messages.plan.briefingScheduleTypeLabel} </span>
+        {item.itemType.name}
+      </p>
+      {basis && <p className="text-body-2 text-fg">{messages.plan.briefingScheduleBasisTag}</p>}
+      {betweenCount > 0 && (
+        <p className="text-body-2 text-fg-muted mt-2 tabular-nums">
+          {messages.plan.briefingScheduleBetween.replace('{count}', String(betweenCount))}
         </p>
-
-        {/*
-          **유형 라벨을 배지로 둔다** (#716 · 명세 D9-1). 제목 줄에 이어 붙이면 `숙박
-          동문재래시장` 이 한 문장처럼 읽힌다 — #733 이 `처음`·`마지막` 을 글자에서 점·선
-          으로 옮긴 것과 같은 이유다. 기준 장소 태그와 같은 줄에 서는 별개의 조각이다.
-
-          **서버 `name` 을 그대로 쓴다** — FE 에 한국어 매핑 테이블을 만들지 않는다.
-        */}
-        <span className="mt-1 flex flex-wrap items-center gap-1.5">
-          <Badge tone="neutral" size="sm">
-            <span className="sr-only">{messages.plan.briefingScheduleTypeLabel} </span>
-            {item.itemType.name}
-          </Badge>
-
-          {/*
-            **`strong` 으로 한 계급 올린다.** 유형은 마디마다 항상 붙는 분류 라벨이고,
-            이 태그는 **그날 날씨·골든타임 판정이 어느 항목에 걸렸는지**를 말하는 유일한
-            단서다. 톤·크기가 같으면 뜻이 무거운 쪽이 상시 라벨에 묻힌다.
-          */}
-          {basis && (
-            <Badge tone="neutral" size="sm" strong>
-              {messages.plan.briefingScheduleBasisTag}
-            </Badge>
-          )}
-        </span>
-
-        {betweenCount > 0 && (
-          <p className="text-caption text-fg-muted mt-2 tabular-nums">
-            {messages.plan.briefingScheduleBetween.replace('{count}', String(betweenCount))}
-          </p>
-        )}
-      </div>
-    </li>
+      )}
+    </PlanTimelineRow>
   )
 }
 
@@ -654,7 +503,7 @@ function DayFactsRow({ weather }: { weather: PlanDailyWeatherItem | null }) {
       **아래 여백을 두지 않는다** — 판정 밴드가 `my-4` 를 이미 갖고 있다. 판정이 빈 날(밴드
       없음)에만 이 줄이 카드의 끝이라 `last:` 로 카드 바닥 여백을 낸다.
     */
-    <p className="text-body-2 text-fg flex flex-wrap items-center gap-x-3 gap-y-1 font-medium tabular-nums last:pb-4">
+    <p className="text-body-1 text-fg flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">
       {facts.map((fact) => (
         <span key={fact.kind}>{factText(fact)}</span>
       ))}
@@ -715,11 +564,9 @@ function WeatherWarningCard({
     const confirmedNone = reason === null && reasonCode === null
 
     return (
-      <div className={cn('flex flex-col items-start gap-1 pb-4', INSET_CLASS.card)}>
+      <div className={cn('flex flex-col items-start gap-1', INSET_CLASS.card)}>
         {confirmedNone ? (
-          <p className="text-body-1 text-fg-muted font-semibold">
-            {messages.plan.briefingWarningNone}
-          </p>
+          <p className="text-body-1 text-fg-muted">{messages.plan.briefingWarningNone}</p>
         ) : (
           <>
             {/*
@@ -747,7 +594,7 @@ function WeatherWarningCard({
   const effectiveAt = warning.effectiveAt
 
   return (
-    <div className={cn('flex flex-col items-start gap-2 pb-4', INSET_CLASS.card)}>
+    <div className={cn('flex flex-col items-start gap-2', INSET_CLASS.card)}>
       {/* 배지 안에 `{type.name} {level.name}` 이 낱말로 있다 — 색만으로 말하지 않는다 */}
       <WeatherWarningBadge warning={warning} />
 
@@ -829,7 +676,7 @@ function WalkTimesCard({
     */
     return (
       /* `items-start` 를 쓰지 않는 이유는 아래 정상 갈래와 같다 (곡선이 여기에도 선다) */
-      <div className={cn('flex flex-col gap-3 pb-4', INSET_CLASS.card)}>
+      <div className={cn('flex flex-col gap-3', INSET_CLASS.card)}>
         <p className="text-body-2 text-fg-muted break-keep">
           {reason ?? messages.plan.briefingWalkUnknown}
         </p>
@@ -888,7 +735,7 @@ function WalkTimesCard({
     `items-start` 가 없다 — 그쪽 모양에 맞춘다.
   */
   return (
-    <div className={cn('flex flex-col gap-3 pb-4', INSET_CLASS.card)}>
+    <div className={cn('flex flex-col gap-3', INSET_CLASS.card)}>
       {status !== null && status.code === 'AVAILABLE' && hasWindow ? (
         <GoldenWindowLine
           walkTimes={walkTimes}
@@ -962,7 +809,7 @@ function RetryButton({ onRetry, label }: { onRetry: () => void; label?: string }
       onClick={onRetry}
       /* 같은 라벨의 버튼이 여러 카드에 설 수 있다 — 대상을 접근 이름으로 밝힌다 */
       {...(label === undefined ? {} : { 'aria-label': label })}
-      className="text-body-2 text-link hover:text-link-hover focus-visible:ring-brand-500 inline-flex h-11 items-center font-semibold focus-visible:ring-2 focus-visible:outline-none"
+      className="text-body-2 text-fg focus-visible:ring-brand-500 inline-flex h-11 items-center font-semibold hover:underline focus-visible:ring-2 focus-visible:outline-none"
     >
       {messages.common.retry}
     </button>
@@ -1018,24 +865,13 @@ function GoldenWindowLine({
   description: string | null
 }) {
   const span = headlineGoldenSpan(hourly ?? [], walkTimes.goldenStart, walkTimes.goldenEnd)
-  const from = hourMinute(span?.start ?? walkTimes.goldenStart)
-  const to = hourMinute(span?.end ?? walkTimes.goldenEnd)
+  const from = spokenHour(span?.start ?? walkTimes.goldenStart)
+  const to = spokenHour(span?.end ?? walkTimes.goldenEnd)
 
   return (
     <div className="flex flex-col gap-1">
-      <p className="text-title-1 text-fg font-bold tabular-nums">
-        {from === to ? (
-          from
-        ) : (
-          <>
-            <span aria-hidden>
-              {from} – {to}
-            </span>
-            <span className="sr-only">
-              {messages.plan.briefingWalkRangeLabel.replace('{from}', from).replace('{to}', to)}
-            </span>
-          </>
-        )}
+      <p className="text-title-1 md:text-display text-fg font-bold tracking-tight tabular-nums">
+        {from === to ? from : fillTemplate(messages.plan.briefingWalkRangeLabel, { from, to })}
       </p>
       {description !== null && (
         <p className="text-body-2 text-fg-muted break-keep">{description}</p>
@@ -1045,6 +881,8 @@ function GoldenWindowLine({
 }
 
 /** `2026-09-13T18:00:00` → `18:00`. `Date` 로 파싱하면 브라우저 타임존으로 밀린다 */
-function hourMinute(at: string | null): string {
-  return at === null ? '' : at.slice(11, 16)
+function spokenHour(at: string | null): string {
+  if (at === null) return ''
+  const minute = at.slice(14, 16)
+  return `${Number(at.slice(11, 13))}시${minute === '00' ? '' : ` ${Number(minute)}분`}`
 }

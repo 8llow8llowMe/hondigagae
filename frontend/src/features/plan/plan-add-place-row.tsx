@@ -1,13 +1,19 @@
 'use client'
 
+import Image from 'next/image'
+import Link from 'next/link'
+
 import { Button } from '@/components/button'
 import { FormAlert } from '@/components/form-alert'
-import { PlaceRowContent } from '@/features/place/place-row'
+import { PetAllowanceBadge, petAllowanceTone } from '@/features/place/pet-allowance-badge'
+import { placeRowMeta } from '@/features/place/place-row'
+import { ADD_ROW_CLASS } from '@/features/plan/plan-add-place-rows'
+import { listThumbnailSrc } from '@/lib/image/thumbnail'
 import { messages } from '@/lib/messages'
+import { placeIllustration } from '@/lib/place/illustration'
 import { addPlaceConfirmNotice, type AddPlaceConfirmReason } from '@/lib/plan/add-place-confirm'
 import type { PlanDaySaveError } from '@/lib/plan/save-error'
 import { fillTemplate } from '@/lib/text/template'
-import { type Inset, INSET_CLASS } from '@/lib/ui/inset'
 import type { PlaceSummary } from '@/types/place'
 
 /**
@@ -30,7 +36,6 @@ export function PlanAddPlaceRow({
   error,
   confirmReason = null,
   onAdd,
-  inset = 'card',
 }: {
   place: PlaceSummary
   /** **그 일자에** 이미 담겼다. 서버가 중복을 막지 않아 화면이 막는다 (F5-4) */
@@ -59,7 +64,6 @@ export function PlanAddPlaceRow({
    * 이어서, 여기서 20 을 쓰면 768 이상에서 행만 20px 안쪽으로 들어간다
    * (`place-map-view.tsx` 의 폴백 주석이 못박아 둔 규칙이다).
    */
-  inset?: Inset
 }) {
   return (
     /*
@@ -69,20 +73,32 @@ export function PlanAddPlaceRow({
       아니라 `main` 이라** 그쪽만 `inset` 을 넘겨 되돌린다. 구분선은 `SurfaceList` 가 항목
       사이에만 그으므로 `last` 는 없다.
     */
-    <li className={INSET_CLASS[inset]}>
-      <div className="@container flex items-center gap-3 py-3 @lg:gap-5 @lg:py-4">
-        <PlaceRowContent place={place} titleHref={`/places/${place.placeId}`} />
-
-        {/* w-24 고정 — 버튼이든 문구든 앞 열의 폭이 변하지 않는다 */}
-        <div className="flex w-24 shrink-0 justify-end">
+    <li className={ADD_ROW_CLASS}>
+      <div className="flex items-center gap-4 py-4">
+        <PlaceThumb place={place} />
+        <div className="min-w-0 flex-1">
+          <h2 className="text-title-2 text-fg line-clamp-2 font-bold break-words break-keep">
+            <Link
+              href={`/places/${place.placeId}`}
+              className="focus-visible:ring-brand-500 rounded-sm hover:underline focus-visible:ring-2 focus-visible:outline-none"
+            >
+              {place.title}
+            </Link>
+          </h2>
+          <p className="text-body-2 text-fg-muted line-clamp-2 break-keep tabular-nums">
+            {placeRowMeta(place)}
+          </p>
+          <PetAllowanceBadge
+            tone={petAllowanceTone(place.petAllowanceType.code)}
+            name={place.petAllowanceType.name}
+          />
+        </div>
+        <div className="shrink-0">
           {added ? (
-            <span className="text-caption text-fg-muted font-medium">
-              {messages.plan.addPlaceAlready}
-            </span>
+            <span className="text-body-2 text-fg-muted">{messages.plan.addPlaceAlready}</span>
           ) : (
             <Button
               variant="secondary"
-              // 이 화면의 주 행동이라 44 를 준다 — sm(32px)은 이 자리에 너무 작다
               size="md"
               loading={pending}
               disabled={disabled && !pending}
@@ -99,7 +115,6 @@ export function PlanAddPlaceRow({
           )}
         </div>
       </div>
-
       {confirmReason !== null && (
         <p role="status" className="text-body-2 text-fg mb-3 font-medium break-keep">
           {addPlaceConfirmNotice(confirmReason)}
@@ -115,5 +130,21 @@ export function PlanAddPlaceRow({
         />
       )}
     </li>
+  )
+}
+
+/** 64px 정사각. 장소 목록의 사진보다 작다 — 여기서는 고르는 일이 먼저다 */
+function PlaceThumb({ place }: { place: PlaceSummary }) {
+  const src = listThumbnailSrc(place.firstImage2, place.firstImage)
+  const illustration = placeIllustration(place.contentType.code)
+  return (
+    <div className="bg-band relative size-16 shrink-0 overflow-hidden rounded-sm">
+      {src !== null ? (
+        <Image src={src} alt="" fill sizes="64px" className="object-cover" />
+      ) : illustration !== null ? (
+        // eslint-disable-next-line @next/next/no-img-element -- 저장소의 SVG 라 최적화 대상이 아니다
+        <img src={illustration} alt="" className="absolute inset-0 size-full object-cover" />
+      ) : null}
+    </div>
   )
 }

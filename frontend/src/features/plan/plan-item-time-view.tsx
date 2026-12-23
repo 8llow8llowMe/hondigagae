@@ -6,9 +6,11 @@ import { Button } from '@/components/button'
 import { FormAlert } from '@/components/form-alert'
 import { ChevronDownIcon } from '@/components/icons'
 import { Modal } from '@/components/modal'
+import { TEXT_ACTION_CLASS } from '@/features/plan/page-shell'
 import { messages } from '@/lib/messages'
 import { CLOCK_MAX, type ClockField, formatClockPart } from '@/lib/plan/clock-time'
 import { fillTemplate } from '@/lib/text/template'
+import { cn } from '@/lib/utils/cn'
 
 const FORM_ID = 'plan-item-time-form'
 
@@ -106,21 +108,10 @@ export function PlanItemTimeView({
       size="sm"
       footer={
         <>
-          {hasTime && (
-            // 되돌릴 방향이 다른 행동이라 왼쪽 끝으로 뗀다 — 취소 · 저장과 한 무리로 읽히지 않게
-            <Button
-              variant="ghost"
-              onClick={onClear}
-              disabled={saving || blocked}
-              className="mr-auto"
-            >
-              {messages.plan.itemTimeClear}
-            </Button>
-          )}
-          <Button variant="secondary" onClick={onClose} disabled={saving}>
+          <Button size="lg" variant="secondary" onClick={onClose} disabled={saving}>
             {messages.plan.editCancel}
           </Button>
-          <Button type="submit" form={FORM_ID} loading={saving} disabled={blocked}>
+          <Button size="lg" type="submit" form={FORM_ID} loading={saving} disabled={blocked}>
             {messages.plan.itemTimeSave}
           </Button>
         </>
@@ -147,6 +138,16 @@ export function PlanItemTimeView({
           <ClockSpin field="minute" value={minute} inputRef={minuteRef} {...fieldProps} />
         </div>
 
+        {hasTime && (
+          <button
+            type="button"
+            onClick={onClear}
+            disabled={saving || blocked}
+            className={cn(TEXT_ACTION_CLASS, 'self-start')}
+          >
+            {messages.plan.itemTimeClear}
+          </button>
+        )}
         <FormAlert message={formError} />
       </form>
     </Modal>

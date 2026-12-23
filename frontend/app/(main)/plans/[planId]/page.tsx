@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation'
 import { dehydrate, HydrationBoundary } from '@tanstack/react-query'
 import type { Metadata } from 'next'
 
-import { Canvas } from '@/components/surface'
+import { PageShell } from '@/features/plan/page-shell'
 import { PlanDetailView } from '@/features/plan/plan-detail-view'
 import { planKeys } from '@/features/plan/queries'
 import { ApiError } from '@/lib/api/error'
@@ -102,10 +102,10 @@ export default async function PlanDetailPage({ params }: { params: Params }) {
   */
   // `main` 이 L0 바닥이다 (`DESIGN.md §0`, #447) — 카드를 쌓는 일은 `PlanDetailSection` 의 `SurfaceStack` 이 맡는다
   return (
-    <Canvas as="main" id="main-content">
+    <PageShell>
       <HydrationBoundary state={dehydrate(queryClient)}>
         <PlanDetailView planId={planId} today={serviceTodayDay(new Date())} />
       </HydrationBoundary>
-    </Canvas>
+    </PageShell>
   )
 }

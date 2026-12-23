@@ -157,13 +157,12 @@ describe('공유 모달 — 불러오기 실패', () => {
 describe('공유 모달 — 기기 공유 시트 (#1183)', () => {
   const shared = { state: 'shared' as const, url: 'https://hondigagae.com/shared-plans/abc' }
 
-  it('시트가 있으면 공유하기가 복사보다 앞에 선다', () => {
+  it('시트가 있으면 공유하기가 주 버튼이고 복사는 보조 버튼이다', () => {
     const html = render({ ...shared, onShare: () => undefined })
+    const tagOf = (label: string) => new RegExp(`<button [^>]*>${label}</button>`).exec(html)?.[0]
 
-    expect(html).toContain(messages.plan.shareNativeAction)
-    expect(html.indexOf(messages.plan.shareNativeAction)).toBeLessThan(
-      html.indexOf(messages.plan.shareCopyAction),
-    )
+    expect(tagOf(messages.plan.shareNativeAction)).toContain('bg-fg ')
+    expect(tagOf(messages.plan.shareCopyAction)).toContain('bg-band')
   })
 
   it('시트가 없으면 지금처럼 복사만 선다', () => {

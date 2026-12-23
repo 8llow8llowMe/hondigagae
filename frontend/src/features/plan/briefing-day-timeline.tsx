@@ -2,10 +2,11 @@
 
 import { useMemo, useState } from 'react'
 
-import { Badge } from '@/components/badge'
 import { ButtonLink } from '@/components/button'
 import { EmptyState } from '@/components/empty-state'
+import { OUTLINE_ACTION_CLASS } from '@/features/plan/page-shell'
 import { planDayAnchorId } from '@/features/plan/plan-day-section'
+import { PlanItemRow, type PlanItemVisit } from '@/features/plan/plan-item-row'
 import { PlanRouteMap } from '@/features/plan/plan-route-map'
 import { directionsUrl } from '@/lib/geo/map-link'
 import { messages } from '@/lib/messages'
@@ -40,8 +41,8 @@ export function BriefingScheduleEmpty({ planId, day }: { planId: string; day: nu
 }
 
 /**
- * 그날 일정 전체 · 동선 지도 (#1415 · 여행브리핑-세부명세 D15). **읽기 전용** — 행은 링크가 아니고 방문 체크도
- * 없다. 체크는 `이 날 일정 보기`(상세)에서 한다. 지도가 실패하면 지도만 접힌다(D15-5).
+ * 그날 일정 전체와 동선 지도 (#1415). 장소 행은 장소로 가고 방문 체크는 여행 당일에만 선다.
+ * 순서와 시각은 `이 날 일정 보기`(상세)에서 고친다. 지도가 실패하면 지도만 접힌다.
  */
 export function BriefingDayTimeline({
   planId,
@@ -50,6 +51,7 @@ export function BriefingDayTimeline({
   plan,
   representativePlaceId,
   representativePlaceTitle,
+  visitOf,
 }: {
   planId: string
   day: number
@@ -57,13 +59,13 @@ export function BriefingDayTimeline({
   plan: BriefingDayPlan
   representativePlaceId: string | null
   representativePlaceTitle: string | null
+  visitOf?: ((planItemId: string) => PlanItemVisit) | undefined
 }) {
   const [mapFailed, setMapFailed] = useState(false)
   const model = useMemo(() => toPlanRouteModel(plan.items, plan.lodgingBasis), [plan])
 
   if (plan.items.length === 0) return <BriefingScheduleEmpty planId={planId} day={day} />
 
-  const orderOf = new Map(model.stops.map((stop) => [stop.id, stop.order]))
   const basisId = basisItemId(plan.items, representativePlaceId)
   const visited = plan.items.filter((item) => item.visited).length
   const next = nextDestination(plan.items, kind)
@@ -74,21 +76,21 @@ export function BriefingDayTimeline({
       : directionsUrl({ name: next.title, lat: nextCoord.lat, lng: nextCoord.lng })
 
   return (
-    <div className={cn('flex flex-col items-stretch gap-3 pb-4', INSET_CLASS.card)}>
-      <p className="text-body-2 text-fg tabular-nums">
+    <div className={cn('flex flex-col items-stretch gap-4', INSET_CLASS.card)}>
+      <p className="text-body-1 text-fg-muted tabular-nums">
         {messages.plan.briefingScheduleCounts
           .replace('{count}', String(plan.items.length))
           .replace('{visited}', String(visited))}
       </p>
 
-      <ol>
-        {plan.items.map((item, index) => (
-          <TimelineRow
+      <ol className="mt-1">
+        {plan.items.map((item) => (
+          <PlanItemRow
             key={item.planItemId}
-            item={item}
-            order={orderOf.get(item.planItemId) ?? null}
-            basis={item.planItemId === basisId}
-            connected={index < plan.items.length - 1}
+            model={{ item, distanceMeters: null, distanceKind: null }}
+            planId={planId}
+            visit={visitOf?.(item.planItemId)}
+            note={item.planItemId === basisId ? messages.plan.briefingScheduleBasisTag : undefined}
           />
         ))}
       </ol>
@@ -110,85 +112,21 @@ export function BriefingDayTimeline({
         </p>
       )}
 
-      {directions !== null && next !== null && (
-        <a
-          href={directions}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="border-border-strong text-fg hover:bg-band focus-visible:ring-brand-500 text-body-2 flex h-11 items-center justify-center rounded-md border px-4 font-semibold break-keep focus-visible:ring-2 focus-visible:outline-none"
-        >
-          {fillTemplate(messages.plan.briefingScheduleDirections, { title: next.title })}
-        </a>
-      )}
-
-      <ButtonLink
-        href={`/plans/${planId}#${planDayAnchorId(day)}`}
-        variant="primary"
-        size="md"
-        className="w-full"
-      >
-        {messages.plan.briefingScheduleOpenDay}
-      </ButtonLink>
-    </div>
-  )
-}
-
-function TimelineRow({
-  item,
-  order,
-  basis,
-  connected,
-}: {
-  item: PlanItemDetail
-  order: number | null
-  basis: boolean
-  connected: boolean
-}) {
-  return (
-    <li
-      data-visited={item.visited ? 'true' : undefined}
-      className={cn('flex gap-3 pb-4 last:pb-0', item.visited ? 'text-fg-muted' : 'text-fg')}
-    >
-      <span className="flex w-6 shrink-0 flex-col items-center">
-        {order === null ? (
-          <span aria-hidden className="bg-border-strong mt-2 size-2 shrink-0 rounded-full" />
-        ) : (
-          // 지도의 순번 핀(`.map-pin-order`)과 같은 모양 — 흰 원 · `--fg-subtle` 테두리
-          <span
-            data-route-order={order}
-            className="bg-bg text-fg border-fg-subtle text-caption flex size-6 shrink-0 items-center justify-center rounded-full border font-bold tabular-nums"
+      <div className="flex flex-col gap-2 md:flex-row md:flex-wrap">
+        <ButtonLink href={`/plans/${planId}#${planDayAnchorId(day)}`} variant="secondary" size="md">
+          {messages.plan.briefingScheduleOpenDay}
+        </ButtonLink>
+        {directions !== null && next !== null && (
+          <a
+            href={directions}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={cn(OUTLINE_ACTION_CLASS, 'text-body-2 min-h-11 px-4 break-keep')}
           >
-            {order}
-          </span>
+            {fillTemplate(messages.plan.briefingScheduleDirections, { title: next.title })}
+          </a>
         )}
-        {connected && <span aria-hidden className="bg-border w-px flex-1" />}
-      </span>
-
-      <div className="min-w-0 flex-1">
-        <p className="text-body-1 font-semibold break-keep">
-          {item.startTime !== null && (
-            <span className="text-fg-muted tabular-nums">{item.startTime.slice(0, 5)} </span>
-          )}
-          {item.title}
-        </p>
-        {/* 서버 `itemType.name` 을 그대로 쓴다 — FE 에 한국어 매핑 테이블을 만들지 않는다 */}
-        <span className="mt-1 flex flex-wrap items-center gap-1.5">
-          <Badge tone="neutral" size="sm">
-            <span className="sr-only">{messages.plan.briefingScheduleTypeLabel} </span>
-            {item.itemType.name}
-          </Badge>
-          {basis && (
-            <Badge tone="neutral" size="sm" strong>
-              {messages.plan.briefingScheduleBasisTag}
-            </Badge>
-          )}
-          {item.visited && (
-            <Badge tone="neutral" size="sm">
-              {messages.plan.briefingScheduleVisited}
-            </Badge>
-          )}
-        </span>
       </div>
-    </li>
+    </div>
   )
 }

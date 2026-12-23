@@ -3,8 +3,10 @@ import { renderToStaticMarkup } from 'react-dom/server'
 
 import { describe, expect, it } from 'vitest'
 
+import { PlanDayEditor } from '@/features/plan/plan-day-editor'
 import { PlanDaySection } from '@/features/plan/plan-day-section'
 import { messages } from '@/lib/messages'
+import { toEditItems } from '@/lib/plan/day-items'
 import {
   planDayAdd,
   planDayItemTime,
@@ -12,6 +14,7 @@ import {
   planDayWalkSafety,
   planDetail,
 } from '@/test/fixtures/plan'
+import { readSourceWithoutComments } from '@/test/source'
 import type { PlaceDetail } from '@/types/place'
 
 /**
@@ -32,14 +35,33 @@ function render(overrides = {}) {
       basisPetName: null,
       verdictFailed: false,
       onRetryVerdict: () => undefined,
-      editing: false,
       onStartEdit: () => undefined,
-      editor: null,
       add: planDayAdd,
       visit: planDayVisit,
       walkSafety: planDayWalkSafety,
       itemTime: planDayItemTime,
       regenerateHref: null,
+      ...overrides,
+    }),
+  )
+}
+
+function renderEditor(overrides: { reorderPreview?: boolean } = {}) {
+  return renderToStaticMarkup(
+    createElement(PlanDayEditor, {
+      day: 2,
+      items: toEditItems(planDetail.items),
+      dirty: true,
+      saving: false,
+      error: null,
+      announcement: '',
+      focusTarget: null,
+      onClearFocus: () => undefined,
+      onMove: () => undefined,
+      onToggleRemoved: () => undefined,
+      onSave: () => undefined,
+      onCancel: () => undefined,
+      onSaveWithTimes: () => undefined,
       ...overrides,
     }),
   )
@@ -74,27 +96,31 @@ describe('PlanDaySection — 동선 다시 정렬 제안 (#1462)', () => {
     expect(notice).toBeLessThan(markup.indexOf(messages.plan.editDayAction))
   })
 
+  /* 편집 중에는 편집기가 상세를 대신하고, 판정 함수도 편집 중에는 제안을 내지 않는다 */
   it('편집 중에는 제안 줄이 서지 않는다', () => {
-    const markup = render({ routeReorder: suggestion, editing: true, editor: null })
+    const source = readSourceWithoutComments('src/features/plan/plan-detail-section.tsx')
 
-    expect(markup).not.toContain('되돌아가는 구간')
+    expect(source).toContain(
+      'if (editingDay !== null || dayItemsLockState.blocksEntry(day)) return null',
+    )
+    expect(renderEditor()).not.toContain('되돌아가는 구간')
   })
 
-  it('추천 순서로 연 편집기 위에는 아직 저장 전이라는 줄이 선다', () => {
-    const markup = render({
-      editing: true,
-      reorderPreview: true,
-      editor: createElement('div', null, 'EDITOR'),
-    })
-
+  it('추천 순서로 연 편집기는 저장 버튼 앞에서 아직 저장 전이라고 말한다', () => {
+    const markup = renderEditor({ reorderPreview: true })
     const notice = markup.indexOf(messages.plan.routeReorderApplied)
+
     expect(notice).toBeGreaterThan(-1)
-    expect(notice).toBeLessThan(markup.indexOf('EDITOR'))
+    expect(notice).toBeLessThan(markup.indexOf(`>${messages.plan.editSave}<`))
   })
 
   it('보통의 순서 편집에는 그 줄이 없다', () => {
-    const markup = render({ editing: true, editor: createElement('div', null, 'EDITOR') })
+    expect(renderEditor()).not.toContain(messages.plan.routeReorderApplied)
+  })
 
-    expect(markup).not.toContain(messages.plan.routeReorderApplied)
+  it('추천 순서 안내는 바뀐 것이 남아 있을 때만 넘긴다', () => {
+    const source = readSourceWithoutComments('src/features/plan/plan-detail-section.tsx')
+
+    expect(source).toContain('reorderPreview={reorderPreview && edit.dirty}')
   })
 })

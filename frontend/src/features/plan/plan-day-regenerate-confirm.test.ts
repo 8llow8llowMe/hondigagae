@@ -113,18 +113,22 @@ describe('PlanDayRegenerateConfirm — 잃을 것이 있을 때만 경고한다 
     expect(render(EMPTY_DAY)).toContain(messages.plan.regenerateDayApply)
   })
 
-  /*
-    버튼의 위 여백(`mt-2`)은 **경고 묶음과 액션을 가르는 값**이다. 앞에 아무것도 없으면
-    스택의 간격 위에 8px 이 더 얹혀 다른 액션 블록(`PlanStatusAction`)과 높이가 어긋난다.
-  */
-  it('앞에 선 것이 없으면 버튼이 위 여백을 갖지 않는다', () => {
-    expect(render(EMPTY_DAY)).not.toMatch(/\bmt-2\b/)
+  /* 간격은 묶음(`gap-4`)이 준다 — 버튼이 자기 위 여백을 더하면 앞에 선 것에 따라 어긋난다 */
+  it('버튼은 자기 위 여백을 갖지 않는다', () => {
+    for (const markup of [render(EMPTY_DAY), render()]) {
+      expect(/<button[^>]*class="([^"]*)"/.exec(markup)?.[1]).not.toMatch(/\bmt-\d/)
+    }
   })
 
-  it('저장 실패만 있어도 버튼이 실패 문구와 떨어진다', () => {
-    expect(
-      render({ ...EMPTY_DAY, error: { message: '사라진 장소가 있어요.', retriable: true } }),
-    ).toMatch(/\bmt-2\b/)
+  it('저장 실패 문구는 버튼 앞에 서고 묶음 간격으로 떨어진다', () => {
+    const markup = render({
+      ...EMPTY_DAY,
+      error: { message: '사라진 장소가 있어요.', retriable: true },
+    })
+
+    expect(markup).toMatch(/^<div class="[^"]*\bflex-col\b[^"]*\bgap-4\b/)
+    expect(markup.indexOf('role="alert"')).toBeGreaterThan(-1)
+    expect(markup.indexOf('role="alert"')).toBeLessThan(markup.indexOf('<button'))
   })
 
   it('다녀옴 표시가 없는 날은 되돌릴 수 없음만 말한다', () => {
@@ -132,7 +136,6 @@ describe('PlanDayRegenerateConfirm — 잃을 것이 있을 때만 경고한다 
 
     expect(markup).toContain(messages.plan.regenerateDayIrreversible)
     expect(markup).not.toContain(messages.plan.regenerateDayVisitReset)
-    expect(markup).toMatch(/\bmt-2\b/)
   })
 
   it('항목과 다녀옴 표시가 둘 다 있는 날은 두 경고를 확정 버튼 앞에 낸다', () => {

@@ -3,8 +3,10 @@
 import { Badge } from '@/components/badge'
 import { Button } from '@/components/button'
 import { Modal } from '@/components/modal'
+import { TEXT_ACTION_CLASS } from '@/features/plan/page-shell'
 import { messages } from '@/lib/messages'
 import type { PlanConfirmCheckDay, PlanConfirmIssue } from '@/lib/plan/confirm-check'
+import { cn } from '@/lib/utils/cn'
 
 export type PlanConfirmCheckModalProps = {
   open: boolean
@@ -49,35 +51,22 @@ export function PlanConfirmCheckModal({
       size="md"
       footer={
         <>
-          <Button variant="ghost" onClick={onClose}>
+          <Button size="lg" variant="secondary" onClick={onClose}>
             {messages.plan.confirmCheckClose}
           </Button>
-          <Button variant="secondary" onClick={onProceed}>
+          <Button size="lg" onClick={onProceed}>
             {messages.plan.confirmCheckProceed}
           </Button>
         </>
       }
     >
-      <ul className="flex flex-col gap-4">
+      <ul className="divide-border flex flex-col divide-y">
         {days.map((entry) => {
           const dayLabel = messages.plan.dayLabel.replace('{day}', String(entry.day))
           return (
-            <li key={entry.day} className="flex flex-col gap-2">
-              <div className="flex items-center justify-between gap-3">
-                <h3 className="text-body-1 text-fg font-semibold">{dayLabel}</h3>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  aria-label={messages.plan.confirmCheckFixLabel.replace(
-                    '{day}',
-                    String(entry.day),
-                  )}
-                  onClick={() => onFix(entry.day)}
-                >
-                  {messages.plan.confirmCheckFix}
-                </Button>
-              </div>
-              <ul className="flex flex-col gap-2">
+            <li key={entry.day} className="flex flex-col gap-1 py-4 first:pt-0 last:pb-0">
+              <h3 className="text-title-2 text-fg font-bold">{dayLabel}</h3>
+              <ul className="flex flex-col gap-1">
                 {entry.issues.map((issue) => (
                   <li
                     key={issue.kind === 'no-meal' ? 'no-meal' : `${issue.kind}-${issue.planItemId}`}
@@ -87,6 +76,14 @@ export function PlanConfirmCheckModal({
                   </li>
                 ))}
               </ul>
+              <button
+                type="button"
+                aria-label={messages.plan.confirmCheckFixLabel.replace('{day}', String(entry.day))}
+                onClick={() => onFix(entry.day)}
+                className={cn(TEXT_ACTION_CLASS, 'self-start')}
+              >
+                {messages.plan.confirmCheckFix}
+              </button>
             </li>
           )
         })}

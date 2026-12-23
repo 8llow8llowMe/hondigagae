@@ -10,6 +10,7 @@ import { Button } from '@/components/button'
 import { EmptyState } from '@/components/empty-state'
 import { ErrorState } from '@/components/error-state'
 import { FormAlert } from '@/components/form-alert'
+import { PlusIcon } from '@/components/icons'
 import { useToast } from '@/components/toast'
 import { usePetList } from '@/features/pet/use-pet-list'
 import {
@@ -174,7 +175,7 @@ function SelectPlanStep({
     >
       <div className="pb-2">
         {/* 제목 줄에 장소명을 다시 쓴다 — 시트만 보고 무엇을 담는지 알 수 있어야 한다 */}
-        <p className="text-body-2 text-fg-muted px-4 pb-3 break-keep">{place.title}</p>
+        <p className="text-body-2 text-fg-muted px-6 pb-3 break-keep">{place.title}</p>
 
         {list.isPending ? (
           <PlanListSkeleton rows={2} />
@@ -204,8 +205,14 @@ function SelectPlanStep({
         )}
 
         {/* **두 번째 갈래.** 일정이 있든 없든 항상 연다 — 아트보드 02-A 의 목록 아래 항목 */}
-        <div className="border-border mt-2 border-t px-4 pt-4">
-          <Button variant="secondary" size="lg" className="w-full" onClick={onCreate}>
+        <div className="px-6 pt-2">
+          <Button
+            variant="outline"
+            size="lg"
+            leading={<PlusIcon size={20} />}
+            className="w-full"
+            onClick={onCreate}
+          >
             {messages.plan.addToPlanCreateAction}
           </Button>
         </div>
@@ -304,7 +311,7 @@ function CreatePlanForm({
   })
 
   return (
-    <div className="px-4 pb-4">
+    <div className="px-6 pb-4">
       <p className="text-body-2 text-fg-muted pb-4 break-keep">
         {fillTemplate(messages.plan.addToPlanCreateHint, { title: withTopicParticle(place.title) })}
       </p>

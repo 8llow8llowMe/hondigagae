@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from 'react'
 
+import { focusPlanDay } from '@/features/plan/focus-plan-day'
 import { PlanConfirmCheckModal } from '@/features/plan/plan-confirm-check-modal'
-import { planDayAnchorId } from '@/features/plan/plan-day-section'
 import { PlanShareModal } from '@/features/plan/plan-share-modal'
 import { PlanStatusActionPanel } from '@/features/plan/plan-status-action-panel'
 import type { PlanConfirmCheckDay } from '@/lib/plan/confirm-check'
@@ -50,9 +50,9 @@ import {
  * **mutation 을 직접 갖지 않는다.** 메뉴 안의 역방향과 같은 진행·실패를 봐야 해서
  * `usePlanStatus` 한 곳이 들고, 여기는 결과만 받는다 (명세 D11-2).
  *
- * ## 확정 뒤 `공유 링크` 가 여기서 열린다 (#1174)
+ * ## 확정 일정이면 `공유 링크` 가 여기 선다 (#1174 · 시안)
  *
- * 확정의 이유가 공유인데 그 문은 `⋯` 메뉴 안에만 있었다. 결과 안내 아래 버튼이 **같은
+ * 확정의 이유가 공유인데 그 문은 `⋯` 메뉴 안에만 있었다. 상태 행동 아래 버튼이 **같은
  * `PlanShareModal`** 을 연다 — 메뉴의 것과 조회 키가 같아 발급 상태를 두 곳이 같이 본다.
  * 모달 상태는 여기서 든다: 메뉴와 나누려고 위로 올리면 메뉴의 진입점까지 이 화면 구조에 묶인다.
  *
@@ -129,7 +129,7 @@ export function PlanStatusAction({
         failure={failure}
         result={shownResult}
         resultMessages={PLAN_STATUS_RESULT_MESSAGES}
-        onShare={() => setShareOpen(true)}
+        onShare={statusCode === 'CONFIRMED' ? () => setShareOpen(true) : undefined}
         saving={saving}
         onAction={(next) => {
           // 점검은 `확정하기` 에만 건다 — 완료 · 되돌리기는 일정 내용을 바꾸지 않는다 (D26-2)
@@ -156,20 +156,4 @@ export function PlanStatusAction({
       <PlanShareModal planId={planId} open={shareOpen} onClose={() => setShareOpen(false)} />
     </>
   )
-}
-
-/**
- * 그 일자 제목으로 굴리고 포커스를 옮긴다 (D26-2 `고치러 가기`).
- *
- * 제목(`h2`)은 원래 포커스를 받지 않는다 — `tabindex="-1"` 을 붙여 프로그램으로만 받게 한다.
- * 포커스를 옮기지 않으면 키보드 사용자의 다음 Tab 이 확정 버튼 뒤에서 이어진다. 굴림은
- * `scrollIntoView` 가 하고(제목의 `scroll-mt-28` 이 고정 헤더 몫을 낸다) 포커스는 `preventScroll`
- * 로 준다 — 둘이 다른 위치로 굴리지 않게 한다.
- */
-function focusPlanDay(day: number): void {
-  const heading = document.getElementById(planDayAnchorId(day))
-  if (heading === null) return
-  if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1')
-  heading.scrollIntoView({ block: 'start' })
-  heading.focus({ preventScroll: true })
 }
