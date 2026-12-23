@@ -78,6 +78,7 @@ public class FavoriteQueryProcessor {
             .petAllowanceName(summary.petAllowanceName())
             .indoor(summary.indoor())
             .firstImage(summary.firstImage())
+            .cpyrhtDivCd(summary.cpyrhtDivCd())
             .savedAt(favorite.savedAt())
             .build();
     }

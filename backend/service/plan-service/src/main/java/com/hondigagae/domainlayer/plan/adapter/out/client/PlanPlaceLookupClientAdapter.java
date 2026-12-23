@@ -42,6 +42,7 @@ public class PlanPlaceLookupClientAdapter implements PlanPlaceLookupPort {
                 .addr(item.addr())
                 .indoor(item.indoor())
                 .firstImage(item.firstImage())
+                .cpyrhtDivCd(item.cpyrhtDivCd())
                 .lat(item.lat())
                 .lng(item.lng())
                 .contentTypeCode(item.contentTypeCode())

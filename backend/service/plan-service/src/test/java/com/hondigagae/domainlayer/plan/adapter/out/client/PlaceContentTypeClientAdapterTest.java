@@ -84,13 +84,14 @@ class PlaceContentTypeClientAdapterTest {
     }
 
     @Test
-    @DisplayName("내부 후보 응답의 장소 유형 코드 · 표시명 · 설명 · 원본 분류가 장소 요약으로 건너온다")
+    @DisplayName("내부 후보 응답의 장소 유형 코드 · 표시명 · 설명 · 원본 분류 · 사진 이용 조건(#1546)이 장소 요약으로 건너온다")
     void placeSummaryContentTypeCrossesTheAdapter() throws Exception {
         List<PlanPlaceClientResponse> body = objectMapper.readValue("""
             [{"placeId":200,"title":"오설록 티뮤지엄","contentTypeCode":"RESTAURANT","contentTypeName":"음식점",
               "contentTypeDescription":"음식점, 카페",
               "addr":"제주특별자치도 서귀포시 안덕면 신화역사로 15","petAllowanceName":"동반 가능","indoor":true,
-              "sourceCategory":"카페","lat":33.3058,"lng":126.2895},
+              "sourceCategory":"카페","firstImage":"http://tong.visitkorea.or.kr/cms/resource/1.jpg","cpyrhtDivCd":"Type3",
+              "lat":33.3058,"lng":126.2895},
              {"placeId":300,"title":"유형 없는 곳","addr":"제주특별자치도 제주시"}]""",
             new TypeReference<>() {
             });
@@ -105,7 +106,10 @@ class PlaceContentTypeClientAdapterTest {
         assertThat(cafe.contentTypeDescription()).isEqualTo("음식점, 카페");
         assertThat(cafe.sourceCategory()).isEqualTo("카페");
 
+        assertThat(cafe.cpyrhtDivCd()).isEqualTo("Type3");
+
         PlanPlaceSummaryQueryResult unknown = summaries.get(1);
+        assertThat(unknown.cpyrhtDivCd()).isNull();
         assertThat(unknown.contentTypeCode()).isNull();
         assertThat(unknown.contentTypeName()).isNull();
         assertThat(unknown.contentTypeDescription()).isNull();

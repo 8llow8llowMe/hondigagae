@@ -18,6 +18,8 @@ public record FavoritePlaceInfo(
     String petAllowanceName,
     Boolean indoor,
     String firstImage,
+    // 대표 이미지의 이용 조건(Type1 · Type3). 원천에 없으면 null.
+    String cpyrhtDivCd,
     LocalDateTime savedAt
 ) {
 

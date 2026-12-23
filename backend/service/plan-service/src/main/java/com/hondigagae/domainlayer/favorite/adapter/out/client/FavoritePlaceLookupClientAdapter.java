@@ -41,6 +41,7 @@ public class FavoritePlaceLookupClientAdapter implements FavoritePlaceLookupPort
                 .petAllowanceName(item.petAllowanceName())
                 .indoor(item.indoor())
                 .firstImage(item.firstImage())
+                .cpyrhtDivCd(item.cpyrhtDivCd())
                 .build())
             .toList();
     }

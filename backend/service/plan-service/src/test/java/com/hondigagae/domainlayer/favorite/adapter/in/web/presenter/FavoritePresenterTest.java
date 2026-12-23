@@ -31,4 +31,14 @@ class FavoritePresenterTest {
         assertThat(response.places().get(0).contentTypeCode()).isEqualTo("FESTIVAL");
         assertThat(response.places().get(0).contentTypeName()).isEqualTo("축제공연행사");
     }
+
+    @Test
+    void toFavoritePlacesResponse_carriesPhotoLicense() {
+        var response = presenter.toFavoritePlacesResponse(List.of(
+            FavoritePlaceInfo.builder().placeId(100L).cpyrhtDivCd("Type3").build(),
+            FavoritePlaceInfo.builder().placeId(200L).build()));
+
+        assertThat(response.places().get(0).cpyrhtDivCd()).isEqualTo("Type3");
+        assertThat(response.places().get(1).cpyrhtDivCd()).isNull();
+    }
 }

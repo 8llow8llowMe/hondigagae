@@ -38,13 +38,15 @@ class FavoriteQueryProcessorTest {
     @Test
     void getMyFavorites_withSummary_carriesSavedAt() {
         when(favoritePlaceLookupPort.findSummaries(List.of(PLACE_ID))).thenReturn(List.of(
-            FavoritePlaceQueryResult.builder().placeId(PLACE_ID).title("협재해수욕장").contentTypeCode("TOURIST_SPOT").build()));
+            FavoritePlaceQueryResult.builder().placeId(PLACE_ID).title("협재해수욕장").contentTypeCode("TOURIST_SPOT")
+                .cpyrhtDivCd("Type3").build()));
 
         List<FavoritePlaceInfo> infos = processor.getMyFavorites(MEMBER_ID);
 
         assertThat(infos).hasSize(1);
         assertThat(infos.get(0).title()).isEqualTo("협재해수욕장");
         assertThat(infos.get(0).contentTypeCode()).isEqualTo("TOURIST_SPOT");
+        assertThat(infos.get(0).cpyrhtDivCd()).isEqualTo("Type3");
         assertThat(infos.get(0).savedAt()).isEqualTo(SAVED_AT);
     }
 

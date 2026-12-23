@@ -120,8 +120,9 @@ class PlanShareLinkPresenterTest {
             "lat", "lng", "firstImage", "fitsActivityLevels");
         // contentType · sourceCategory(#1461)는 공개 장소 상세(GET /api/v1/places/{placeId})가 인증 없이 내리는 값이고,
         // 공유 응답에는 이미 targetId(= place.id)가 있어 한계 노출량이 0 이다 — walkCourse(#719)와 같은 기준으로 통과시켰다.
+        // cpyrhtDivCd(#1546)도 공개 장소 상세가 이미 내리는 값이라 같은 기준으로 통과시켰다.
         assertThat(componentNamesOf(PlanItemPlaceItem.class)).containsExactlyInAnyOrder(
-            "addr1", "indoor", "firstImage", "lat", "lng", "contentType", "sourceCategory");
+            "addr1", "indoor", "firstImage", "cpyrhtDivCd", "lat", "lng", "contentType", "sourceCategory");
     }
 
     /**
@@ -135,6 +136,7 @@ class PlanShareLinkPresenterTest {
             .addr1("제주특별자치도 서귀포시 안덕면")
             .contentTypeCode("RESTAURANT").contentTypeName("음식점").contentTypeDescription("음식점, 카페")
             .sourceCategory("카페")
+            .cpyrhtDivCd("Type3")
             .build());
         PlanItemPlaceItem unknown = PlanItemPlaceItem.from(PlanItemPlaceInfo.builder()
             .addr1("제주특별자치도 제주시").contentTypeName("음식점").contentTypeDescription("음식점, 카페")
@@ -146,10 +148,14 @@ class PlanShareLinkPresenterTest {
         // 판정 키(code)가 없으면 표시명만 있어도 객체를 만들지 않는다 — code 없는 metadata 는 화면이 분기할 수 없다.
         assertThat(unknown.contentType()).isNull();
         assertThat(unknown.sourceCategory()).isNull();
+        // 사진 이용 조건(#1546) — 모르면 지어내지 않는다.
+        assertThat(cafe.cpyrhtDivCd()).isEqualTo("Type3");
+        assertThat(unknown.cpyrhtDivCd()).isNull();
 
         SharedPlanItemItem shared = presenter.toSharedPlanResponse(filledPlanInfo()).items().getFirst();
         assertThat(shared.place().contentType()).isEqualTo(CodeNameDescriptionMetadata.of("TOURIST_SPOT", "관광지", "자연·문화 관광지"));
         assertThat(shared.place().sourceCategory()).isEqualTo("폭포");
+        assertThat(shared.place().cpyrhtDivCd()).isEqualTo("Type3");
     }
 
     private static Set<String> componentNamesOf(Class<?> recordType) {
@@ -261,6 +267,7 @@ class PlanShareLinkPresenterTest {
                         .addr1("제주특별자치도 서귀포시 천지동")
                         .indoor(false)
                         .firstImage("http://tong.visitkorea.or.kr/cms/resource/1.jpg")
+                        .cpyrhtDivCd("Type3")
                         .lat(33.2469)
                         .lng(126.5543)
                         .contentTypeCode("TOURIST_SPOT")
