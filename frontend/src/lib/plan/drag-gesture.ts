@@ -145,6 +145,9 @@ const INTERACTIVE_ROLES = new Set([
  * @param chain 누른 요소부터 카드 바로 안쪽까지의 조상 목록. 카드 자신은 넣지 않는다
  */
 export function isInteractiveOrigin(chain: readonly ElementLike[]): boolean {
+  // 끌기 손잡이는 키보드로도 쓰려고 버튼이지만 끌기의 시작점이다
+  if (chain.some((node) => node.getAttribute('data-drag-handle') !== null)) return false
+
   return chain.some((node) => {
     if (INTERACTIVE_TAGS.has(node.tagName.toUpperCase())) return true
 

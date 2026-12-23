@@ -56,9 +56,7 @@ function renderDaySection(itemMemo?: { onOpen: (planItemId: string) => void }) {
       basisPetName: null,
       verdictFailed: false,
       onRetryVerdict: () => undefined,
-      editing: false,
       onStartEdit: () => undefined,
-      editor: null,
       add: planDayAdd,
       visit: planDayVisit,
       walkSafety: planDayWalkSafety,
@@ -115,7 +113,9 @@ describe('PlanItemRow — 메모 수정 진입점 (#1460)', () => {
   })
 
   it('늘린 링크 위에 서야 눌린다 — z-10', () => {
-    expect(renderRow(MEMO)).toMatch(/class="[^"]*z-10[^"]*"[^>]*data-plan-memo-edit/)
+    const button = /<button[^>]*data-plan-memo-edit[^>]*>/.exec(renderRow(MEMO))?.[0]
+
+    expect(button).toMatch(/class="[^"]*\bz-10\b/)
   })
 
   it('메모 문단보다 아래에 선다 — 읽은 자리에서 고친다', () => {

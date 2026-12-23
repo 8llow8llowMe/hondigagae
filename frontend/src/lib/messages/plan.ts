@@ -17,15 +17,8 @@ export const planMessages = {
    * (`pickBasisPet`) 기준 아이가 날마다 다를 수 있다. 이유 없이 이름만 붙이면 사용자는
    * "왜 이 아이지" 를 알 수 없다.
    */
-  verdictBasisPet: '{name} 기준이에요. 함께 가는 아이 중 이 날이 가장 힘든 아이예요.',
+  verdictBasisPet: '함께 가는 아이 중 이 날이 가장 힘든 {name} 기준이에요.',
 
-  /**
-   * 좋은 판정(`HIGH`)의 날 감점 근거 위 캡션 (#1179). 초록 `여행 적합` 아래 가장 큰 문장이
-   * "붐빌 것으로 예상됩니다" 라 판정과 반대 방향의 말이 이유처럼 읽혔다(2026-10-06 사용성 점검
-   * 2회차). 서버 근거는 감점(`scoreDelta < 0`)과 정보성(`0`)뿐이라 같은 방향의 이유를 앞세울 수 없다 —
-   * 감점을 **판정의 이유가 아니라 살펴볼 점**으로 이름 붙인다.
-   */
-  verdictCaveatsLabel: '살펴볼 점',
   /**
    * 일자 판정의 기준 장소 — 판정 밴드의 `적합도` 캡션 옆에 선다.
    *
@@ -34,7 +27,7 @@ export const planMessages = {
    * 싣는다 — 근거(`소형견만 가능` · 추가 요금 · 출입 확인)가 전부 그 장소 이야기다. 이름을
    * 밝히지 않으면 한 장소의 사정이 "그날 전체의 판정" 으로 읽힌다.
    */
-  verdictBasisPlace: '{title} 기준',
+  verdictBasisPlace: '{title} 기준이에요.',
 
   /**
    * 목록 행의 동행 요약 (#218). `{name}` 은 대표(`petIds[0]`), `{count}` 는 나머지 수다.
@@ -61,20 +54,20 @@ export const planMessages = {
   emergencyHeading: '가는 곳 주변 병원·약국',
   emergencyPageTitle: '일정 주변 병원·약국',
   /** 배너 설명 — 이 기능의 취지를 그대로 적는다 */
-  emergencyBannerDescription: '급할 때 찾으면 늦어요. 출발 전에 훑어보세요',
-  emergencyBack: '일정으로 돌아가기',
+  emergencyBannerDescription: '출발 전에 훑어보세요',
+  /** 상세 오른쪽 열에서 병원·약국 줄을 묶는 제목 */
+  emergencySectionTitle: '급할 때',
+  emergencyBack: '일정으로',
   /** `{km}` 을 반경(km)으로 치환한다. **화면이 조절할 수 없는 값이라 사실로만 적는다** */
-  emergencyRadiusNote: '방문 장소에서 {km}km 안, 가까운 순 3곳이에요',
+  emergencyRadiusNote: '방문 장소에서 {km}km 안, 가까운 순 3곳이에요.',
   /** `{day}` 를 일차로 치환한다 */
-  emergencyDayLabel: '{day}일차',
+  emergencySpotTitle: '{day}일차, {spot}',
   /**
    * 운영시간 정보가 없는 시설. **"휴무" 가 아니라 "확인 필요" 다** — 백엔드 스키마가
    * 명시한 규칙이고, 닫혔다고 쓰면 실제로 여는 병원을 사용자가 건너뛴다.
    */
-  emergencyHoursUnknown: '진료시간이 등록돼 있지 않아요 — 전화로 확인해 주세요',
+  emergencyHoursUnknown: '진료시간이 없어요. 전화로 확인해 주세요',
   emergencyOpen24: '24시간',
-  /** `{name}` 을 시설명으로 치환한다 */
-  emergencyCallLabel: '{name} 전화하기',
   emergencyCallShort: '전화',
   /**
    * 길찾기를 못 다는 이유를 화면이 말하지 않는다 — 대신 주소를 준다. 계약에 좌표가 없어
@@ -82,15 +75,10 @@ export const planMessages = {
    */
   emergencyEmptyTitle: '주변 시설을 찾지 못했어요',
   emergencyEmptyDescription: '이 일정에 장소가 담기면 그 주변을 다시 찾아봐요.',
-  emergencySpotEmpty: '반경 안에 등록된 시설이 없어요',
+  emergencySpotEmpty: '반경 안에 등록된 시설이 없어요.',
   emergencyErrorTitle: '주변 시설을 불러오지 못했어요',
 
   packingHeading: '여행 준비물',
-  /**
-   * 준비물 절의 AI 표시 (#397). 헤더 nav 의 `AI 일정 생성` 배지와 **같은 낱말**이어야
-   * 한다 — 같은 성질의 것(AI 산출물)을 화면마다 다르게 부르면 사용자는 다른 기능으로 읽는다.
-   */
-  packingAiBadge: 'AI',
   /**
    * **CTA 가 무엇이 만들어지는지 말한다** (#397). `준비물 목록 만들기` 였을 때는 이 절이
    * 접었다 펴는 토글처럼 읽혔다 — 이 서비스의 AI 기능 하나가 부가 기능으로 보였다.
@@ -114,24 +102,20 @@ export const planMessages = {
     화면 어디서도 알 수 없는데, 이 절은 **다시 눌러도 되는지**(LLM 이 또 도는지)가 곧
     비용이라 저장된다는 사실이 그대로 행동을 바꾼다.
   */
-  /** 결과가 이 일정에 남는다 (#586). 다시 열 때 LLM 을 또 돌리지 않는 근거이기도 하다 */
-  packingSavedNote: '이 일정에 저장돼요. 다시 열어도 그대로예요.',
-  /** `{checked}` · `{total}` 치환. **0/N 도 보여 준다** — 아직 아무것도 안 챙겼다는 사실이다 */
-  packingCheckedSummary: '{checked} / {total} 챙김',
   /**
    * 승격된 자리의 진행률 한 줄 (#732). `{total}` · `{checked}` 치환.
    *
    * **`packingCheckedSummary` 와 역할이 다르다.** 저쪽은 제목 줄 끝에서 훑는 눈에 걸리라고
    * 둔 작은 값이고, 이쪽은 출발 전날 이 카드가 답하는 질문 그 자체라 문장으로 쓴다.
    */
-  packingProgress: '{total}개 중 {checked}개 챙김',
+  packingProgress: '{total}개 중 {checked}개 챙겼어요. 이 일정에 저장돼요.',
   /**
    * 요약 모드를 펴는 버튼 (#732).
    *
    * **`더 보기` 가 아니다** — 이 버튼이 여는 것은 나머지 항목만이 아니라 도구(재생성 ·
    * 직접 추가)이기도 하다.
    */
-  packingExpandAction: '전체 보기',
+  packingExpandAction: '{count}개 모두 보기',
   /**
    * 출발 전날인데 준비물이 비었을 때 개요 아래에 서는 한 줄 (#732).
    *
@@ -143,20 +127,20 @@ export const planMessages = {
    * 당일 화면에서 거짓말이 된다 (`PACKING_PROMOTION_MAX_DAYS`).
    */
   packingPromptTitle: '출발이 가까워요. 준비물이 아직 비어 있어요',
+  /** 목록이 있을 때 같은 자리의 말. `{total}` · `{checked}` 치환 */
+  packingPromptProgress: '준비물 {total}개 중 {checked}개 챙겼어요',
   /**
    * 재생성이 무엇을 건드리지 **않는지** 말한다 (#586). 서버 규칙이 그렇다 — AI 항목만
    * 교체하고, 사용자 항목은 남고, 같은 이름의 챙김 체크는 승계된다. 이것을 말하지 않으면
    * 반쯤 싸 둔 사람이 `다시 만들기` 를 누르지 못한다.
    */
   packingRegenerateNote: '다시 만들어도 직접 추가한 것과 챙김 표시는 그대로예요.',
-  /** 직접 추가 항목의 출처 배지. `source.name` 대신 쓰지 않는다 — 이것은 자리 이름이다 */
-  packingUserBadge: '직접 추가',
   /** 직접 추가한 항목에는 이유가 없다. **"AI 가 이유를 못 냈다" 와 다르다** */
-  packingUserNoReason: '직접 적어 둔 항목이에요.',
+  packingUserNoReason: '직접 추가',
   packingAddAction: '직접 추가',
   packingAddTitle: '빠진 준비물 추가',
   /** 서버가 `reason` 을 받지 않는 이유를 그대로 옮긴다 — 화면이 이유 칸을 왜 안 주는지의 답이다 */
-  packingAddHint: '이유는 AI만 붙일 수 있어요. 이름과 분류만 적어요.',
+  packingAddHint: '이름과 분류만 적어요.',
   packingAddCategoryLabel: '분류',
   packingAddCategoryPlaceholder: '예: 반려견 케어',
   /** `{categories}` 치환. 이미 쓰이는 분류를 알려 준다 — 같은 이름이면 같은 묶음에 붙는다 */
@@ -212,7 +196,7 @@ export const planMessages = {
    * **일반 체크리스트와 무엇이 다른지가 이 문장의 일이다.** 어디서든 구할 수 있는
    * 목록이면 이 기능은 필요 없다.
    */
-  packingIntro: 'AI가 날짜 · 장소 · 예보 · 반려견 특성을 읽고 챙길 것을 골라요.',
+  packingIntro: 'AI가 날짜, 장소, 예보, 반려견 특성을 읽고 챙길 것을 골라요.',
   /** 결과 머리에 서서 **무엇에 근거한 목록인지** 다시 못박는다 (#397) */
   packingResultBasis: 'AI가 이 일정을 읽고 골랐어요',
   /** 실패 코드가 AIPLAN_016 하나다 — 없는 일정과 남의 일정을 구분해 말하지 않는다 */
@@ -227,15 +211,12 @@ export const planMessages = {
   filterReset: '필터 초기화',
   statusGroupLabel: '상태',
   statusAll: '전체',
+  /** 반려견 칩의 도움말·스크린리더 이름 */
+  petChipLabel: '{pet}, 일정 {count}개',
   petGroupLabel: '반려견',
 
-  /**
-   * 개수를 말할 수 있을 때만 붙는 줄. `{total}` 치환.
-   * `hasNext` 인 동안에는 아예 렌더하지 않는다 (공통명세 S3).
-   */
-  countSummary: '일정 {total}개',
   /** `{total}` · `{upcoming}` 치환 */
-  countSummaryWithUpcoming: '일정 {total}개 · 다가오는 일정 {upcoming}개',
+  countSummaryWithUpcoming: '일정 {total}개, 다가오는 일정 {upcoming}개',
 
   // ── 목록 ───────────────────────────────────────────────────────────────
 
@@ -288,14 +269,14 @@ export const planMessages = {
   createSheetTitle: '어떻게 만들까요?',
   createSheetAi: 'AI로 만들기',
   /** 소요는 `aiPlan.createSubmitHint` 와 같은 말을 해야 한다 — 두 화면이 연달아 나온다 (#495) */
-  createSheetAiDescription: '조건만 알려 주면 일자별 일정을 짜 드려요. 1~2분쯤 걸려요.',
+  createSheetAiDescription: '조건만 알려 주면 일정을 짜 드려요. 1~2분쯤 걸려요.',
   createSheetManual: '직접 만들기',
-  createSheetManualDescription: '빈 일정을 만들고 장소를 직접 담아요.',
+  createSheetManualDescription: '빈 일정에 장소를 직접 담아요.',
   createCancel: '취소',
 
   fieldPet: '누구와 가나요',
   fieldTitle: '일정 이름',
-  fieldTitlePlaceholder: '예: 몽실이와 제주 2박 3일',
+  fieldTitlePlaceholder: '예) 몽실이와 제주 2박 3일',
   /** 달력을 눌러 고르는 자리라 서식이 아니라 **행동**을 적는다 */
   datePlaceholder: '날짜 선택',
   fieldStartDate: '시작일',
@@ -303,6 +284,7 @@ export const planMessages = {
   pastStartDateHint: '지난 날짜예요. 다녀온 여행의 기록으로 만들어져 날씨·적합도는 볼 수 없어요.',
   fieldEndDate: '종료일',
   fieldBudget: '예산 (선택)',
+  fieldBudgetPlaceholder: '0원',
   fieldBudgetHint: '원 단위로 적어요. 나중에 바꿀 수 있어요.',
 
   // 아래 다섯은 백엔드 PlanValidationMessage / PlanErrorCode 복제본이다.
@@ -372,8 +354,6 @@ export const planMessages = {
   /** `{days}` 치환 */
   totalDays: '총 {days}일',
   budgetLabel: '예산',
-  /** `{amount}` 치환. 원 단위 */
-  budgetAmount: '{amount}원',
   /**
    * **호출부가 없다** — #841 에서 걷었다. 빈 상태를 사실처럼 적으면 잡음만 남고, `예산 입력`
    * 액션으로 이어지지도 않아 예산이 없으면 칸 자체를 세우지 않는다. 키를 남겨 두는 이유는
@@ -395,8 +375,14 @@ export const planMessages = {
    * 깨진다).
    */
   verdictTocTitle: '일자별 적합도',
-  /** 목차에서 판정을 못 낸 날. 낮은 등급으로 칠하지 않고 점선 unknown 으로 둔다 */
-  verdictTocUnavailable: '정보 없음',
+  /** 등급에 넣지 않은 나머지 근거를 펴는 단추 */
+  verdictMoreReasons: '살펴본 내용 더 보기',
+  verdictFeelsLikeSentence: '최고 체감 {value}℃예요.',
+  verdictMaxSentence: '최고기온 {value}℃예요.',
+  verdictForecastSource: '{source}로는 {sentence}',
+  /** 지도 아래 한 줄. 합계가 없으면(한 곳뿐이면) 뒤 문장을 바꿔 쓴다 */
+  routeCaption: '{day}일차 {n}곳의 동선이에요. 모두 더하면 직선 {distance}예요.',
+  routeCaptionSingle: '{day}일차 {n}곳이에요. 거리는 직선 기준이에요.',
   /*
     `verdictTocAllUnavailable`(`적합도를 확인할 수 있는 날이 없어요.`)는 걷었다 (#1426). 세울 줄이
     0개면 목차 구획 자체를 내지 않는다 — `plan-overview-panel.tsx` 의 `PlanVerdictToc` 주석.
@@ -414,14 +400,6 @@ export const planMessages = {
   forecastPendingChip: '예보 전',
   /** 일자 제목 옆 칩 — 적합도는 났고 산책 위험도만 예보 밖인 날 (#1426) */
   walkForecastPendingChip: '산책 위험도 예보 전',
-  /**
-   * 개요 스트립에 다 세우지 못한 일자 수 (#732). `{count}` 치환.
-   *
-   * **감추는 것이 아니라 세어서 말한다** — 여행은 최대 30일이라 전부 세우면 요약이 아니라
-   * 목록이 되고, 아무 말도 없으면 그 일정이 4일짜리로 읽힌다. 판정 자체는 아래 일자
-   * 카드가 그대로 갖는다.
-   */
-  verdictStripMore: '외 {count}일',
   verdictErrorTitle: '이 날 적합도를 불러오지 못했어요.',
   /**
    * 지난 날짜라 판정이 없는 날 (#497 · 서버 사유 `PAST_DATE`).
@@ -433,34 +411,6 @@ export const planMessages = {
   verdictPastDate: '지난 날이라 날씨와 적합도를 확인할 수 없어요.',
   /** 반려견 특성 조회에 실패해 일반 조건으로 판정한 경우 */
   verdictPetConditionMissing: '반려견 특성을 반영하지 못해 일반 조건으로 알려 줘요.',
-  /**
-   * 체감온도를 못 받은 날에 큰 숫자 옆에 서는 단서 (#732). **예보 출처를 모를 때의 갈래다**
-   * — 출처를 알면 `verdictFallbackMetric` 이 둘을 함께 말한다.
-   *
-   * **체감온도를 이 이름으로 부르지 않는다** (#253) — 판정의 근거를 잘못 알려 주는 것이다.
-   * 라벨은 `verdictFeelsLikeLabel` 로 고정이고, 그 날 실제로 선 값의 이름은 이 단서가 말한다.
-   */
-  verdictTemperatureLabel: '최고기온',
-  /**
-   * 큰 숫자 옆 단서 (#732). `{source}` 치환 — 서버가 준 `forecastSourceName`.
-   *
-   * 예전에는 `{source} 기준이라 대략적인 값이에요.` 가 **근거 문단 맨 아래**, 그것이
-   * 설명하는 값에서 가장 먼 자리에 있었다. 나란한 두 일자가 다른 지표를 쓰는 이유를
-   * 말하는 문장인데 그 자리에서는 아무도 둘을 잇지 못했다 — 값 옆으로 올리면서 문장을
-   * 낱말로 줄였다(배지 한 칸).
-   */
-  verdictFallbackMetric: '{source} 최고기온',
-  /**
-   * 판정 옆 큰 숫자의 기본 라벨 (#253 · [#259](https://github.com/8llow8llowMe/hondigagae/issues/259)).
-   * **기온과 습도를 합친 기상청 여름철 체감온도다** (#292 — 예전에는 NOAA 열지수였다).
-   * 반려견은 헐떡임으로 체온을 내려 습도에 사람보다 민감해서 이 값이 판정의 핵심 지표다.
-   *
-   * **`최고` 가 붙는 이유는 이 값이 하루 최대이기 때문이다** (`maxFeelsLikeTemperature`).
-   * 산책 위험도가 같은 체감온도를 시각 기준으로 내므로(`place.detailFeelsLike`), 저장소
-   * 전체에서 **이름은 `체감온도` 하나이고 기준은 `최고` 유무가 가른다.** 이 화면에는 시각
-   * 기준 값이 나란히 서지 않지만, 화면마다 이름이 갈리면 그 구분 자체가 무너진다.
-   */
-  verdictFeelsLikeLabel: '최고 체감온도',
 
   indoorAlternativesTitle: '비가 오면 갈 만한 실내',
 
@@ -478,7 +428,7 @@ export const planMessages = {
    * `{duration}` 은 `travelDurationLabel` 결과(#1426 · D27-3) — 직선거리로 어림한 값이라 `약` 을
    * 붙인다. AI 초안 담기가 시각을 잇는 근사와 같은 함수다.
    */
-  distanceFromPrevious: '직선 {distance} 이동 · 약 {duration}',
+  distanceFromPrevious: '직선 {distance}, 약 {duration}',
   /**
    * `{distance}` 치환. 실내 대안 행 — **그날 기준 장소로부터**의 거리다.
    * 서버가 하버사인으로 재 주므로 화면이 계산하지 않지만, `직선` 은 똑같이 붙인다.
@@ -488,7 +438,7 @@ export const planMessages = {
    * 30km 이상 구간에 덧붙는다. **앱 말투(`~해요`)다** (#1182) — 예전 `깁니다` 는 같은 카드의 다른
    * 문구와 혼자 갈렸다. 아트보드 01 의 원문 인용(`lib/geo/distance.ts`)은 기록이라 그대로 둔다.
    */
-  longTripSuffix: ' — 하루 이동이 길어요.',
+  longTripSuffix: ', 하루 이동이 길어요',
 
   /**
    * 항목 시작 시각 줄의 스크린리더 전용 접두어 (#623 · 명세 D14-3).
@@ -532,7 +482,7 @@ export const planMessages = {
    * 시각 사유는 일정 상세 경고 칩의 낱말(`itemTimeBackward` · `itemTimeOverlap`)을 그대로 쓴다.
    */
   confirmCheckTitle: '확정 전에 살펴볼 곳이 있어요',
-  confirmCheckDescription: '고치러 가거나, 그대로 확정할 수 있어요.',
+  confirmCheckDescription: '고치러 가거나 그대로 확정할 수 있어요.',
   confirmCheckNoTime: '시각이 비어 있어요',
   confirmCheckNoMeal: '식사 일정이 없어요',
   confirmCheckFix: '고치러 가기',
@@ -596,7 +546,7 @@ export const planMessages = {
    * 있지만, 그 판정을 화면이 복제하면 서버 규칙이 바뀔 때 두 곳이 갈린다). 대신 **막힐 수
    * 있다는 것과 막혔을 때 할 일**을 먼저 알려 둔다. 실제 거부 문구는 서버 것을 그대로 쓴다.
    */
-  editPeriodHint: '기간을 줄이면 새 기간 밖에 남는 항목을 먼저 정리해야 저장돼요.',
+  editPeriodHint: '기간을 줄이면 밖에 남는 항목을 먼저 정리해야 저장돼요.',
   /** 예산을 비우는 방법이 서버에 없다 — 0 을 보낸다 (D4). 그 사실을 문구로 알린다 */
   editBudgetHint: '예산을 지우면 0원으로 저장돼요.',
   /**
@@ -636,16 +586,16 @@ export const planMessages = {
 
   deleteAction: '일정 삭제',
   /** `{title}` 치환 */
-  deleteConfirmTitle: '{title} 일정을 삭제할까요?',
-  deleteConfirmDescription: '담은 장소와 일자별 적합도가 함께 사라져요. 되돌릴 수 없어요.',
+  deleteConfirmTitle: '일정을 삭제할까요?',
+  deleteConfirmDescription: '담은 장소와 준비물이 함께 사라져요. 되돌릴 수 없어요.',
   deleteError: '삭제하지 못했어요. 잠시 후 다시 시도해 주세요.',
 
   // ── 일정 복사 (#617) ────────────────────────────────────────────────────
   // 확정 문구 11종. `일정복사-세부명세.md` D5 가 정본이다 — 즉흥으로 짓지 않는다.
   copyAction: '이 일정 복사하기',
-  copyTitle: '일정 복사',
+  copyTitle: '이 일정을 복사할까요?',
   copyDescription: '담은 장소를 그대로 옮겨 새 초안을 만들어요. 원본 일정은 그대로 남아요.',
-  copyCarryHint: '방문 체크 · 준비물 · 후기는 복사되지 않아요.',
+  copyCarryHint: '방문 체크와 준비물, 후기는 복사되지 않아요.',
   /** `{days}` 를 `plan.totalDays` 로 치환한다. `2박 3일` 이 아니라 `3일` — 서버가 세는 단위다 */
   copyPeriodHint: '원본과 같은 {days}일로 복사돼요. 일수가 다르면 저장되지 않아요.',
   copyTitleHint: '제목 뒤에 (복사) 가 붙어요. 복사한 뒤 바꿀 수 있어요.',
@@ -663,6 +613,8 @@ export const planMessages = {
   // ── 하루 재생성 (#128 · 하루재생성-세부명세 R7) ─────────────────────────────
   /** 일자 헤더 버튼. `장소 추가`·`순서 편집` 과 같은 줄이라 짧게 둔다 */
   regenerateDayAction: '다시 만들기',
+  /** 비어 있는 날에 바로 보이는 단추. 담은 곳이 있는 날은 더보기 메뉴로 간다 */
+  regenerateEmptyDayAction: 'AI로 이 날 다시 만들기',
   /**
    * 일자 카드 오버플로(`⋯`)의 접근 가능한 이름 (#653). **`{day}` 를 치환한다** —
    * 3일 일정이면 같은 `⋯` 가 셋이라 일자를 넣지 않으면 스크린리더에서 구별되지 않는다.
@@ -670,12 +622,16 @@ export const planMessages = {
   dayMenuLabel: '{day}일차 관리',
   /** `{day}` 치환. 재생성 화면의 제목 */
   regenerateDayPageTitle: '{day}일차 다시 만들기',
-  regenerateDayNoteLabel: '이 날에 바라는 것 (선택)',
-  regenerateDayNotePlaceholder: '실내 위주로 부탁해요',
-  regenerateDaySubmit: '이 날 다시 만들기',
+  /** `{title}` 은 일정 이름 */
+  regenerateDayLead: '{title}. 이 날 일정만 AI가 새로 짜요.',
+  regenerateDayNoteLabel: '하고 싶은 여행 (선택)',
+  regenerateDayNotePlaceholder: '예) 오전엔 바다 산책, 오후엔 실내',
+  regenerateDaySubmitNote:
+    '다시 만들면 이 날의 항목이 바뀌어요. 담기 전에 결과를 먼저 보여 드려요.',
+  regenerateDaySubmit: '{day}일차 만들기',
   regenerateDayCurrent: '지금',
   regenerateDayNext: '이렇게 바뀌어요',
-  regenerateDayEmpty: '아직 담은 곳이 없어요',
+  regenerateDayEmpty: '아직 담은 곳이 없어요.',
   regenerateDayApply: '이 날 바꾸기',
   /**
    * 되돌리기를 만들 수 없다 — 계약에 일자 이력이 없다. **확정 전에 사실을 말하는 것**이
@@ -735,15 +691,23 @@ export const planMessages = {
    * `AIPLAN_017` 을 화면이 미리 말한다 (R6). 제출은 저장된 일정의 기간을 그대로 싣기
    * 때문에 이미 시작한 여행은 언제 눌러도 400 이다 — 버튼을 아예 내지 않는다.
    */
-  regenerateDayPastPlan: '이미 시작한 여행은 다시 만들 수 없어요.',
+  regenerateDayPastPlan: '이미 시작한 여행은 다시 만들 수 없어요',
   /** `AIPLAN_018`. AI 생성 상한은 10일이고 일정 저장 상한은 30일이라 벌어지는 틈이다 */
-  regenerateDayTooLong: '10일이 넘는 일정은 AI 로 다시 만들 수 없어요.',
+  regenerateDayTooLong: '10일이 넘는 일정은 AI로 다시 만들 수 없어요',
 
   /** 편집 중 상단 안내. 낙관적 업데이트를 하지 않는다는 것을 화면이 말한다 */
-  editHint:
-    '카드를 끌거나 화살표로 순서를 바꿀 수 있어요. 저장하기 전까지는 아무것도 바뀌지 않아요.',
+  editHint: '카드를 끌거나 화살표 키로 순서를 바꿔요. 저장하기 전까지는 아무것도 바뀌지 않아요.',
   /** 거리 자리를 대신한다 — 순서를 옮길 때마다 숫자가 흔들리면 신뢰가 깨진다 */
-  editDistanceNote: '이동 거리는 저장 후 다시 계산돼요',
+  editDistanceNote: '저장하면 이동 거리를 다시 계산해요.',
+  /** 다녀온 곳이 있는 날은 초기화까지 한 문장으로 말한다 */
+  editDistanceNoteWithVisits:
+    '저장하면 이 날의 ‘다녀옴’ 표시가 초기화되고 이동 거리를 다시 계산해요.',
+  editTitleOfDay: '{day}일차 순서 편집',
+  editBack: '일정으로',
+  /** 끌기 손잡이. 누르면 위아래 단추가 열리고 화살표 키로도 옮긴다 */
+  editHandleLabel: '{title} 순서 바꾸기',
+  editMoveUpShort: '위로',
+  editMoveDownShort: '아래로',
 
   /**
    * 이동·삭제 버튼의 접근 가능한 이름 — **어느 장소의 버튼인지 이름이 말한다** (#1427).
@@ -752,8 +716,6 @@ export const planMessages = {
    */
   editMoveUp: '{title} 위로 이동',
   editMoveDown: '{title} 아래로 이동',
-  /** 보이는 글자다. 접근 가능한 이름은 아래 `…Label` 이 장소명을 붙여 준다 */
-  editRemove: '삭제',
   editRestore: '복구',
   // 보이는 글자(`삭제` · `복구`)를 이름 안에 그대로 둔다 — 음성 입력이 보이는 말로 찾는다 (WCAG 2.5.3)
   editRemoveLabel: '{title} 삭제',
@@ -876,7 +838,7 @@ export const planMessages = {
   // `일자편집-세부명세.md` G절. 시각은 순서 편집이 아니라 **일정 목록의 칩**에서 고친다.
 
   /** 시각이 없는 행의 칩. 누르면 전자시계 모달이 열린다 */
-  itemTimeAddAction: '시간 등록하기',
+  itemTimeAddAction: '시간+',
   /**
    * 칩의 접근 가능한 이름. `{title}` 치환. **보이는 글자(`시간 등록하기`)를 그대로 품는다**
    * (WCAG 2.5.3) — 한 화면에 같은 칩이 항목 수만큼 서서 제목으로 구별한다.
@@ -907,7 +869,7 @@ export const planMessages = {
    * 없는 방향키를 말했다. 방향키는 `spinbutton` 역할의 표준 조작이라 키보드 · 스크린리더 사용자는
    * 역할로 이미 안다(`plan-item-time-view.tsx`).
    */
-  itemTimeModalDescription: '▲▼를 누르거나 숫자를 바로 입력해요.',
+  itemTimeModalDescription: '화살표를 누르거나 숫자를 바로 적어요.',
   /** 두 칸의 이름 — `spinbutton` 의 `aria-label` */
   itemTimeHourLabel: '시',
   itemTimeMinuteLabel: '분',
@@ -943,7 +905,7 @@ export const planMessages = {
   /** `{day}` 치환. 모달 제목 — 3일 일정이면 같은 버튼이 셋이라 어느 날인지 밝힌다 */
   addMoveTitle: '{day}일차에 이동·휴식 추가',
   /** 어디에 붙는지 미리 말한다 — 위치를 고르는 UI 가 없다 (H2) */
-  addMoveDescription: '이 날 맨 뒤에 추가돼요. 순서는 순서 편집에서 바꿀 수 있어요.',
+  addMoveDescription: '이 날 맨 뒤에 추가돼요.',
   addMoveFieldLabel: '이름',
   /** **예시다, 기본값이 아니다.** 입력은 빈 채로 열린다 (H2) */
   addMovePlaceholder: '예: 차로 이동, 카페에서 쉬기',
@@ -998,7 +960,10 @@ export const planMessages = {
    * 탓하지 않는다. 앞 문장은 필터 0건 · 검색어 0건 문구가 그대로 선다 (#1220, `PlaceListSection.emptyNote`)
    */
   addPlaceNearbyEmptyNote: '위치 정보가 없는 곳은 가까운 순 목록에 나오지 않아요.',
-  addPlaceBack: '일정으로 돌아가기',
+  /** 하위 화면 머리의 뒤로 가기 */
+  backToPlan: '일정으로',
+  /** 막힌 화면의 버튼 */
+  addPlaceBack: '일정으로',
 
   /**
    * `{day}` 치환. 주소를 손으로 고쳐 기간 밖 일자로 들어왔을 때.
@@ -1035,7 +1000,7 @@ export const planMessages = {
   /** `{day}` 치환. 일자 버튼의 큰 글자 */
   addToPlanDayLabel: '{day}일차',
   /** `{date}` · `{count}` 치환. 일자 버튼의 작은 글자 — 몰림을 알린다 */
-  addToPlanDayMeta: '{date} · {count}곳',
+  addToPlanDayMeta: '{date}, {count}곳',
   /** `{day}` 치환. 일자를 고른 뒤의 안내 */
   addToPlanDayHint: '{day}일차 마지막에 추가돼요. 순서는 일정에서 바꿀 수 있어요.',
   /** `{day}` 치환. 시트 하단의 주요 액션 — **결과를 라벨에 쓴다** (디자인 가이드 §5-2) */
@@ -1066,7 +1031,7 @@ export const planMessages = {
   /** 1단계 제목. `addToPlanSheetTitle`("어디에 담을까요?")과 다른 문장이다 (D5) */
   walkAddToPlanSheetTitle: '어느 일정에 담을까요?',
   /** `{courseLabel}` · `{name}` · `{distanceKm}` 치환. 시트 머리의 담기 대상 요약 줄 (D1) */
-  walkAddSummaryLine: '{courseLabel} {name} · {distanceKm}',
+  walkAddSummaryLine: '{courseLabel} {name}, {distanceKm}',
   /**
    * `{course}`(조사 포함) · `{planTitle}` · `{day}` 치환. **일정 제목까지 말한다** —
    * 장소 담기 토스트(`addPlaceToast`)와 달리 코스 이름표만으로는 어느 일정에 담겼는지
@@ -1108,27 +1073,6 @@ export const planMessages = {
   visitAction: '다녀옴 표시',
   visitedAction: '다녀옴 표시 해제',
 
-  /**
-   * 방문 토글의 **보이는** 글자, 체크 전 (#653 · 진단 PL-5).
-   *
-   * **`다녀옴` 을 그대로 쓰지 않는다.** 아직 안 간 행에 `다녀옴` 이 적혀 있으면 훑는
-   * 사람에게는 그 행이 이미 다녀온 것으로 읽힌다 — `✓` 가 무엇인지 몰랐던 것보다 나쁘다.
-   * 체크 전에는 **누르면 일어날 일**을, 체크 뒤에는 **상태**를 말한다.
-   *
-   * `visitAction` 과 같은 값이다. 키를 합치지 않는 것은 **역할이 다르기 때문**이다 —
-   * 하나는 접근 가능한 이름이고 하나는 보이는 글자다. 나중에 한쪽만 바꿔야 할 때
-   * 합쳐 두면 WCAG 2.5.3 을 모르는 사람이 조용히 깬다.
-   */
-  visitToggleLabel: '다녀옴 표시',
-  /**
-   * 체크된 항목의 토글에 붙는 낱말. **색만으로 전달하지 않기 위한 것이다**
-   * (DESIGN.md §7) — 아이콘 채움과 톤 약화만으로는 색각 이상에서 구분되지 않는다.
-   *
-   * **배지가 아니라 토글 버튼이 이 낱말을 갖는다** (#653) — 배지는 체크 뒤에만 보였는데
-   * 버튼은 체크 전에도 보여 `✓` 가 무엇인지 함께 말한다.
-   */
-  visitedLabel: '다녀옴',
-
   /** 일시 장애(5xx·무응답·PLAN_900). 재시도를 함께 준다 */
   visitErrorDescription: '체크를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.',
   /**
@@ -1145,22 +1089,7 @@ export const planMessages = {
    */
   visitNotStartedError: '여행 시작일부터 다녀옴으로 표시할 수 있어요.',
 
-  /**
-   * 일괄 교체가 체크를 초기화한다는 경고. **그 일자에 체크된 항목이 있을 때만 낸다** —
-   * 잃을 것이 없는 날에 띄우면 경고가 배경음이 된다.
-   *
-   * 백엔드 스키마 설명이 못박은 사실이다: 일차 항목을 교체하면 새 항목이 되므로 그 날의
-   * 체크가 초기화된다 (screen-inventory §4). **일괄 교체 모델과 부딪히는 지점이라
-   * 화면이 먼저 말해야 한다.**
-   *
-   * **고치러 들어간 자리마다 그 계기 하나만 말한다** (#1066). 예전에는 일자 제목 아래 상시
-   * 한 줄(`순서를 바꾸거나 장소를 담으면 …`)이었는데, 다녀옴은 여행 중에 쓰는 기능이라 여행
-   * 기간 내내 일자마다 붙어 있었다. 이제 `순서 편집` · `장소 추가` · `이동·휴식 추가` 에
-   * 들어갔을 때 그 화면 위쪽에 선다 — 들어간 곳에서 "순서를 바꾸거나" 와 "담으면" 중 하나는
-   * 늘 그 화면과 무관한 말이라 계기별로 나눴다.
-   */
-  visitResetOnEditNotice: '편집을 저장하면 이 날의 ‘다녀옴’ 표시가 초기화돼요.',
-  visitResetOnAddNotice: '장소를 담으면 이 날의 ‘다녀옴’ 표시가 초기화돼요.',
+  visitResetOnAddNotice: '담으면 이 날의 ‘다녀옴’ 표시가 초기화돼요.',
   visitResetOnMoveNotice: '이동·휴식을 넣으면 이 날의 ‘다녀옴’ 표시가 초기화돼요.',
 
   /** 미로그인 시트 — 아트보드 04 ④ */
@@ -1172,11 +1101,6 @@ export const planMessages = {
 
   // ── 여행 후기 (#615) ──────────────────────────────────────────────────────
   reviewHeading: '여행 후기',
-  /**
-   * 완료했는데 아직 안 쓴 상태. **재시도가 아니라 다음 행동** 이다 —
-   * 조회가 200 + `dataBody: null` 로 답한 데이터 부재다 (#979).
-   */
-  reviewEmptyTitle: '아직 후기가 없어요',
   reviewEmptyDescription: '다녀온 여행이 어땠는지 남겨 두면 다음에 일정을 고를 때 도움이 돼요.',
   reviewWriteAction: '후기 쓰기',
   reviewEditAction: '후기 고치기',
@@ -1197,6 +1121,7 @@ export const planMessages = {
   reviewPlacesHint: '다녀온 장소만 골라 적을 수 있어요. 빼도 돼요.',
   reviewPlaceRatingLabel: '장소 만족도',
   reviewPlaceCommentLabel: '한 줄 후기',
+  reviewPlaceCommentPlaceholder: '예) 이동장이 꼭 필요해요',
   reviewPlaceCommentHint: '없어도 돼요. 200자까지예요.',
   reviewLoadErrorTitle: '후기를 불러오지 못했어요',
   reviewSaveError: '후기를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.',
@@ -1206,15 +1131,14 @@ export const planMessages = {
 
   shareAction: '공유 링크',
   /** 초안의 ⋯ 메뉴에 잠긴 채 서는 공유 항목 (#1154) — 어디 있고 무엇을 하면 열리는지 */
-  shareActionLocked: '공유 링크 · 확정 후',
+  shareActionLocked: '공유 링크 (확정 후)',
   shareTitle: '공유 링크',
   /**
    * **보이지 않는 것을 먼저 말한다.** 링크를 주는 쪽이 가장 먼저 묻는 것이
    * "어디까지 보이나" 다 — 예산과 메모는 응답에서 빠져 있다(`SharedPlanResponse`).
    * 그 사실을 여기서 말하지 않으면 확인할 방법이 없다.
    */
-  shareDescription:
-    '링크를 아는 사람은 로그인 없이 이 일정을 볼 수 있어요. 예산과 메모는 보이지 않아요.',
+  shareDescription: '링크를 아는 사람은 로그인 없이 볼 수 있어요. 예산과 메모는 보이지 않아요.',
   shareIssueAction: '링크 만들기',
   shareIssueError: '링크를 만들지 못했어요. 잠시 후 다시 시도해 주세요.',
   /** 5xx · 무응답의 일시 장애 제목 (#1159). 설명과 재시도 버튼은 공통 문구를 쓴다 */
@@ -1246,7 +1170,7 @@ export const planMessages = {
    * 같은 축이다 — 죽이는 것은 이 버튼뿐이어야 한다).
    */
   shareRevokeConfirmDescription:
-    '이미 보낸 링크가 즉시 열리지 않게 돼요. 다시 만들면 다른 주소가 나와요.',
+    '이 링크로는 더 이상 일정을 볼 수 없어요. 다시 만들면 다른 주소가 나와요.',
   shareRevokeError: '폐기하지 못했어요. 잠시 후 다시 시도해 주세요.',
   /** `{date}` 치환 */
   shareExpiryOn: '{date}까지 볼 수 있어요',
@@ -1270,6 +1194,9 @@ export const planMessages = {
    * **`dayEmpty` 와 갈라 둔다.** 소유자 문구("아직 담은 곳이 없어요")의 `아직` 은
    * 지금 담으라는 말이라 **담을 수 없는 사람에게는 할 일을 잘못 알린다.**
    */
+  sharedMakeTitle: '나도 만들어 볼까요',
+  sharedMakeDescription: '기간과 반려견만 정하면 AI가 초안을 짜 드려요.',
+  sharedMakeAction: 'AI 일정 만들기',
   sharedDayEmpty: '이 날은 담은 곳이 없어요.',
   /**
    * 404 — 없는 토큰 · 폐기 · 삭제된 일정 · 초안 회귀가 **전부 여기로 온다.**
@@ -1291,24 +1218,24 @@ export const planMessages = {
   briefingHeading: '여행 브리핑',
   /** 진입 배너 제목(`briefingBannerTodayTitle`)과 같은 말이다 */
   briefingHeadingToday: '오늘의 브리핑',
-  briefingHeadingEve: '내일 출발 브리핑',
+  briefingHeadingEve: '내일 출발해요',
   /**
    * 문서 `<title>`. **`출발 전` 을 걷었다** — 여행 중에 여는 갈래(`TODAY`)가 대부분인데 탭
    * 제목이 출발 전이라고 말했다. 메타데이터는 갈래를 모르는 서버 상수라 중립 이름을 쓴다.
    */
   briefingPageTitle: '여행 브리핑',
-  briefingBack: '일정으로 돌아가기',
+  briefingBack: '일정으로',
   /**
    * 머리 카드의 날짜 줄 — `{date}` · `{day}` 치환, 값은 전부 **응답**의 것이다 (D14-1).
    *
-   * **일정 이름은 이 줄에 없다.** 예전 부제 `{title} · {date} · {day}일차` 는 캡션 한 줄에 셋이
+   * **일정 이름은 이 줄에 없다.** 예전 부제 `{title} · {date}, {day}일차` 는 캡션 한 줄에 셋이
    * 같은 무게로 붙어 있었다 — 이름은 위 줄(본문 · 굵게)로 올렸다.
    *
    * **`{date}` 는 `formatPlanDay()` 가 만든 `9월 19일 (토)` 다** (#733). 날짜를 글자로 옮기는
    * 곳은 `lib/plan/date.ts` 하나다 (#732). **날짜가 일차보다 앞이다** — 브리핑을 여는 사람이
    * 먼저 맞춰 보는 것은 몇 일차인지가 아니라 어느 날인지다.
    */
-  briefingDateLine: '{date} · {day}일차',
+  briefingLead: '{date}, {day}일차. {title}',
 
   /**
    * 일정 상세의 진입 배너 (일정상세-세부명세 D16-3). **날짜 축 하나로만 노출을 가른다** —
@@ -1318,24 +1245,25 @@ export const planMessages = {
    * (그 날은 서버가 둘 다 null 로 준다) 배너가 넷을 약속하면 **약속과 화면이 어긋난다** —
    * 별도 라우트까지 만들어 들어온 대가가 빈 카드 둘이었다.
    */
-  briefingBannerEveTitle: '내일 출발 · 브리핑 보기',
+  briefingBannerEveTitle: '내일 출발해요',
   briefingBannerTodayTitle: '오늘의 브리핑',
-  briefingBannerEveDescription: '내일 볼 것 미리 보기',
-  briefingBannerTodayDescription: '그날 일정 · 날씨 · 특보 · 산책 시간을 한 번에 봐요',
+  briefingBannerEveDescription: '내일 일정과 날씨를 미리 봐요',
+  briefingBannerTodayDescription: '일정, 날씨, 특보, 산책 시간을 한 번에 봐요',
+  briefingBannerAction: '브리핑',
 
   /**
    * 기간 밖 — **요청 자체를 하지 않는다** (`pickBriefingDate` 가 null). 데이터 부재라
    * `EmptyState` 고 재시도가 없다.
    */
   briefingOutOfRangeTitle: '아직 브리핑할 날이 아니에요',
-  briefingOutOfRangeDescription: '출발 하루 전부터 여행 마지막 날까지 볼 수 있어요',
+  briefingOutOfRangeDescription: '출발 하루 전부터 여행 마지막 날까지 볼 수 있어요.',
   briefingOutOfRangeAction: '일정 보기',
   /**
    * 브리핑 400(`PLAN_002`). **이 자리에만 400 에 재시도를 단다** — 화면이 기간 안의
    * 날짜만 보내므로 이 코드는 "그 사이 기간이 수정됐다" 는 뜻이고 다시 열면 풀린다.
    * 고칠 입력 필드가 없어 `일정 보기` 를 함께 준다.
    */
-  briefingStaleRangeDescription: '일정 기간이 바뀐 것 같아요. 일정을 다시 열어 주세요',
+  briefingStaleRangeDescription: '일정 기간이 바뀐 것 같아요. 일정을 다시 열어 주세요.',
   briefingErrorTitle: '브리핑을 불러오지 못했어요',
 
   /**
@@ -1350,7 +1278,7 @@ export const planMessages = {
    * `항목` 은 데이터 모델의 말이라 걷었다. 세는 말도 `곳` 이 `개` 보다 앞 줄 동선의 `사이
    * N곳` 과 맞는다 — 다만 숙박·메모처럼 장소가 아닌 항목도 세므로 앞은 `일정 N개` 다.
    */
-  briefingScheduleCounts: '일정 {count}개 · 다녀온 곳 {visited}곳',
+  briefingScheduleCounts: '{count}개 중 {visited}곳 다녀왔어요.',
   /**
    * 동선의 처음과 마지막 사이에 낀 항목 수 — `{count}` 치환 (#733).
    *
@@ -1363,13 +1291,11 @@ export const planMessages = {
    */
   briefingScheduleBetween: '사이 {count}곳',
   /** 날씨 · 골든타임 판정이 걸린 행의 배지 (#1415 D15-1) — 무엇의 기준인지 말한다 */
-  briefingScheduleBasisTag: '날씨 기준',
-  /** 다녀온 행의 배지 (#1415 D15-4) — 흐림(색)만으로 말하지 않는다 */
-  briefingScheduleVisited: '다녀옴',
+  briefingScheduleBasisTag: '날씨는 이곳 기준이에요',
   /** 다음 갈 곳 길찾기 (#1415 D15-6) */
   briefingScheduleDirections: '{title} 길찾기',
   /** `{title}` 치환 — 옛 요약 카드의 기준 줄, 그리고 타임라인에서는 기준 장소가 그날 항목에 없을 때만 쓰는 줄이다 */
-  briefingScheduleBasisPlace: '이 날 기준 장소 · {title}',
+  briefingScheduleBasisPlace: '날씨는 {title} 기준이에요.',
   briefingScheduleOpenDay: '이 날 일정 보기',
   /** 지도 위 기준 줄 — 핀은 대표 장소 하나뿐이라 "이 날의 경로" 로 읽히지 않게 못박는다 */
   briefingScheduleMapBasis: '{title} 기준',
@@ -1404,14 +1330,14 @@ export const planMessages = {
   briefingWeatherMinTemperature: '최저 {value}℃',
   briefingWeatherPrecipitation: '강수 {value}%',
 
-  briefingWarningHeading: '기상특보',
+  briefingWarningHeading: '특보',
   /**
    * **`weatherWarning` 과 이유가 둘 다 null 일 때만 쓴다** (명세 D5-3).
    *
    * 이유가 차 있는데 이 문장을 쓰면 **태풍경보를 조용히 지운다** — 서버 javadoc 이 같은
    * 말을 한다. 갈래를 잠그는 테스트가 `plan-briefing-section.test.ts` 에 있다.
    */
-  briefingWarningNone: '발효 중인 기상특보가 없어요',
+  briefingWarningNone: '발효 중인 특보가 없어요.',
   /**
    * 이유가 차 있는 날. **서버 문장을 그대로 아래 붙인다.**
    *
@@ -1442,8 +1368,8 @@ export const planMessages = {
   briefingWarningRetryLabel: '기상특보 다시 시도',
   briefingCurveErrorTitle: '시간대별 예보를 불러오지 못했어요',
   /** `{title}` 치환. **"현재 위치 기준" 이라고 쓰지 않는다** — 그날 대표 장소 좌표 기준이다 */
-  briefingWalkBasis: '{title} 기준 · 노면(아스팔트) 온도는 추정치예요',
-  briefingWalkBasisNoPlace: '노면(아스팔트) 온도는 추정치예요',
+  briefingWalkBasis: '{title} 기준, 추정 노면 온도예요.',
+  briefingWalkBasisNoPlace: '추정 노면 온도예요.',
 
   /**
    * 전날 갈래에서 **카드 둘을 대신하는 각주 한 줄** (#733).
@@ -1455,6 +1381,10 @@ export const planMessages = {
    * "아직 때가 아님" 이고, 실패 톤으로 말하면 사용자가 고칠 수 없는 것을 고치려 든다.
    * 굵기도 본문(400)이다 — 제목 굵기(600)에 보조 텍스트 색을 얹으면 위계가 어긋난다.
    */
+  briefingPackingHeading: '아직 안 챙긴 준비물',
+  briefingHospitalHeading: '가까운 병원',
+  briefingHospitalDistance: '{spot}에서 {distance}',
+  briefingHospitalMore: '가는 곳 주변 병원·약국 보기',
   briefingEveFootnote: '기상특보와 산책 골든타임은 내일 아침에 열려요.',
 
   /**

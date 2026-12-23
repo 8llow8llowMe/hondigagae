@@ -239,10 +239,10 @@ export function PlanEditModal({
       size="md"
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button size="lg" variant="secondary" onClick={onClose}>
             {messages.plan.editCancel}
           </Button>
-          <Button onClick={handleSubmit} loading={saving}>
+          <Button size="lg" onClick={handleSubmit} loading={saving}>
             {messages.plan.editSubmit}
           </Button>
         </>
@@ -265,8 +265,8 @@ export function PlanEditModal({
         </Field>
 
         {/*
-          두 날짜는 한 줄에 나란히 — 기간은 하나의 값이라 세로로 떨어뜨리면 관계가 흐려진다.
-          만들기 폼과 같은 배치·같은 `rangeStart`/`rangeEnd` 전달이다.
+          두 날짜는 위아래로 둔다. 나란히 두면 연도까지 적힌 날짜가 모달 칸에서 잘린다.
+          `rangeStart`/`rangeEnd` 전달은 만들기 폼과 같다.
 
           **시작일에 `max` 를 걸지 않는다.** 걸면 기간을 통째로 뒤로 옮기려는 사람이 종료일
           부터 고쳐야 하고, 그 순서를 화면이 알려 줄 방법이 없다 (`plan-create-form.tsx`).
@@ -275,7 +275,7 @@ export function PlanEditModal({
           고치는 경우가 있고, 서버도 생성·수정에 "오늘 이후" 제약을 두지 않는다 (지난 여행은
           기록으로 받는다 · #973). 그 제약은 AI 생성의 `AIPLAN_017` 뿐이다.
         */}
-        <div className="flex flex-col gap-4 sm:flex-row">
+        <div className="flex flex-col gap-4">
           <Field
             id="plan-edit-start-date"
             label={messages.plan.fieldStartDate}

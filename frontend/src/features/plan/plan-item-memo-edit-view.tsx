@@ -7,9 +7,11 @@ import { Field } from '@/components/field'
 import { FormAlert } from '@/components/form-alert'
 import { Modal } from '@/components/modal'
 import { Textarea } from '@/components/textarea'
+import { TEXT_ACTION_CLASS } from '@/features/plan/page-shell'
 import { messages } from '@/lib/messages'
 import { ITEM_MEMO_MAX } from '@/lib/plan/item-memo-edit'
 import { fillTemplate } from '@/lib/text/template'
+import { cn } from '@/lib/utils/cn'
 
 /** 입력 id. `Field` 의 `htmlFor` 와 `Textarea` 의 `id` 가 같아야 라벨이 붙는다 */
 export const PLAN_ITEM_MEMO_INPUT_ID = 'plan-item-memo'
@@ -78,21 +80,10 @@ export function PlanItemMemoEditView({
       size="md"
       footer={
         <>
-          {hasMemo && (
-            // 되돌릴 방향이 다른 행동이라 왼쪽 끝으로 뗀다 — `시간 지우기` 와 같은 자리다
-            <Button
-              variant="ghost"
-              onClick={onClear}
-              disabled={saving || blocked}
-              className="mr-auto"
-            >
-              {messages.plan.itemMemoClear}
-            </Button>
-          )}
-          <Button variant="secondary" onClick={onClose} disabled={saving}>
+          <Button size="lg" variant="secondary" onClick={onClose} disabled={saving}>
             {messages.plan.editCancel}
           </Button>
-          <Button type="submit" form={FORM_ID} loading={saving} disabled={blocked}>
+          <Button size="lg" type="submit" form={FORM_ID} loading={saving} disabled={blocked}>
             {messages.plan.itemMemoSave}
           </Button>
         </>
@@ -130,6 +121,16 @@ export function PlanItemMemoEditView({
           />
         </Field>
 
+        {hasMemo && (
+          <button
+            type="button"
+            onClick={onClear}
+            disabled={saving || blocked}
+            className={cn(TEXT_ACTION_CLASS, 'self-start')}
+          >
+            {messages.plan.itemMemoClear}
+          </button>
+        )}
         <FormAlert message={formError} />
       </form>
     </Modal>
