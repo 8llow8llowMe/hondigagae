@@ -114,7 +114,7 @@ describe('EmergencyMapView — 왼쪽 칸과 접기 손잡이', () => {
   it('손잡이는 접히는 칸 밖(지도 쪽)에 있다', () => {
     expect(stack).toBeGreaterThan(-1)
     expect(handle).toBeGreaterThan(code.indexOf('<MapCanvas'))
-    expect(code.indexOf('className={MAP_AREA_CLASS}')).toBeGreaterThan(stack)
+    expect(code.indexOf('className={cn(MAP_AREA_CLASS')).toBeGreaterThan(stack)
   })
 
   it('접으면 1024 이상에서만 숨는다 — 모바일 머리와 목록은 남는다', () => {

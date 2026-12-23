@@ -510,7 +510,7 @@ export function EmergencyMapView({ listHref }: { listHref: string }) {
         </div>
       </div>
 
-      <div className={MAP_AREA_CLASS}>
+      <div className={cn(MAP_AREA_CLASS, panelOpen && 'lg:border-border lg:border-l')}>
         {/* 지도가 있는 화면에서 푸터를 걷는 훅이다 (`app/globals.css` 의 `.map-canvas-height`) */}
         <span hidden className="map-canvas-height" />
         <div className="relative min-h-40 flex-1 md:absolute md:inset-0">

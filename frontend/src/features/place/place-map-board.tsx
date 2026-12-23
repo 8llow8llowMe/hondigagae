@@ -60,7 +60,10 @@ export function PlaceMapBoard({
 
       <div
         ref={paneRef}
-        className="map-side-height relative order-2 min-h-0 min-w-0 flex-1 md:mt-5 md:h-115 md:flex-none lg:sticky lg:top-(--header-h) lg:mt-0"
+        className={cn(
+          'map-side-height relative order-2 min-h-0 min-w-0 flex-1 md:mt-5 md:h-115 md:flex-none lg:sticky lg:top-(--header-h) lg:mt-0',
+          listOpen && 'lg:border-border lg:border-l',
+        )}
       >
         {/* 전역 푸터가 지도 아래에 끼지 않게 하는 표식이다 (`globals.css` 의 `:has()` 규칙) */}
         <span hidden className="map-canvas-height" />

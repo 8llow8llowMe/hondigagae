@@ -1144,24 +1144,11 @@ export function PlaceMapView({
         안에서 제목 오른쪽에 같은 토글을 두는데, 지도가 `top-3 right-3` 이던 탓에 두 보기를
         번갈아 누르면 버튼이 매번 자리를 옮겼다 — 같은 컨트롤이면 같은 자리에 있어야 한다.
 
-        **그 정렬이 1440 위에서 다시 깨져 있었다** (#412). `--content-max`(#376) 가 들어온
-        뒤 목록 헤더는 1440 컨테이너 안에 서는데 **지도는 전폭이라 뷰포트 끝을 잡았다**
-        (DESIGN.md §7). 1920 실측으로
-        목록 right 1637 · 지도 right 1880, **243px** 벌어졌다 — 정확히 `(1920−1440)/2` 다.
-        그래서 뷰포트가 아니라 **콘텐츠 열의 오른쪽 끝**에 매단다. 1440 이하에서는
-        `.content-container` 가 전폭이라 예전과 같은 자리(16 / 40)다.
-
-        **`pointer-events-none` 이 필수다.** 바깥 줄이 지도 폭을 가로지르므로, 켜 두면
-        상단 띠에서 지도 드래그가 먹지 않는다. 실제로 누르는 스택만 되살린다.
-
-        현재 위치 버튼이 **토글 바로 아래**에 붙으므로 둘을 한 세로 스택으로 묶는다.
-        따로 배치하면 토글 높이(44)를 두 곳에서 알아야 한다.
-
-        **왼쪽 도킹 스택은 건드리지 않는다.** 그쪽은 목록 레일(인셋 40)과 원래부터
-        다른 값이고, 지도 가장자리에 붙는 것이 그 표면의 의도다 (#1232).
+        **1024 이상에서도 폭을 캡하지 않는다.** 지도 화면의 헤더가 화면 폭을 다 쓰므로(`globals.css` 의
+        `body:has(.map-canvas-height)`) 토글과 병원·로그인이 같은 오른쪽 기준선(40)에 선다.
       */}
       <div className="pointer-events-none absolute inset-x-0 top-5 z-30 lg:top-6">
-        <div className="content-container flex items-start justify-end gap-2 px-4 md:px-10">
+        <div className="flex items-start justify-end gap-2 px-4 md:px-10">
           {/*
             **검색은 토글 왼쪽, 1024 미만에서만** (#596). 그 위는 좌측 패널 머리가 같은
             일을 하므로 둘 다 그리면 데스크톱 지도에 검색창이 둘이 된다.
@@ -1225,7 +1212,7 @@ export function PlaceMapView({
           **카드가 있을 때만 줄을 둔다** — 빈 줄의 `pt-2` 가 재검색 알약을 8px 밀어 내렸다(`hasFacilityNotice`).
         */}
         {facilityLayer && hasFacilityNotice(facilityStatus) && (
-          <div className="content-container flex justify-end px-4 pt-2 md:px-10">
+          <div className="flex justify-end px-4 pt-2 md:px-10">
             <PlaceMapFacilityNotice
               status={facilityStatus}
               onRetry={() => void facilityQuery.refetch()}

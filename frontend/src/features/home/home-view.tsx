@@ -71,14 +71,27 @@ const INDOOR_ALTERNATIVE_COUNT = 3
 /** 다가오는 일정은 한 건만 — 나머지는 `/plans` 가 센다 */
 const UPCOMING_PLAN_COUNT = 1
 
+/**
+ * 회색 띠 위의 흰 판 (DESIGN.md §0). 768 미만은 화면 폭을 다 써서 글줄이 24 기준선을 지키고, 판 사이
+ * 8 의 회색 틈이 구획을 가른다. 768 이상은 모서리를 가진 카드다.
+ */
+const PANEL_CLASS = 'py-8 md:rounded-lg md:p-6'
+
+/** 판 두 장이 나란히 서는 줄. 한 장만 남으면 줄을 다 쓴다 */
+const PANEL_PAIR_CLASS = 'home-panel-pair grid gap-2 md:gap-5 lg:grid-cols-2'
+
+/** 일정이 없는 날의 한 칸 — 일정 카드와 같은 테두리라 자리가 비어 보이지 않는다 */
+const PLAN_EMPTY_CLASS = 'pt-2 pb-0 md:border-border md:rounded-lg md:border md:p-6'
+
 /** AI 일정 생성 — 보호 경로라 게스트는 `toLoginHref` 로 감싼다 (#905 R1) */
 const AI_PLAN_HREF = '/ai-plans/new'
 
 /**
- * 홈 — 4차 디자인. 구획은 카드가 아니라 제목과 여백으로 가른다 (DESIGN.md §0).
+ * 홈 — 세 층으로 나눈다 (DESIGN.md §0). 흰 바닥의 **고르는 구획**(머리 · 추천), 회색 띠의 **읽는
+ * 구획**(시간대 · 근거 · 권역 · 실내), 다시 흰 바닥의 **이어 가는 구획**(일정 · 바로 가기)이다.
  *
- * **한 줄로 쌓고 DOM 순서가 곧 보이는 순서다.** 머리(오늘 언제 나갈까) → 오늘 갈 만한 곳 → 바로가기 →
- * 일정 → 권역 순서이고, 넓은 화면에서도 순서는 같다.
+ * **한 줄로 쌓고 DOM 순서가 곧 보이는 순서다.** 머리(오늘 언제 나갈까) → 오늘 갈 만한 곳 → 시간대 →
+ * 근거 → 권역 → 실내 → 일정 → 바로 가기 순서이고, 넓은 화면에서도 순서는 같다.
  *
  * **최소 골격**: 최악에도 nav + 적합도 영역 + 바로가기 줄(병원 칸)은 남는다. 홈 전체를 `ErrorState` 로
  * 덮지 않는다 — 진입점이 죽으면 아무 데도 갈 수 없다.
@@ -348,7 +361,7 @@ export function HomeView({
         dayLabel={dayLabel}
       />
 
-      <div className="content-container flex flex-col gap-11 pt-6 pb-12 md:gap-14 md:px-10 md:pt-8 md:pb-16">
+      <div className="content-container flex flex-col gap-11 pt-6 pb-8 md:gap-14 md:px-10 md:pt-8 md:pb-14">
         <HomeSearchLink className="mx-6 -mb-3 md:hidden" />
 
         {tripBanner !== null && <TripBannerCard banner={tripBanner} className="mx-6 md:mx-0" />}
@@ -431,113 +444,130 @@ export function HomeView({
             <p className="text-caption text-fg-muted px-6 md:px-0">{sortNote}</p>
           )}
         </Surface>
+      </div>
 
-        {/* 넓은 화면에서는 근거와 권역이 반씩 나란히 선다 — 한쪽에만 붙어 오른쪽이 비지 않게 */}
-        <div className="grid gap-11 md:gap-14 lg:grid-cols-2 lg:gap-16">
-          <Surface titleId="why-heading" title={messages.home.whyHeading}>
-            {basisPlaceId !== null && walkSafety.isPending && (
-              <WalkVerdictSkeleton todayLabel={todayLabel} />
-            )}
-            {/* 판정이 없으면 날짜를 말할 줄이 없다 — 여기서 대신 적는다 */}
-            {(basisPlaceId === null || walkSafety.isError) && (
-              <p className="text-caption text-fg-muted px-6 font-medium tabular-nums md:px-0">
-                {todayLabel}
-              </p>
-            )}
-            {basisPlaceId !== null && walkSafety.isError && (
-              <ErrorState
-                headingLevel={3}
-                title={messages.home.verdictErrorTitle}
-                inset="card"
-                onRetry={() => void walkSafety.refetch()}
-              />
-            )}
-            {basisPlaceId !== null && walkSafety.data !== undefined && (
-              <WalkVerdict
-                data={walkSafety.data}
-                petName={selectedPet?.name ?? null}
-                todayLabel={todayLabel}
-                basisIsDefault={pickedBasisPlaceId === null && isDefaultBasis(basisPlaceId)}
-                busy={walkSafety.isFetching && !walkSafety.isPending}
-              />
-            )}
-            <WalkTimesSection
-              headingLevel={3}
-              data={walkTimes.data ?? null}
-              loading={walkTimes.isPending}
-              basis={walkTimesBasis(position, walkTimes.isPlaceholderData)}
-              onRetry={() => void walkTimes.refetch()}
-            />
-          </Surface>
-
-          <RegionalWeatherSection
-            data={regionalWeather.data ?? null}
-            loading={regionalWeather.isPending}
+      {/* 오늘의 판단 근거 — 회색 띠 위 흰 판. 고르는 구획(위)과 읽는 구획을 면으로 가른다 */}
+      <div className="bg-band">
+        <div className="content-container flex flex-col gap-2 pt-2 md:gap-5 md:px-10 md:py-14">
+          <WalkTimesSection
+            inset="panel"
+            data={walkTimes.data ?? null}
+            loading={walkTimes.isPending}
+            basis={walkTimesBasis(position, walkTimes.isPlaceholderData)}
+            onRetry={() => void walkTimes.refetch()}
           />
-        </div>
+          {/* 넓은 화면에서는 근거와 권역이 반씩 나란히 선다 — 하나만 남으면 두 칸을 다 쓴다 */}
+          <div className={PANEL_PAIR_CLASS}>
+            <Surface titleId="why-heading" title={messages.home.whyHeading} className={PANEL_CLASS}>
+              {basisPlaceId !== null && walkSafety.isPending && (
+                <WalkVerdictSkeleton todayLabel={todayLabel} />
+              )}
+              {/* 판정이 없으면 날짜를 말할 줄이 없다 — 여기서 대신 적는다 */}
+              {(basisPlaceId === null || walkSafety.isError) && (
+                <p className="text-caption text-fg-muted px-6 font-medium tabular-nums md:px-0">
+                  {todayLabel}
+                </p>
+              )}
+              {basisPlaceId !== null && walkSafety.isError && (
+                <ErrorState
+                  headingLevel={3}
+                  title={messages.home.verdictErrorTitle}
+                  inset="card"
+                  onRetry={() => void walkSafety.refetch()}
+                />
+              )}
+              {basisPlaceId !== null && walkSafety.data !== undefined && (
+                <WalkVerdict
+                  data={walkSafety.data}
+                  petName={selectedPet?.name ?? null}
+                  todayLabel={todayLabel}
+                  basisIsDefault={pickedBasisPlaceId === null && isDefaultBasis(basisPlaceId)}
+                  busy={walkSafety.isFetching && !walkSafety.isPending}
+                />
+              )}
+            </Surface>
 
-        {(indoorAlternatives.length > 0 || showsRegisterPet) && (
-          <div className="grid gap-11 md:gap-14 lg:grid-cols-2 lg:gap-16">
-            {indoorAlternatives.length > 0 && (
-              <IndoorAlternativesSection alternatives={indoorAlternatives} />
-            )}
-            {showsRegisterPet && <RegisterPetSection />}
+            <RegionalWeatherSection
+              data={regionalWeather.data ?? null}
+              loading={regionalWeather.isPending}
+              className={PANEL_CLASS}
+            />
           </div>
-        )}
 
-        {planSectionShown && (
-          <Surface
-            titleId="plan-heading"
-            title={showsOngoingPlan ? messages.home.ongoingHeading : messages.home.upcomingHeading}
-            trailing={
-              plans.length > 0 ? (
-                <Link
-                  href="/plans"
-                  className="text-body-2 text-link focus-visible:ring-brand-500 inline-flex min-h-11 items-center font-semibold focus-visible:ring-2 focus-visible:outline-none"
-                >
-                  {messages.home.allPlans}
-                </Link>
-              ) : undefined
-            }
-          >
-            {/*
+          {(indoorAlternatives.length > 0 || showsRegisterPet) && (
+            <div className={PANEL_PAIR_CLASS}>
+              {indoorAlternatives.length > 0 && (
+                <IndoorAlternativesSection
+                  alternatives={indoorAlternatives}
+                  className={PANEL_CLASS}
+                />
+              )}
+              {showsRegisterPet && <RegisterPetSection className={PANEL_CLASS} />}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="bg-band md:bg-bg">
+        <div className="content-container flex flex-col gap-2 pt-2 md:gap-14 md:px-10 md:py-14">
+          {planSectionShown && (
+            <Surface
+              titleId="plan-heading"
+              className="py-8 md:py-0"
+              title={
+                showsOngoingPlan ? messages.home.ongoingHeading : messages.home.upcomingHeading
+              }
+              trailing={
+                plans.length > 0 ? (
+                  <Link
+                    href="/plans"
+                    className="text-body-2 text-link focus-visible:ring-brand-500 inline-flex min-h-11 items-center font-semibold focus-visible:ring-2 focus-visible:outline-none"
+                  >
+                    {messages.home.allPlans}
+                  </Link>
+                ) : undefined
+              }
+            >
+              {/*
               **빈 상태가 두 갈래다.** 일정이 아예 없는 것과, 있지만 전부 지나간 것은
               다음 행동이 다르다 — 앞은 만들라는 유도이고 뒤는 목록으로 보내는 안내다.
               넷 다 지난 계정에 "아직 일정이 없어요" 라고 말하면 사용자는 자기 일정이
               사라졌다고 읽는다.
 
-              **목록 위에 1px 선을 긋는다** — 위 `오늘 갈 만한 곳` 목록과 같은 처리다(#530).
-              `SurfaceList` 는 항목 사이에만 선을 그어, 제목 줄과 첫 일정 행이 한 덩어리로
-              붙어 보였다. 빈 상태에는 긋지 않는다 — 행이 아니라 카드가 통째로 하는 말이다.
+              768 이상은 일정 하나가 카드 한 장이다 — 넓은 화면에서 글 한 줄만 떠 있으면 비어 보인다.
             */}
-            {upcomingPlans.length > 0 ? (
-              <SurfaceList className="border-border border-t">
-                {upcomingPlans.map((plan) => (
-                  <UpcomingPlanRow key={plan.planId} plan={plan} today={today as Date} />
-                ))}
-              </SurfaceList>
-            ) : plans.length === 0 ? (
-              <EmptyState
-                headingLevel={3}
-                inset="card"
-                title={messages.home.noPlanTitle}
-                description={messages.home.noPlanDesc}
-              />
-            ) : (
-              <EmptyState
-                headingLevel={3}
-                inset="card"
-                title={messages.home.noUpcomingPlanTitle}
-                description={messages.home.noUpcomingPlanDesc}
-              />
-            )}
-          </Surface>
-        )}
+              {upcomingPlans.length > 0 ? (
+                <SurfaceList className="md:border-border md:rounded-lg md:border md:px-6">
+                  {upcomingPlans.map((plan) => (
+                    <UpcomingPlanRow key={plan.planId} plan={plan} today={today as Date} />
+                  ))}
+                </SurfaceList>
+              ) : plans.length === 0 ? (
+                <EmptyState
+                  headingLevel={3}
+                  inset="card"
+                  className={PLAN_EMPTY_CLASS}
+                  title={messages.home.noPlanTitle}
+                  description={messages.home.noPlanDesc}
+                />
+              ) : (
+                <EmptyState
+                  headingLevel={3}
+                  inset="card"
+                  className={PLAN_EMPTY_CLASS}
+                  title={messages.home.noUpcomingPlanTitle}
+                  description={messages.home.noUpcomingPlanDesc}
+                />
+              )}
+            </Surface>
+          )}
 
-        <HomeShortcuts
-          aiPlanHref={authed ? AI_PLAN_HREF : toLoginHref(AI_PLAN_HREF)}
-          hospitalCaption={hospitalShortcutCaption(nearestHospital)}
-        />
+          <HomeShortcuts
+            aiPlanHref={authed ? AI_PLAN_HREF : toLoginHref(AI_PLAN_HREF)}
+            hospitalCaption={hospitalShortcutCaption(nearestHospital)}
+            className="py-8 md:py-0"
+          />
+        </div>
       </div>
     </Canvas>
   )

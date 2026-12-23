@@ -18,6 +18,13 @@ import { cn } from '@/lib/utils/cn'
 import type { CodeNameMetadata } from '@/types/api'
 import type { WalkTimesResponse } from '@/types/insight'
 
+/** 다른 구획에 이어 붙는 모양(`flow`)과 스스로 한 판인 모양(`panel`, 홈) */
+const SECTION_CLASS = { flow: 'pt-4', panel: 'bg-bg py-8 md:rounded-lg md:p-6' } as const
+const BODY_CLASS = {
+  flow: `flex flex-col gap-3 py-4 md:py-5 ${INSET_CLASS.card}`,
+  panel: `flex flex-col gap-3 ${INSET_CLASS.card}`,
+} as const
+
 /**
  * 곡선을 잰 **기준점**. 불린이 아니라 서술인 이유가 이 타입의 전부다
  * ([#779](https://github.com/8llow8llowMe/hondigagae/issues/779)).
@@ -92,6 +99,7 @@ export function WalkTimesSection({
   onRetry,
   retryLabel,
   headingLevel = 2,
+  inset = 'flow',
 }: {
   data: WalkTimesResponse | null
   loading?: boolean
@@ -116,6 +124,8 @@ export function WalkTimesSection({
   retryLabel?: string
   /** 홈은 "왜 이렇게 봤나요" 구획 안이라 `3` 이다 */
   headingLevel?: 2 | 3
+  /** `panel` 은 홈의 회색 띠 위 흰 판이다. `flow` 는 다른 구획 안에 이어 붙는다 */
+  inset?: 'flow' | 'panel'
 }) {
   const Heading = `h${headingLevel}` as const
 
@@ -127,7 +137,7 @@ export function WalkTimesSection({
   */
 
   // 조회 실패는 섹션을 통째로 숨긴다 — 홈의 최소 골격에 이 섹션은 없다 (공통명세 S4-1)
-  if (data === null) return loading ? <WalkTimesSkeleton /> : null
+  if (data === null) return loading ? <WalkTimesSkeleton inset={inset} /> : null
 
   const status = goldenWindowStatusOf(data)
   // 곡선이 비는 날(`hourly: []`)은 버튼도 세우지 않는다 — 열어도 아무것도 없는 버튼이다
@@ -152,8 +162,8 @@ export function WalkTimesSection({
       **특보 배지가 여기 없다** (#349). 페이지 최상단 `WeatherWarningStrip` 하나가
       말한다 — 그래야 감싸던 flex 줄도 함께 사라진다.
     */
-    <section aria-label={heading} className="pt-4">
-      <div className="flex flex-col gap-3 px-6 py-4 md:px-0 md:py-5">
+    <section aria-label={heading} className={SECTION_CLASS[inset]}>
+      <div className={BODY_CLASS[inset]}>
         {/*
           **카드가 아니라 카드 안의 블록이다** (#428). 판정과 같은 카드에 산다 — 갈라
           놓으면 "지금 나가도 되나 → 그럼 언제 나가나" 가 같은 판정 규칙을 쓴다는 것이
@@ -175,7 +185,11 @@ export function WalkTimesSection({
           그리는 일은 `WalkTimesCurve` 에 돌려준다: `rail` 을 넘기지 않으면 자기 `.scroll-rail`
           안에 오버레이로 그린다. 여기서 레일을 들고 있을 이유가 사라졌다.
         */}
-        <Heading className="text-title-2 text-fg font-bold">{heading}</Heading>
+        <Heading
+          className={cn('text-title-2 text-fg font-bold', inset === 'panel' && 'md:text-title-1')}
+        >
+          {heading}
+        </Heading>
 
         {/*
           **서버가 고른 상태를 그대로 따른다** (#270). 예전에는 `hasGolden` → `hasForecast`
@@ -554,10 +568,10 @@ function NoForecast({
  * **홈 `loading.tsx` 도 이것을 그린다** (#907) — 폴백이 풀리면 이 자리에 이 골격이 다시
  * 서므로(골든타임은 클라이언트가 조회한다) 두 골격이 한 벌이어야 점프가 없다.
  */
-export function WalkTimesSkeleton() {
+export function WalkTimesSkeleton({ inset = 'flow' }: { inset?: 'flow' | 'panel' }) {
   return (
-    <section aria-hidden className="pt-4">
-      <div className={cn('flex flex-col gap-3 py-4 md:py-5', INSET_CLASS.card)}>
+    <section aria-hidden className={SECTION_CLASS[inset]}>
+      <div className={BODY_CLASS[inset]}>
         <Skeleton className="h-5 w-40" />
         <Skeleton className="h-7 w-48" />
         <Skeleton className="h-14 w-full" />

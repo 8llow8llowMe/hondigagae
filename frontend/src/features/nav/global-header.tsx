@@ -34,7 +34,7 @@ import { cn } from '@/lib/utils/cn'
  */
 export function GlobalHeader({ authed }: { authed: boolean }) {
   return (
-    <header className="global-header bg-bg sticky top-0 z-40 box-border h-14 md:h-16">
+    <header className="global-header bg-bg border-border sticky top-0 z-40 box-border h-14 border-b md:h-16">
       <div
         className={cn(
           'content-container flex h-full items-center justify-between gap-3',

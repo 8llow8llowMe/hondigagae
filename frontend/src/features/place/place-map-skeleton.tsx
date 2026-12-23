@@ -62,7 +62,7 @@ export function PlaceMapSkeleton() {
           <PlaceMapRowsSkeleton layout="page" />
         </div>
       </div>
-      <div className="bg-band map-side-height relative order-2 min-h-0 min-w-0 flex-1 md:mt-5 md:h-115 md:flex-none lg:mt-0">
+      <div className="bg-band map-side-height lg:border-border relative order-2 min-h-0 min-w-0 flex-1 md:mt-5 md:h-115 md:flex-none lg:mt-0 lg:border-l">
         <span hidden className="map-canvas-height" />
       </div>
     </div>
