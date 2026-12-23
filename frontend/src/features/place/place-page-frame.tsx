@@ -1,8 +1,6 @@
-import Link from 'next/link'
-
 import type { ReactNode } from 'react'
 
-import { ChevronLeftIcon } from '@/components/icons'
+import { BackLink } from '@/components/back-link'
 import { Canvas } from '@/components/surface'
 
 /**
@@ -44,25 +42,14 @@ export function PlacePageTitle({
 }
 
 /**
- * 제목 위 뒤로 가기. 좁은 화면은 화살표만, 태블릿부터 글자가 붙는다. 어느 쪽이든 읽히는
- * 이름은 `label` 이다.
+ * 제목 위 뒤로 가기. 일정 · 병원 화면의 `PageHead` 와 같은 줄이다.
+ *
+ * 틀의 위 여백은 뒤로 가기가 없는 장소 찾기에 맞춘 값이라 `-mt-3` 으로 그 차이를 걷는다.
  */
 export function PlacePageBack({ href, label }: { href: string; label: string }) {
   return (
-    <div className="flex h-12 items-center px-3 md:h-auto md:px-0">
-      <Link
-        href={href}
-        // 표식이 있으면 모바일에서 전역 헤더가 물러난다 (`app/globals.css`)
-        data-back-bar=""
-        className="text-body-2 text-fg-muted hover:text-fg focus-visible:ring-brand-500 inline-flex h-11 min-w-11 items-center justify-center gap-1 rounded-md font-medium focus-visible:ring-2 focus-visible:outline-none"
-      >
-        <ChevronLeftIcon
-          size={24}
-          aria-hidden
-          className="text-fg shrink-0 md:size-4 md:text-inherit"
-        />
-        <span className="sr-only md:not-sr-only">{label}</span>
-      </Link>
+    <div className="-mt-3 flex h-12 items-center px-6 md:px-0">
+      <BackLink href={href} label={label} variant="titleRow" />
     </div>
   )
 }

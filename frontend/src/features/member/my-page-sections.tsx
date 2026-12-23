@@ -159,7 +159,7 @@ export function MyPageSections({
 /** 머리의 대기 모양 — 닉네임 한 줄과 이메일 한 줄. 라우트 `loading.tsx` 도 같은 것을 쓴다 */
 export function MyPageProfileSkeleton() {
   return (
-    <div aria-hidden className={cn('flex flex-col gap-2 pt-6 md:pt-0', INSET_CLASS.card)}>
+    <div aria-hidden className={cn('flex flex-col gap-2 pt-6 md:pt-3', INSET_CLASS.card)}>
       <Skeleton className="h-9 w-40 lg:h-11" />
       <Skeleton className="h-5 w-48" />
     </div>
