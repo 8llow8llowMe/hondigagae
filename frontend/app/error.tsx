@@ -2,10 +2,9 @@
 
 import Link from 'next/link'
 
-import { BrandSymbol } from '@/components/brand/symbol'
 import { Wordmark } from '@/components/brand/wordmark'
-import { ButtonLink } from '@/components/button'
-import { ErrorState } from '@/components/error-state'
+import { Button, ButtonLink } from '@/components/button'
+import { EmptyState } from '@/components/empty-state'
 import { messages } from '@/lib/messages'
 
 /**
@@ -46,29 +45,31 @@ import { messages } from '@/lib/messages'
  */
 export default function RootError({ retry }: { error: Error; retry: () => void }) {
   return (
-    <div className="bg-bg-sunken flex min-h-dvh w-full flex-col items-center justify-center gap-8 px-4 py-10">
-      <header className="flex justify-center">
+    <div className="flex min-h-dvh w-full flex-col">
+      <header className="flex h-14 items-center px-6 md:h-16 md:px-10">
         <Link
           href="/"
-          className="text-fg focus-visible:ring-brand-500 inline-flex min-h-11 items-center gap-4 rounded-md focus-visible:ring-2 focus-visible:outline-none"
+          className="text-fg focus-visible:ring-brand-500 inline-flex h-11 items-center rounded-md focus-visible:ring-2 focus-visible:outline-none"
         >
-          <BrandSymbol size={48} />
-          <Wordmark height={40} />
+          <Wordmark />
         </Link>
       </header>
-
-      <main id="main-content" className="bg-bg border-border w-full max-w-sm rounded-lg border">
-        <h1 className="sr-only">{messages.common.temporaryErrorTitle}</h1>
-
-        <ErrorState
+      <main id="main-content" className="flex flex-1 flex-col justify-center">
+        <EmptyState
+          headingLevel={1}
+          character="sitLookup"
           title={messages.common.temporaryErrorTitle}
           description={messages.common.temporaryErrorDescription}
           inset="card"
-          onRetry={retry}
           action={
-            <ButtonLink href="/" variant="secondary">
-              {messages.common.notFoundHomeAction}
-            </ButtonLink>
+            <div className="flex flex-wrap gap-2">
+              <Button size="lg" onClick={retry}>
+                {messages.common.retry}
+              </Button>
+              <ButtonLink href="/" variant="secondary" size="lg">
+                {messages.common.notFoundHomeAction}
+              </ButtonLink>
+            </div>
           }
         />
       </main>

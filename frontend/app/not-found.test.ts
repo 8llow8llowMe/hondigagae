@@ -21,8 +21,9 @@ describe('전역 404 — 탭 제목 (#676)', () => {
     expect(source).toContain('export const metadata: Metadata = {')
     expect(source).toContain('title: `${messages.common.notFoundTitle} · 혼디가개`')
 
-    // h1 도 같은 상수를 쓴다 — 새 문자열을 짓지 않는다
-    expect(source).toContain('<h1 className="sr-only">{messages.common.notFoundTitle}</h1>')
+    // h1 도 같은 상수를 쓴다 — 새 문자열을 짓지 않는다. 상태 화면의 보이는 제목이 곧 h1 이다
+    expect(source).toContain('headingLevel={1}')
+    expect(source).toContain('title={messages.common.notFoundTitle}')
   })
 
   it('접미사는 U+00B7 MIDDLE DOT 양옆 한 칸이다 — 세그먼트 404 와 같은 모양', () => {

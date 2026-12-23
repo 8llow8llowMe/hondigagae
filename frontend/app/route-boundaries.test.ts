@@ -49,7 +49,6 @@ function renderBoundary(component: Boundary): string {
 describe('오류 경계 셋 — 어느 층이 죽어도 한국어 화면과 출구가 있다 (#907)', () => {
   it.each([
     ['app/(main)/error.tsx', MainError],
-    ['app/error.tsx', RootError],
     ['app/global-error.tsx', GlobalError],
   ] as const)('%s — main 랜드마크 · sr-only h1 · 5xx 톤 제목 · 다시 시도', (path, component) => {
     const markup = renderBoundary(component)
@@ -68,19 +67,36 @@ describe('오류 경계 셋 — 어느 층이 죽어도 한국어 화면과 출�
     expect(source).not.toContain('reset')
   })
 
-  it('(main)/error.tsx — 셸이 남으므로 홈 버튼을 두지 않고 카드도 그리지 않는다', () => {
+  /* 루트 오류는 4차 상태 화면(강아지 + 보이는 제목)이라 제목 하나가 곧 `h1` 이다 */
+  it('app/error.tsx — main 랜드마크 · 보이는 h1 하나 · 5xx 톤 제목 · 다시 시도', () => {
+    const markup = renderBoundary(RootError)
+
+    expect(markup).toMatch(/<main[^>]*id="main-content"/)
+    expect(markup.match(/<h1\b/g)).toHaveLength(1)
+    expect(markup).toMatch(new RegExp(`<h1[^>]*>${TITLE}</h1>`))
+    expect(markup).not.toMatch(/<h1[^>]*sr-only/)
+    expect(markup).toContain(messages.common.temporaryErrorDescription)
+    expect(markup).toMatch(new RegExp(`<button[^>]*>${RETRY}</button>`))
+
+    const source = code('app/error.tsx')
+    expect(source).toContain("'use client'")
+    expect(source).toContain('onClick={retry}')
+    expect(source).not.toContain('reset')
+  })
+
+  it('(main)/error.tsx — 전체 오류 화면이고 홈 출구가 하나다. 셸을 다시 그리지 않는다', () => {
     const markup = renderBoundary(MainError)
 
-    expect(markup).not.toContain(HOME)
-    expect(markup).not.toMatch(/<a\b/)
+    // `ErrorState full` — 다시 시도와 홈으로를 함께 낸다
+    expect(markup.match(new RegExp(`<a[^>]*href="/"[^>]*>${HOME}</a>`, 'g'))).toHaveLength(1)
+    expect(markup).not.toContain('<nav')
 
     const source = code('app/(main)/error.tsx')
     /* 바닥은 `Canvas` 가 `main` 으로 깔고, 폭은 전역 404 와 같은 1440 캡이다 */
     expect(source).toContain('<Canvas as="main" id="main-content">')
     expect(source).not.toMatch(/<main[\s>]/)
     expect(source).toContain('<SurfaceStack className="content-container">')
-    expect(code('app/not-found.tsx')).toContain('<SurfaceStack className="content-container">')
-    expect(source).toMatch(/<ErrorState\b[^>]*inset="card"/)
+    expect(source).toMatch(/<ErrorState\s+full\b/)
     expect(source).not.toMatch(/<Surface\b(?!Stack|List)/)
     expect(source).not.toContain('AppShell')
   })
@@ -98,13 +114,12 @@ describe('오류 경계 셋 — 어느 층이 죽어도 한국어 화면과 출�
     expect(code(path)).not.toContain('AppShell')
   })
 
-  it('app/error.tsx — 브랜드 락업이 홈 링크다 (#532 인증 셸의 골격)', () => {
+  it('app/error.tsx — 워드마크가 홈 링크다', () => {
     const markup = renderBoundary(RootError)
 
-    expect(markup).toMatch(/<a[^>]*href="\/"[^>]*>[\s\S]*<svg/)
-    expect(markup).toMatch(/<svg[^>]*width="48"[^>]*height="48"/)
-    expect(markup).toMatch(/<svg[^>]*height="40"[^>]*width="148"/)
-    // 락업 링크 + 홈 버튼 — 둘 다 `/` 다. 그 밖의 링크는 없다
+    expect(markup).toMatch(/<header[^>]*><a[^>]*href="\/"[^>]*>[\s\S]*?<svg/)
+    expect(markup).toContain('aria-label="혼디가개"')
+    // 워드마크 링크 + 홈 버튼 — 둘 다 `/` 다. 그 밖의 링크는 없다
     expect(markup.match(/<a\b/g)).toHaveLength(2)
   })
 
@@ -129,71 +144,82 @@ describe('오류 경계 셋 — 어느 층이 죽어도 한국어 화면과 출�
 })
 
 describe('로딩 골격 넷 — 폴백 중에도 랜드마크와 이름이 선다 (#907)', () => {
-  it.each([
-    ['홈', HomeLoading, '혼디가개 홈'],
-    ['일정 목록', PlansLoading, messages.plan.pageTitle],
-    ['올레 목록', WalkCoursesLoading, messages.walkCourse.pageTitle],
-    ['병원·약국', EmergencyLoading, messages.emergency.pageTitle],
-  ] as const)('%s — main · sr-only h1 · aria-busy · 골격', (_, component, title) => {
-    const markup = render(component)
+  it('홈 — main · sr-only h1 · aria-busy · 골격', () => {
+    const markup = render(HomeLoading)
 
     expect(markup).toMatch(/<main[^>]*id="main-content"/)
-    expect(markup).toContain(`<h1 class="sr-only">${title}</h1>`)
+    expect(markup).toContain('<h1 class="sr-only">혼디가개 홈</h1>')
     expect(markup).toContain('aria-busy="true"')
     expect(markup).toContain('animate-pulse')
-    // 데이터를 지어내지 않는다 — 골격에 실제 값처럼 보이는 것이 없다
     expect(markup).not.toContain('undefined')
     expect(markup).not.toContain('null')
   })
 
-  it('일정 목록 — 실화면과 같은 카드 이름표와 2단 grid', () => {
-    const markup = render(PlansLoading)
+  /* 하위 화면은 보이는 제목이 곧 h1 이다 — sr-only 사본이 없다 */
+  it.each([
+    ['일정 목록', PlansLoading, messages.plan.pageTitle],
+    ['올레 목록', WalkCoursesLoading, messages.walkCourse.pageTitle],
+    [
+      '병원·약국',
+      EmergencyLoading,
+      `${messages.emergency.titleOpenNow}${messages.emergency.titleNoun.ANIMAL_HOSPITAL}`,
+    ],
+  ] as const)('%s — main · 보이는 h1 하나 · aria-busy · 골격', (_, component, title) => {
+    const markup = render(component)
 
-    expect(markup).toMatch(/<main[^>]*class="[^"]*rail-layout rail-layout-filter/)
-    expect(markup).toContain('id="plan-list-heading"')
-    expect(markup).toContain(`>${messages.plan.pageTitle}</h2>`)
+    expect(markup).toMatch(/<main[^>]*id="main-content"/)
+    expect(markup.match(/<h1\b/g)).toHaveLength(1)
+    expect(markup).toMatch(new RegExp(`<h1[^>]*>${title}</h1>`))
+    expect(markup).not.toMatch(/<h1[^>]*sr-only/)
+    expect(markup).toContain('aria-busy="true"')
+    expect(markup).toContain('animate-pulse')
+    expect(markup).not.toContain('undefined')
+    expect(markup).not.toContain('null')
   })
 
-  it('올레 목록 — 설명 줄은 고정 문구라 실제로 그린다', () => {
+  it('일정 목록 — 실화면과 같은 틀과 목록 골격을 쓴다', () => {
+    const loading = code('app/(main)/plans/(list)/loading.tsx')
+
+    expect(loading).toContain('<PlanListSkeleton />')
+    expect(code('src/features/plan/plan-list-section.tsx')).toContain('<PlanListSkeleton />')
+    expect(loading).toContain('<PageShell')
+    expect(code('app/(main)/plans/(list)/page.tsx')).toContain('<PageShell>')
+  })
+
+  /* 폴백과 도착한 실화면이 한 문서에 함께 있을 수 있어 제목 id 를 겹치지 않는다 (#1103) */
+  it('올레 목록 — 설명 줄은 실제로 그리고 실화면의 제목 id 는 쓰지 않는다', () => {
     const markup = render(WalkCoursesLoading)
 
-    expect(markup).toContain('id="walk-course-list-heading"')
     expect(markup).toContain(messages.walkCourse.listDescription)
+    expect(markup).not.toContain('id="walk-course-list-heading"')
   })
 
-  it('병원·약국 — grid 는 Canvas 가 아니라 안쪽 div 에 있다 (실화면과 같은 자리)', () => {
+  it('병원·약국 — 2단 grid 가 실화면과 같고 실화면의 제목 id 는 쓰지 않는다', () => {
     const markup = render(EmergencyLoading)
+    const GRID = 'lg:grid lg:grid-cols-[320px_1fr]'
 
-    expect(markup).not.toMatch(/<main[^>]*class="[^"]*rail-layout/)
-    expect(markup).toContain('<div class="rail-layout rail-layout-filter">')
-  })
-
-  /*
-    **폴백은 실화면의 제목 id 를 쓰지 않는다** (#1103). 스트리밍 중에는 폴백과 `div[hidden]` 에
-    도착한 실화면이 **한 문서에 함께 있다** — React 가 공개를 `requestAnimationFrame` ·
-    `setTimeout` 으로 미뤄서(`$RC` → `$RB` → `$RV`) `load` 뒤까지 이어질 수 있다. id 가 같으면
-    그동안 `getElementById` · `#id` 선택자가 둘을 가리키고 e2e 가 strict mode 위반으로 깨졌다.
-    이름표(제목 글자 · `aria-labelledby`)는 그대로 두고 id 만 가른다.
-  */
-  it('병원·약국 — 폴백 제목 id 가 실화면과 다르고 섹션 이름표는 그 id 를 가리킨다', () => {
-    const markup = render(EmergencyLoading)
-
+    expect(markup).toContain(GRID)
+    expect(code('src/features/emergency/emergency-list-view.tsx')).toContain(GRID)
+    expect(markup).not.toContain('id="emergency-heading"')
     expect(markup).not.toContain('id="emergency-list-heading"')
-    expect(markup).toContain('aria-labelledby="emergency-list-heading-loading"')
-    expect(markup).toContain(
-      `id="emergency-list-heading-loading" class="text-title-2 text-fg font-semibold break-keep md:text-title-1 md:font-bold scroll-mt-20">${messages.emergency.pageTitle}</h2>`,
-    )
-    // 실화면은 그대로 — e2e 와 `aria-labelledby` 가 이 id 를 본다
-    expect(code('src/features/emergency/emergency-list-view.tsx')).toContain(
-      'titleId="emergency-list-heading"',
-    )
   })
 
-  it('홈 — 좌측 레일의 sticky 클래스가 실화면과 같은 자리에 있다', () => {
-    const markup = render(HomeLoading)
+  it('홈 — 머리 2단과 본문 열의 배치가 실화면과 같다', () => {
+    const loading = code('app/(main)/(home)/loading.tsx')
+    const hero = code('src/features/home/home-hero.tsx')
+    const view = code('src/features/home/home-view.tsx')
+    const HERO = 'content-container home-hero-grid md:gap-x-8 md:px-10 md:pt-3 lg:gap-x-12 lg:pt-5'
+    const BODY =
+      'content-container flex flex-col gap-11 pt-6 pb-12 md:gap-14 md:px-10 md:pt-8 md:pb-16'
+    const PAIR = 'grid gap-11 md:gap-14 lg:grid-cols-2 lg:gap-16'
 
-    expect(markup).toContain('<div class="rail-layout">')
-    expect(markup).toMatch(/class="[^"]*lg:sticky lg:top-16 lg:self-start lg:pr-3/)
+    expect(hero).toContain(HERO)
+    expect(loading).toContain(HERO)
+    for (const classes of [BODY, PAIR]) {
+      expect(view).toContain(classes)
+      expect(loading).toContain(classes)
+    }
+    expect(render(HomeLoading)).toContain(BODY)
   })
 
   /*
@@ -241,34 +267,19 @@ describe('로딩 골격 — 완료 화면과 같은 자리', () => {
     expect(page).toContain('<main id="main-content">')
   })
 
-  it('장소 지도 골격 — 실화면과 같은 높이·패널·시트', () => {
+  it('장소 지도 골격 — 실화면과 같은 높이와 칸 나눔', () => {
     const markup = renderToStaticMarkup(createElement(PlaceMapSkeleton))
-
-    expect(markup).toContain('map-canvas-height')
-    expect(markup).toContain('map-panel-width')
-    // 늘 아일랜드 모양이다 (#1287 D3-3) — 골격부터 헤더가 알약이어야 골격 → 본 화면 사이에 헤더가 바뀌지 않는다
+    const board = code('src/features/place/place-map-board.tsx')
     const root = /^<div [^>]*>/.exec(markup)?.[0] ?? ''
-    const classes = (/class="([^"]*)"/.exec(root)?.[1] ?? '').split(/\s+/)
-    expect(classes).toContain('map-canvas-height')
-    expect(classes).toContain('map-island')
-    // 미리보기가 없다 — 알약 허용 상자가 목록 폭(400)만 비킨다 (#1300)
-    expect(root).toContain('data-dock="open"')
-    expect(root).not.toContain('data-preview')
-    // 조작 줄은 <1024 y 8 · ≥1024 알약 아래 y 68 (#1300 D3-4 → #1409) — 헤더 띠가 있는 지도의 top-5 가 아니다
-    const controls =
-      /<div [^>]*class="(pointer-events-none absolute inset-x-0[^"]*)"/.exec(markup)?.[1] ?? ''
-    expect(controls.split(/\s+/)).toEqual(expect.arrayContaining(['top-2', 'lg:top-17']))
-    expect(markup).not.toMatch(/class="[^"]*\btop-5\b/)
-    // 지도 도구 카드 자리 — 칸 하나(1 + 48 + 1). 첫 페인트에는 병원·약국 칸만 선다
-    expect(markup).toMatch(/class="[^"]*\bh-12\.5 w-12 rounded-lg\b/)
-    // 로고 띠 · 그 아래 시작은 목록 칸의 것이다 — 스택에 pt-16 이 없다
-    expect(markup).not.toMatch(/class="[^"]*\bpt-16\b/)
-    expect(markup.indexOf('map-panel-width')).toBeLessThan(markup.indexOf('h-16 shrink-0 border-b'))
-    expect(markup).toContain('aria-label="장소 목록"')
-    // 시트 상한은 아일랜드 변수다 — 골격은 `mid` 로 서므로 소스로 본다
-    expect(code('src/features/place/place-map-skeleton.tsx')).toContain(
-      'maxTopInset={MAP_ISLAND_INSET_VAR}',
-    )
+
+    expect(root).toContain('aria-busy="true"')
+    // 골격과 본 화면이 같은 이름의 높이와 같은 칸을 쓴다. 한쪽만 바뀌면 여는 순간 화면이 밀린다
+    for (const shared of ['map-page-height', 'lg:grid-cols-[480px_1fr]']) {
+      expect(root).toContain(shared)
+      expect(board).toContain(shared)
+    }
+    expect(markup).toContain('map-side-height')
+    expect(board).toContain('map-side-height')
   })
 
   it('장소 지도 — 목록 대기 중에는 빈 상태가 아니라 같은 행 골격이다', () => {
@@ -281,17 +292,18 @@ describe('로딩 골격 — 완료 화면과 같은 자리', () => {
     expect(view.match(/<PlaceMapRowsSkeleton \/>/g)).toHaveLength(2)
   })
 
-  /*
-    #944 가 결과 수 줄을 필터 아래 본문 첫 줄로 옮겼는데 골격은 필터 위에 남아 있었다.
-    도구 줄의 클래스도 실화면(`mt-4 … md:gap-8`)과 같아야 768 이상에서 라벨이 옆으로 선다.
-  */
-  it('올레 목록 — 결과 수 줄은 필터 아래이고 도구 줄은 실화면과 같은 클래스다', () => {
+  /* 결과 수 줄이 도구 줄 위에 서면 폴백이 풀릴 때 자리가 뒤바뀐다 (#944) */
+  it('올레 목록 — 결과 수 줄은 필터 아래이고 실화면과 같은 줄이다', () => {
     const markup = render(WalkCoursesLoading)
-    const tools = "cn('mt-4 flex flex-col gap-4 md:flex-row md:gap-8', INSET_CLASS.card)"
 
-    expect(markup.indexOf('md:gap-8')).toBeLessThan(markup.indexOf('border-t pt-4 pb-3'))
-    expect(code('app/(main)/olle/(list)/loading.tsx')).toContain(tools)
-    expect(code('src/features/walk-course/walk-course-list-view.tsx')).toContain(tools)
+    expect(markup.indexOf('h-11 rounded-full')).toBeGreaterThan(-1)
+    expect(markup.indexOf('h-11 rounded-full')).toBeLessThan(markup.indexOf('h-5 w-56'))
+    for (const path of [
+      'app/(main)/olle/(list)/loading.tsx',
+      'src/features/walk-course/walk-course-list-section.tsx',
+    ]) {
+      expect(code(path)).toContain('flex min-h-11 items-center justify-between')
+    }
   })
 
   it('마이페이지 — 폴백과 섹션 로딩 갈래가 같은 골격을 쓴다', () => {

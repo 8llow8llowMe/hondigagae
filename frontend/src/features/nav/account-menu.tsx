@@ -20,22 +20,13 @@ import { messages } from '@/lib/messages'
  *
  * **반려견 전환은 여기가 아니다.** 판정 기준을 바꾸는 동작은 홈의 `ProfileCard` 가 맡는다.
  *
- * 아바타 36 원형 `--band`. 팝오버는 radius 12 + `--shadow-md` — 떠 있는 것의 예외다.
+ * 트리거는 `내 정보` 글자이고, 올린 사진이 있으면 앞에 붙는다. 팝오버는 radius 12 + `--shadow-md` — 떠 있는 것의 예외다.
  *
  * 오버레이 배선(focus trap · Esc · 바깥 클릭 · 포커스 복귀)은 **`Menu` 가 소유한다.**
  * 예전에는 여기서 `useOverlay` 부터 패널 마크업까지 다시 만들고 있었다 — `MenuItem` 이
  * `href` 를 받지 못해서였고, 그것을 컴포넌트 쪽에서 고쳤다 (이슈 #70).
  */
-export function AccountMenu({
-  variant = 'header',
-}: {
-  /**
-   * `island` — 지도 아일랜드 알약의 **프로필 원**(#1300 D1-2). 트리거가 40 원(알약 48 · 여백 4 와 동심원)이고
-   * `내 정보` 글자가 없다. 접근 이름(`내 정보 메뉴 열기`) · `aria-haspopup` · `aria-expanded` · 메뉴 항목 ·
-   * 로그아웃 흐름은 띠 헤더와 같다 — 메뉴 동작을 두 벌로 두지 않는다.
-   */
-  variant?: 'header' | 'island'
-} = {}) {
+export function AccountMenu() {
   const router = useRouter()
   const clearCacheOnLeave = useClearCacheOnLeave()
   const [open, setOpen] = useState(false)
@@ -49,9 +40,10 @@ export function AccountMenu({
 
     **`useMyInfo` 가 아니라 헤더 전용 사본이다** — 레이아웃이 페이지의 key 를 먼저 만들면
     `/mypage` 서버 프리페치가 무력해져 하이드레이션이 깨진다 (`memberKeys.header` 주석).
-    첫 렌더 · 조회 전 · 실패 · 사진 없음은 모두 사람 아이콘이다.
+    첫 렌더 · 조회 전 · 실패 · 사진 없음은 모두 글자만이다.
   */
   const { data: member } = useHeaderMyInfo()
+  const photoUrl = member?.profileImageUrl ?? null
 
   /**
    * **`/logout` 라우트가 아니다.** 링크로 두었더니 그런 화면이 없어 404 가 떴다 —
@@ -114,25 +106,10 @@ export function AccountMenu({
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((prev) => !prev)}
-        /*
-          **lg 이상에서는 `내 정보` 글자를 붙인다** (#913). 원형 아이콘만으로는 계정 메뉴라는
-          것이 옆 응급 아이콘과 같은 무게로 읽혔다. 폭만 늘리고(`lg:w-auto`) 높이 44 는
-          그대로다. 원형 안은 프로필 사진(32)이고, 없으면 사람 아이콘이다 — 이니셜을 쓰지
-          않는 이유는 `ProfileAvatar` 주석(반려견 아바타와 헷갈린다).
-          `lg:pl-1.5` 는 32 원형을 44 알약 안 세로 가운데와 같은 6px 로 띄운다 — 아이콘만
-          있을 때도 20 아이콘이 32 원형 가운데라 글자까지의 거리가 예전 `pl-3` 과 같다.
-          `aria-label`(`내 정보 메뉴 열기`)이 보이는 글자를 포함한다(WCAG 2.5.3).
-        */
-        className={
-          variant === 'island'
-            ? 'bg-band text-fg-muted focus-visible:ring-brand-500 flex size-10 shrink-0 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:outline-none'
-            : 'bg-band text-fg-muted focus-visible:ring-brand-500 flex size-11 items-center justify-center gap-2 rounded-full focus-visible:ring-2 focus-visible:outline-none lg:w-auto lg:pr-4 lg:pl-1.5'
-        }
+        // 글자 버튼이다 — 옆의 병원 · 약국, 로그인과 같은 모양으로 한 줄에 선다 (4차)
+        className="text-body-2 text-fg hover:bg-band focus-visible:ring-brand-500 inline-flex h-11 items-center justify-center gap-2 rounded-md px-3 font-semibold focus-visible:ring-2 focus-visible:outline-none"
       >
-        <ProfileAvatar url={member?.profileImageUrl ?? null} size="sm" />
-        {variant === 'header' && (
-          <span className="text-body-2 text-fg hidden font-semibold lg:inline">내 정보</span>
-        )}
+        {photoUrl !== null && <ProfileAvatar url={photoUrl} size="sm" />}내 정보
       </button>
 
       <Menu
