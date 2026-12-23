@@ -52,7 +52,6 @@ export function MyPageView() {
         errorStatus={toErrorStatus(query.error)}
         pets={petsQuery.isError ? null : (petsQuery.data?.pets ?? null)}
         petsLoading={petsQuery.isPending}
-        petsTotalCount={petsQuery.data?.totalCount ?? 0}
         // null = 조회 실패. 진입점은 남기고 개수 줄만 뺀다 (#127)
         favoritesTotalCount={
           favoritesQuery.isError ? null : (favoritesQuery.data?.totalCount ?? null)

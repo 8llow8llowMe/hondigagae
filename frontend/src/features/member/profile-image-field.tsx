@@ -1,6 +1,7 @@
 import { ProfileAvatar } from '@/features/member/profile-avatar'
 import { MAX_PROFILE_IMAGE_BYTES, PROFILE_IMAGE_ACCEPT } from '@/lib/api/member'
 import { messages } from '@/lib/messages'
+import { cn } from '@/lib/utils/cn'
 
 /** 상한을 넘었는지. 순수 함수라 테스트가 파일 없이 판정만 확인할 수 있다 */
 export function exceedsProfileImageLimit(sizeBytes: number): boolean {
@@ -55,11 +56,10 @@ export function ProfileImageField({
             `<button>` 안의 label 클릭은 파일 선택기를 열지 못한다.
           */}
           <label
-            className={
-              busy
-                ? 'text-body-2 border-border-strong text-fg-muted inline-flex h-11 cursor-not-allowed items-center rounded-md border px-4 font-semibold opacity-50'
-                : 'text-body-2 border-border-strong text-fg hover:bg-band focus-within:ring-brand-500 inline-flex h-11 cursor-pointer items-center rounded-md border px-4 font-semibold focus-within:ring-2'
-            }
+            className={cn(
+              'text-body-1 bg-band text-fg focus-within:ring-brand-500 inline-flex h-11 items-center rounded-md px-4 font-semibold focus-within:ring-2',
+              busy ? 'cursor-not-allowed opacity-50' : 'cursor-pointer',
+            )}
           >
             {uploading ? messages.member.profileImageUploading : messages.member.profileImageSelect}
             <input
@@ -89,7 +89,7 @@ export function ProfileImageField({
           )}
         </div>
 
-        <p className="text-caption text-fg-muted">{messages.member.profileImageHint}</p>
+        <p className="text-body-2 text-fg-muted break-keep">{messages.member.profileImageHint}</p>
 
         {/* 이미지 교체는 스크린리더에 보이지 않는 변화라 문구로 알린다 */}
         <p aria-live="polite" className="text-caption text-fg-muted">

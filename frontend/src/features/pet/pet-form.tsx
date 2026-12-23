@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react'
 
+import type { ReactNode } from 'react'
+
 import { Button } from '@/components/button'
 import { Checkbox } from '@/components/checkbox'
 import { Field } from '@/components/field'
@@ -28,18 +30,11 @@ import type { Pet, PetFormValues } from '@/types/pet'
 const labels = messages.pet.labels
 
 /*
-  **섹션 경계는 L2 채널이다** — `DESIGN.md §0` 은 카드(L1)에 면 + 테두리 + radius 를 주고
-  **카드 안 아이템(L2)에는 채움이나 1px 구분선**을 준다. 아홉 필드가 구분 없이 한 줄로
-  쌓여 읽히던 것(#538)은 여기서 닫는다.
-
-  **섹션마다 카드를 주지 않는다.** §0 이 "전부 카드면 전부 같은 무게가 되어 위계가 다시
-  사라진다" 고 못박았고, 이 폼은 제출 버튼 하나가 덮는 **한 이야기**라 카드 경계("이야기
-  단위")의 대상이 아니다. #464 가 "폼이 카드 하나다" 로 이미 판정했고, 쪼개면 수정 화면의
-  `lead`(주인공 카드)가 넷 중 어느 것인지도 사라진다.
-
-  첫 섹션에는 붙이지 않는다 — 카드 제목 바로 아래 선이 한 겹 더 생긴다.
+  **구획은 여백과 제목으로 가른다** — 선도 카드도 두르지 않는다. 제출 버튼 하나가 덮는 한
+  이야기라 카드로 쪼갤 대상이 아니고, 제목이 크므로 선을 더하면 같은 말을 두 번 한다.
 */
-const SECTION_DIVIDER = 'border-border border-t pt-6'
+const SECTION = 'flex flex-col gap-5'
+const SECTION_TITLE = 'text-title-2 md:text-title-1 text-fg font-bold'
 
 /** 라디오 선택지 — 열거 API 가 없어 FE 가 들고 있다 (공통명세 S6-1) */
 const sizeOptions = messages.pet.options.sizeType.map((option) => ({
@@ -75,6 +70,8 @@ export type PetFormFieldsProps = {
    */
   weightBlurError?: string | undefined
   onWeightBlur?: () => void
+  /** 입력 끝과 제출 바 사이에 둘 것 — 수정 화면의 삭제 버튼 */
+  beforeSubmit?: ReactNode
 }
 
 /**
@@ -94,6 +91,7 @@ export function PetFormFields({
   onRetry,
   weightBlurError,
   onWeightBlur,
+  beforeSubmit,
 }: PetFormFieldsProps) {
   // 제출 오류가 있으면 그쪽이 이긴다 — 같은 규칙(`isValidWeightInput`)이라 문구도 같다
   const weightError = errors.fields.weightKg ?? weightBlurError
@@ -127,7 +125,7 @@ export function PetFormFields({
   return (
     <form
       noValidate
-      className="flex flex-col gap-6"
+      className="flex flex-col gap-11"
       onSubmit={(event) => {
         event.preventDefault()
         onSubmit()
@@ -143,7 +141,7 @@ export function PetFormFields({
         새로고침밖에 남지 않는다 (등록-세부명세 D5, 이슈 #24 최종 리뷰 I1).
 
         카드는 이 파일이 아니라 호출부가 그린다 — 등록(`pet-create-view`)·수정
-        (`pet-edit-view`) **둘 다** `<Surface lead title=...>` 안이라 제목을 한 단
+        (`pet-edit-view`) **둘 다** `<Surface title=...>` 안이라 제목을 한 단
         내린다 (#456①). 갈리는 호출부가 없어 prop 으로 뚫지 않았다. 여백은 `FormFailure` 의
         `flush` 다 — 호출부가 이미 카드 인셋(16/20)을 두르고 있어, 예전 `inset="card"` 는 그
         인셋과 세로 48 을 한 번 더 먹었다.
@@ -162,22 +160,24 @@ export function PetFormFields({
         headingLevel={3}
       />
 
-      <section className="flex flex-col gap-4">
-        <h3 className="text-title-2 text-fg font-semibold">기본 정보</h3>
+      <section className={SECTION}>
+        <h3 className={SECTION_TITLE}>{messages.pet.basicSection}</h3>
 
         <Field id="name" label={labels.name} error={errors.fields.name} required>
           <Input
             id="name"
+            placeholder={messages.pet.placeholders.name}
             value={values.name}
             onValueChange={(value) => onValueChange('name', value)}
             invalid={errors.fields.name !== undefined}
           />
         </Field>
 
-        {/* hint 를 달지 않는다 — 필수 표시(`*`)가 없는 것으로 선택 입력임이 이미 전달된다 */}
+        {/* hint 를 달지 않는다 — 필수 표시가 없는 것으로 선택 입력임이 이미 전달된다 */}
         <Field id="breed" label={labels.breed} error={errors.fields.breed}>
           <Input
             id="breed"
+            placeholder={messages.pet.placeholders.breed}
             value={values.breed}
             onValueChange={(value) => onValueChange('breed', value)}
             invalid={errors.fields.breed !== undefined}
@@ -194,22 +194,14 @@ export function PetFormFields({
           <Input
             id="birthYm"
             inputMode="numeric"
-            placeholder="2017-05"
+            placeholder={messages.pet.placeholders.birthYm}
             maxLength={BIRTH_YM_LENGTH}
             value={values.birthYm}
             onValueChange={(value) => onValueChange('birthYm', formatBirthYmInput(value))}
             invalid={errors.fields.birthYm !== undefined}
           />
         </Field>
-      </section>
 
-      {/*
-        제목 없는 섹션이지만 **간격은 형제 섹션과 같아야 한다.** `gap` 이 없어 체중의
-        hint 와 아래 `크기` 라디오 라벨이 붙어, 그 hint 가 체중이 아니라 크기의 안내처럼
-        읽혔다. 제목(`h2`)은 두지 않는다 — 라디오 그룹이 이미 `크기` 라벨을 갖고 있어
-        같은 말이 두 번 나온다.
-      */}
-      <section className={cn('flex flex-col gap-4', SECTION_DIVIDER)}>
         <Field
           id="weightKg"
           label={labels.weightKg}
@@ -223,13 +215,13 @@ export function PetFormFields({
             **값을 채우는 순간 사라져** 무슨 단위인지 다시 알 수 없었다. `suffix` 는 값에
             들어가지 않는다 — 보내는 것은 숫자뿐이다.
 
-            placeholder 에서도 `kg` 를 걷었다. 단위가 옆에 상시로 서므로 예시까지 단위를
-            달면 `3.5kg kg` 로 겹쳐 읽힌다.
+            placeholder 에는 `kg` 를 적지 않는다. 단위가 옆에 상시로 서므로 예시까지 단위를
+            달면 `0.0kg kg` 로 겹쳐 읽힌다.
           */}
           <Input
             id="weightKg"
             inputMode="decimal"
-            placeholder="3.5"
+            placeholder={messages.pet.placeholders.weightKg}
             suffix={messages.pet.weightUnit}
             value={values.weightKg}
             onValueChange={(value) => onValueChange('weightKg', value)}
@@ -250,8 +242,8 @@ export function PetFormFields({
         />
       </section>
 
-      <section className={cn('flex flex-col gap-4', SECTION_DIVIDER)}>
-        <h3 className="text-title-2 text-fg font-semibold">성향</h3>
+      <section className={SECTION}>
+        <h3 className={SECTION_TITLE}>{messages.pet.traitSection}</h3>
 
         <RadioGroup
           id="activityLevel"
@@ -260,7 +252,6 @@ export function PetFormFields({
           value={values.activityLevel}
           onValueChange={(value) => onValueChange('activityLevel', value)}
           error={errors.fields.activityLevel}
-          columns={3}
           required
         />
 
@@ -271,7 +262,6 @@ export function PetFormFields({
           value={values.sociality}
           onValueChange={(value) => onValueChange('sociality', value)}
           error={errors.fields.sociality}
-          columns={3}
           required
         />
 
@@ -283,8 +273,8 @@ export function PetFormFields({
         />
       </section>
 
-      <section className={cn('flex flex-col gap-1', SECTION_DIVIDER)}>
-        <h3 className="text-title-2 text-fg font-semibold">민감도</h3>
+      <section className="flex flex-col gap-1">
+        <h3 className={cn(SECTION_TITLE, 'mb-2')}>{messages.pet.sensitivitySection}</h3>
 
         <Checkbox
           id="heatSensitive"
@@ -306,6 +296,8 @@ export function PetFormFields({
         />
       </section>
 
+      {beforeSubmit}
+
       {/*
         **제출을 뷰포트 바닥에 붙인다** (#538). 아홉 필드가 375 에서 네 화면이라 버튼이
         맨 끝에만 있으면 저장하려고 매번 끝까지 굴려야 했다.
@@ -314,27 +306,18 @@ export function PetFormFields({
         같은 판단을 실측으로 굳혔다. `sticky` 는 **자리를 스스로 차지해서** 본문 끝에 바
         높이만큼 여백을 따로 두지 않아도 마지막 줄이 가려지지 않는다.
 
-        **오프셋이 폭마다 갈리는 이유도 거기서 왔다.** 비켜야 할 모바일 탭바가
-        `md:hidden`(`mobile-tab-bar.tsx` 의 `h-16`)이라 768 부터는 사라진다. `bottom-16` 만
-        두면 그 폭에서 바가 바닥에서 64px 떠 아래로 본문이 비친다.
+        이 화면에는 모바일 탭바가 없어(`hidesTabBar`) 바닥에 바로 붙는다.
 
-        **배경을 갖는 것은 이 요소가 본문 위를 지나가기 때문이다.** §0 의 "카드 안 자식은
-        자기 배경을 갖지 않는다" 는 *다른 면을 만들지 말라*는 뜻이고, 여기 `bg-bg` 는
-        카드 자신의 면과 같은 값이라 새 면을 만들지 않는다. 각진 면이 radius 12 모서리를
-        덮지도 않는다 — 카드 래퍼의 `pb-5` 가 바 아래에 남아 있다.
-
-        `INSET_BLEED_CLASS.card` 로 카드 좌우 끝까지 편 뒤 같은 값을 padding 으로 되돌린다.
-        구분선이 내용 폭에서 끊기면 띠가 아니라 그냥 밑줄로 읽힌다.
+        **배경을 갖는 것은 이 요소가 본문 위를 지나가기 때문이다.** 화면 바닥과 같은 흰색이라
+        새 면을 만들지 않는다. 모바일에서는 `INSET_BLEED_CLASS.card` 로 화면 끝까지 편 뒤
+        같은 값을 padding 으로 되돌린다 — 좁게 두면 옆으로 본문이 비친다.
       */}
-      <div
-        className={cn(
-          'bg-bg border-border sticky bottom-16 z-30 border-t pt-3 pb-3 md:bottom-0',
-          INSET_BLEED_CLASS.card,
-        )}
-      >
-        <Button type="submit" size="lg" loading={submitting} className="w-full">
-          {submitLabel}
-        </Button>
+      <div className={cn('bg-bg pb-safe sticky bottom-0 z-30', INSET_BLEED_CLASS.card)}>
+        <div className="py-3">
+          <Button type="submit" size="lg" loading={submitting} className="w-full">
+            {submitLabel}
+          </Button>
+        </div>
       </div>
     </form>
   )
@@ -346,6 +329,8 @@ export type PetFormProps = {
   /** 등록은 createPet, 수정은 updatePet 을 넘긴다 */
   onSave: (payload: ReturnType<typeof toPetSavePayload>) => Promise<Pet>
   onSaved: (pet: Pet) => void
+  /** `PetFormFieldsProps.beforeSubmit` 로 그대로 넘긴다 */
+  beforeSubmit?: ReactNode
 }
 
 /**
@@ -354,7 +339,13 @@ export type PetFormProps = {
  * 백엔드가 `PetSaveRequest` 를 등록·수정에 공유하므로 폼도 하나여야 계약과
  * 어긋나지 않는다 (공통명세 S2). 차이는 props 로 받는다.
  */
-export function PetForm({ initialValues, submitLabel, onSave, onSaved }: PetFormProps) {
+export function PetForm({
+  initialValues,
+  submitLabel,
+  onSave,
+  onSaved,
+  beforeSubmit,
+}: PetFormProps) {
   const [errorStatus, setErrorStatus] = useState<number | null>(null)
   /*
     **체중은 칸을 떠날 때 검증한다** (#1430). `20220312` 가 입력 중에는 아무 말 없이 통과하고
@@ -442,6 +433,7 @@ export function PetForm({ initialValues, submitLabel, onSave, onSaved }: PetForm
         onRetry={() => void submit()}
         weightBlurError={weightBlurError}
         onWeightBlur={() => setWeightBlurError(weightBlurMessage(values.weightKg))}
+        beforeSubmit={beforeSubmit}
       />
     </div>
   )

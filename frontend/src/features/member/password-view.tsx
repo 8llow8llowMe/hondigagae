@@ -1,9 +1,12 @@
 'use client'
 
+import type { ReactNode } from 'react'
+
 import { ErrorState } from '@/components/error-state'
 import { FormNotice } from '@/components/form-notice'
 import { Skeleton } from '@/components/skeleton'
 import { Surface } from '@/components/surface'
+import { FormColumn, MyAreaHead } from '@/features/member/my-area-head'
 import { PasswordForm } from '@/features/member/password-form'
 import { RemovePasswordSection } from '@/features/member/remove-password-section'
 import { useMyInfo } from '@/features/member/use-my-info'
@@ -26,63 +29,57 @@ import { cn } from '@/lib/utils/cn'
  * 화면을 셋으로 쪼개지 않는 이유는 같은 폼이 세 벌이 되기 때문이다. 쪼개면 새 비밀번호
  * 검증 규칙이 세 곳에 복제된다.
  *
- * ### 3층 표면 (`DESIGN.md §0`, 이슈 #466)
- *
- * **카드를 여기서 그린다.** 머리 값이 응답에서 온다 — 같은 자리가 계정 상태에 따라
- * `비밀번호 변경` / `비밀번호 설정` 으로 갈리므로 `styling-guide.md §3-1` 의 기준
- * ("머리 값이 응답에서 오면 섹션이, 정적이면 페이지가")에 그대로 걸린다.
- *
- * **`소셜 전용으로 전환` 은 카드가 아니다.** 액션은 카드 판정에서 빠지고(§0), 담는 항목도
- * 하나라 ③ 에 걸린다 — 반려견 삭제(#464)와 같은 자리로 L0 바닥 위에 선다. 2a 때 그
- * 블록이 스스로 긋던 `border-t` 가 하던 일을 이제 카드 경계가 맡는다.
- *
- * **로딩·오류·판별 불가에서는 카드에 제목을 주지 않는다.** 어느 폼인지 단정할 수 없기
- * 때문이다. `aria-label` 로 대신 이름 짓지도 않는다 — 이 화면의 카드는 하나뿐이고
- * `h1`(`sr-only`)이 이미 그것을 이름 짓는다. 같은 문자열을 속성으로 또 적으면 두 곳이
- * 갈린다 (`Surface` 주석 · 같은 판단이 `withdraw-view.tsx` 에도 있다).
+ * **보이는 제목을 여기서 그린다.** 계정 상태에 따라 `비밀번호 변경` / `비밀번호 만들기` 로
+ * 갈리는데 그 값이 응답에서 온다. 로딩·오류·판별 불가에서는 어느 폼인지 단정할 수 없어
+ * 뒤로 가기만 두고, 화면 이름은 페이지의 `h1`(`sr-only`)이 말한다.
  */
 export function PasswordView() {
   const query = useMyInfo()
 
   if (query.isPending) {
     return (
-      <Surface aria-busy>
-        <div aria-hidden className={cn('flex flex-col gap-4 py-5', INSET_CLASS.card)}>
-          <Skeleton className="h-16 w-full" />
-          <Skeleton className="h-16 w-full" />
-        </div>
-      </Surface>
+      <PasswordColumn>
+        <Surface aria-busy>
+          <div aria-hidden className={cn('flex flex-col gap-6', INSET_CLASS.card)}>
+            <Skeleton className="h-9 w-44 lg:h-11" />
+            <Skeleton className="h-20 w-full" />
+            <Skeleton className="h-20 w-full" />
+            <Skeleton className="h-13 w-full" />
+          </div>
+        </Surface>
+      </PasswordColumn>
     )
   }
 
   // 404 가 나올 수 없는 리소스다. 남는 것은 일시 장애뿐이라 재시도를 준다
   if (query.isError || query.data === undefined) {
     return (
-      <Surface>
-        <ErrorState
-          inset="card"
-          title={messages.member.loadFailedTitle}
-          description={messages.member.loadFailedDescription}
-          onRetry={() => void query.refetch()}
-        />
-      </Surface>
+      <PasswordColumn>
+        <Surface>
+          <ErrorState
+            full
+            inset="card"
+            title={messages.member.loadFailedTitle}
+            description={messages.member.loadFailedDescription}
+            onRetry={() => void query.refetch()}
+          />
+        </Surface>
+      </PasswordColumn>
     )
   }
 
   const member = query.data
   const state = toAccountState(member)
 
-  /*
-    판별 불가 — 로그인 수단이 하나도 없다는 뜻이라 어느 동작을 제시해도 틀린다.
-    **빈 화면을 만들지 않고 안내만 낸다.** 동작 버튼은 하나도 그리지 않는다 (D5).
-  */
   if (state === 'unknown') {
     return (
-      <Surface>
-        <div className={cn('py-5', INSET_CLASS.card)}>
-          <FormNotice message={messages.member.accountStateUnknown} />
-        </div>
-      </Surface>
+      <PasswordColumn>
+        <Surface>
+          <div className={cn('py-5', INSET_CLASS.card)}>
+            <FormNotice message={messages.member.accountStateUnknown} />
+          </div>
+        </Surface>
+      </PasswordColumn>
     )
   }
 
@@ -90,32 +87,43 @@ export function PasswordView() {
   const setup = canSetupPassword(state)
 
   return (
-    <>
-      <Surface
-        lead
-        titleId="password-heading"
-        title={setup ? messages.member.passwordSetup : messages.member.passwordChange}
-        /*
-          연결된 소셜은 **부제로 들어간다.** 2a 때는 폼 위에 떠 있는 한 줄이었는데,
-          그것이 설명하는 대상이 폼이라 카드 머리가 제자리다 — 반려견 사진 카드(#464)가
-          "저장 버튼과 상관없이 바로 반영돼요" 를 부제로 둔 것과 같다.
-        */
-        description={
-          label === null ? undefined : (
-            <p className="text-body-2 text-fg-muted">{messages.member.linkedWith(label)}</p>
-          )
-        }
-      >
-        {/* 폼은 카드 안이라 인셋이 16/20 이다 — 페이지 인셋 40 을 쓰면 두 번 밀린다 (§0) */}
-        <div className={cn('pt-2 pb-5', INSET_CLASS.card)}>
+    <PasswordColumn
+      title={setup ? messages.member.passwordSetup : messages.member.passwordChange}
+      description={label === null ? undefined : <p>{messages.member.linkedWith(label)}</p>}
+    >
+      <Surface titleId="password-heading" className="mt-6">
+        <div className={INSET_CLASS.card}>
           <PasswordForm mode={setup ? 'setup' : 'change'} />
         </div>
       </Surface>
 
-      {/* 전환은 소셜이 연결된 계정만 가능하다. `label` 은 그때 반드시 있다 */}
+      {/* 소셜 전용으로 전환은 폼과 다른 일이라 아래에 떨어져 선다 */}
       {canRemovePassword(state) && label !== null && (
         <RemovePasswordSection providerLabel={label} />
       )}
-    </>
+    </PasswordColumn>
+  )
+}
+
+/** 뒤로 가기 · (알면) 제목 · 내용을 한 칸에 쌓는다 */
+function PasswordColumn({
+  title,
+  description,
+  children,
+}: {
+  title?: string
+  description?: ReactNode
+  children: ReactNode
+}) {
+  return (
+    <FormColumn>
+      <MyAreaHead
+        back={{ href: '/mypage', label: messages.member.backToMyPage }}
+        titleId="password-heading"
+        title={title}
+        description={description}
+      />
+      {children}
+    </FormColumn>
   )
 }

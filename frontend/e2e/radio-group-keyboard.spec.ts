@@ -16,7 +16,7 @@ import { VIEWPORTS } from './helpers/layout'
  */
 
 const LIST = '/olle'
-const GROUP = messages.walkCourse.sortGroupLabel
+const GROUP = messages.walkCourse.activityGroupLabel
 
 async function openList(page: Page): Promise<void> {
   await page.setViewportSize(VIEWPORTS.desktop)
@@ -35,7 +35,7 @@ function focusedOption(page: Page): Promise<string | null> {
 
 test.describe('배타 묶음 키보드 (#825)', () => {
   /**
-   * **묶음 하나가 탭 스톱 하나다.** 전에는 칸이 전부 탭 스톱이라 정렬 하나를 지나가려면
+   * **묶음 하나가 탭 스톱 하나다.** 전에는 칸이 전부 탭 스톱이라 묶음 하나를 지나가려면
    * Tab 을 칸 수만큼 눌러야 했다.
    */
   test('묶음 안에서 탭 스톱이 하나다', async ({ page }) => {
@@ -102,7 +102,8 @@ test.describe('배타 묶음 키보드 (#825)', () => {
     await openList(page)
     const group = page.getByRole('radiogroup', { name: GROUP })
 
-    await group.getByRole('radio').first().focus()
+    // 탭 스톱은 고른 칸이다. 반려견 활동량이 미리 골라 둘 수 있어 첫 칸이 아닐 수 있다
+    await group.getByRole('radio', { checked: true }).focus()
     await page.keyboard.press('Tab')
 
     expect(await focusedOption(page)).toBeNull()

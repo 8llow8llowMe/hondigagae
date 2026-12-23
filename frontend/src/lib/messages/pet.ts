@@ -18,10 +18,10 @@ export const petMessages = {
    * 고르는 규칙은 `lib/pet/next-step.ts` 의 `petListDescription`. 페이지 metadata 도 이 문장을 쓴다.
    */
   listDescription: '내 반려견을 등록해 여행 계획을 완성해 보세요.',
-  /** 1~4마리 — 더 등록할 수 있다 */
-  listDescriptionSome: '반려견을 눌러 정보를 고치거나, 함께할 아이를 더 등록할 수 있어요.',
-  /** 상한(5마리) — 더 등록하라고 말하지 않는다. 이유는 머리의 `limitReached` 가 말한다 */
-  listDescriptionFull: '반려견을 눌러 정보를 고칠 수 있어요.',
+  /** 1~4마리 — 지금 몇 마리이고 몇 마리까지인지 한 줄로 말한다. `{count}` 치환 */
+  listDescriptionSome: '{count}마리 등록했어요. 5마리까지 등록할 수 있어요.',
+  /** 상한(5마리) — 더 등록하라고 말하지 않는다. 이유는 머리의 `limitReached` 가 말한다. `{count}` 치환 */
+  listDescriptionFull: '{count}마리 등록했어요. 반려견을 누르면 정보를 고칠 수 있어요.',
 
   /**
    * 등록 직후 목록의 다음 행동 (#1430). 등록하면 목록으로만 돌아가 할 일이 끊겼다.
@@ -30,22 +30,23 @@ export const petMessages = {
   nextStepDescription: '방금 등록한 정보를 기준으로 여행 일정을 짜 드려요.',
   nextStepAction: '{name} 여행 만들기',
   newTitle: '반려견 등록',
+  newDescription: '적어 준 정보로 갈 수 있는 곳과 산책 시간을 맞춰요.',
   editTitle: '반려견 정보 수정',
-  /**
-   * 수정 화면 **폼 카드**의 제목. `editTitle`(= 페이지 이름, `h1 sr-only`)과 갈라 둔다 —
-   * 카드 판정 ①이 요구하는 것은 **그 카드가 담는 것의 이름**이지 페이지 이름이 아니고,
-   * 같은 문구가 `h1`·`h2` 로 두 번 들리면 §1 의 "같은 사실을 두 번 말하지 않는다" 에
-   * 걸린다. 카드가 하나인 등록 화면은 페이지 이름을 그대로 쓴다(#453 과 같음).
-   */
-  editFormTitle: '반려견 정보',
+  /** 수정 화면의 보이는 제목 — `{name}` 치환. 이름을 모르는 동안(로딩 · 오류)에는 `editTitle` 이 선다 */
+  editFormTitle: '{name} 정보 수정',
+
+  /** 폼 구획 제목 */
+  basicSection: '기본 정보',
+  traitSection: '성향',
+  sensitivitySection: '민감도',
 
   // 빈 상태 / 오류
   emptyTitle: '등록된 반려견이 없어요',
-  emptyDescription: '반려견을 등록해 맞춤 여행을 받아보세요.',
-  notFoundTitle: '존재하지 않는 반려견이에요',
-  notFoundDescription: '목록으로 돌아가 다시 선택해주세요.',
+  emptyDescription: '크기와 민감도를 알려 주면 갈 수 있는 곳을 골라 드려요.',
+  notFoundTitle: '찾을 수 없는 반려견이에요',
+  notFoundDescription: '삭제됐거나 주소가 잘못됐어요.',
   loadFailedTitle: '정보를 불러오지 못했어요',
-  loadFailedDescription: '잠시 후 다시 시도해주세요.',
+  loadFailedDescription: '잠시 후 다시 시도해 주세요.',
 
   // 반려견 스위처 (헤더 · 지도 필터 줄 칩 — 장소-반려견칩-세부명세 D4-2, #1301)
   /**
@@ -59,12 +60,6 @@ export const petMessages = {
 
   // 상한
   limitReached: '최대 5마리까지 등록할 수 있어요.',
-  /**
-   * `2/5마리`. 3층 표면으로 옮기며 **등록 버튼이 카드 머리로 올라가** 개수만 목록 위에
-   * 남았다 — 버튼 옆에 붙어 있던 때와 달리 맨 숫자(`2 / 5`)로는 무엇의 개수인지 읽히지
-   * 않는다. 저장한 곳의 `countOfMax` 와 같은 형식이다 (#464).
-   */
-  countOfMax: '{count}/{max}마리',
 
   // 액션
   register: '등록하기',
@@ -79,9 +74,9 @@ export const petMessages = {
    * 없는 것을 숫자로 적으면 그 문장이 거짓이 된다. 조합 규칙은 `lib/pet/delete-companions.ts`.
    */
   deleteConfirmTitle: '{name} 삭제할까요?',
-  deleteConfirmDescription: '오늘 상태를 알려 줄 때 쓰던 기준이 사라져요. 되돌릴 수 없어요.',
+  deleteConfirmDescription: '되돌릴 수 없어요.',
   /** 미완료(초안·확정) 일정 중 이 아이가 동행하는 수 — `editablePlanCount` */
-  deleteCompanionEditable: '이 아이가 동행하는 일정 {count}개에서 빠져요.',
+  deleteCompanionEditable: '함께 가는 일정 {count}개에서 빠져요.',
   /** 그중 이 아이만 동행하는 수 — `soleCompanionPlanCount`. 일정은 지워지지 않는다 */
   deleteCompanionSoleSome: '그중 {count}개는 동행 반려견이 없는 일정으로 남아요.',
   /**
@@ -90,7 +85,7 @@ export const petMessages = {
    */
   deleteCompanionSoleAll: '일정은 지워지지 않고 동행 반려견이 없는 일정으로 남아요.',
   /** 완료 일정 중 동행한 수 — `completedPlanCount`. 서버가 손대지 않는다 */
-  deleteCompanionCompleted: '다녀온 일정 {count}개의 기록은 그대로 남아요.',
+  deleteCompanionCompleted: '다녀온 일정 {count}개의 기록은 그대로예요.',
   /** 집계를 받는 중. **삭제 버튼은 막지 않는다** (`pet-delete-section.tsx`) */
   deleteCompanionLoading: '연결된 일정을 확인하고 있어요.',
   /**
@@ -101,7 +96,8 @@ export const petMessages = {
     '연결된 일정 수를 확인하지 못했어요. 삭제하면 이 아이는 동행하던 일정에서 빠지고, 일정과 다녀온 기록은 남아요.',
   deleteDialogLabel: '반려견 삭제',
   cancel: '취소',
-  backToList: '목록으로',
+  backToMyPage: '내 정보로',
+  backToList: '반려견 목록으로',
   /** 하던 화면에서 등록으로 빠졌을 때(`returnTo`)의 취소 링크 — 목록이 아니라 그 화면으로 간다 (#1153) */
   backToPrevious: '이전 화면으로',
 
@@ -146,8 +142,24 @@ export const petMessages = {
     walkPreferred: '산책을 좋아해요',
   },
 
+  /** 목록 행의 성향 문장 조각 — 조립은 `lib/pet/describe.ts` 의 `petTraitSentence` */
+  traits: {
+    heat: '더위',
+    cold: '추위',
+    noise: '소음',
+    sensitive: '에 민감해요',
+    sensitiveAnd: '에 민감하고',
+  },
+
+  placeholders: {
+    name: '예) 몽실이',
+    breed: '예) 말티즈',
+    birthYm: '2017-05',
+    weightKg: '0.0',
+  },
+
   /**
-   * **'선택 입력' 이라고 적지 않는다.** 필수 필드에만 `*` 를 붙이고 있으므로 표시가
+   * **'선택 입력' 이라고 적지 않는다.** 필수 필드에만 `필수` 를 붙이고 있으므로 표시가
    * 없는 것이 곧 선택이다 — 같은 말을 두 번 하면 폼이 안내문으로 뒤덮인다.
    * hint 는 **입력 방법이나 쓰임새를 말할 때만** 남긴다.
    */
@@ -193,9 +205,6 @@ export const petMessages = {
   // PET_107
   socialityRequired: '사회성은 필수입니다.',
 
-  // ── 체중 · 사진 · 대표견 (#126) ────────────────────────────────────────
-
-  weightLabel: '체중',
   /**
    * 단위. `weightLabel` 옆에 붙는 표시용이고, **#369 부터 등록·수정 폼의 입력란 안
    * 오른쪽에도 이 값이 선다** (`Input` 의 `suffix`). 값에는 들어가지 않는다.
@@ -208,24 +217,8 @@ export const petMessages = {
    */
   weightHelp: '모르면 비워 두세요. 입장 체중 제한이 있는 곳을 안내할 때 써요.',
 
-  /**
-   * 사진·대표 카드의 제목·부제 (#464). 3층 표면으로 옮기며 이 블록이 **자기 카드**가
-   * 됐고, 카드 판정 ①("자기 제목이 있는가")을 만족시킬 이름이 필요해졌다.
-   *
-   * 부제가 말하는 것이 이 카드를 폼과 가르는 이유 그대로다 — 사진·대표는
-   * `PetSaveRequest` 밖의 전용 엔드포인트라 **저장 버튼과 생명주기가 다르다.**
-   * 한 카드로 묶으면 "저장을 안 눌렀는데 왜 바뀌었나" 가 된다.
-   *
-   * 제목의 `대표 반려견` 은 본문 문구(`대표 반려견이에요` · `대표로 지정`)와 같은 명사다 —
-   * 한 화면에서 같은 것을 `대표 지정` / `대표 반려견` 으로 나눠 부르지 않는다.
-   */
-  photoSectionTitle: '사진과 대표 반려견',
-  /**
-   * **사실만 말한다.** 초안은 `여기서 바꾼 것은 저장 버튼과 상관없이 바로 반영돼요.` 였는데
-   * 그 `저장하기` 는 **다음 카드 맨 아래**라 이 문장을 읽는 시점에 390 에서 화면 밖이다 —
-   * 아직 보지 못한 컨트롤을 기준으로 부정형으로 말하게 된다.
-   */
-  photoSectionDescription: '사진과 대표는 바꾸는 즉시 반영돼요.',
+  /** 사진과 대표 지정은 저장 버튼과 상관없이 바로 반영된다 — 그 사실은 `representativeHelp` 가 말한다 */
+  photoSectionTitle: '사진과 대표',
 
   photoLabel: '프로필 사진',
   photoUpload: '사진 등록',
@@ -242,7 +235,8 @@ export const petMessages = {
   /**
    * **왜 대표가 필요한지 말한다.** "대표" 만 있으면 즐겨찾기 같은 장식으로 읽힌다.
    */
-  representativeHelp: 'AI 일정에서 반려견을 고르지 않으면 대표 아이를 기준으로 짜요.',
+  representativeHelp:
+    'AI 일정에서 반려견을 고르지 않으면 대표 아이를 기준으로 짜요. 바꾸면 바로 반영돼요.',
   /**
    * 지정 직후 안내 — `{name}` 은 **목적격 조사를 붙여** 치환한다 (`withObjectParticle`).
    * 조사를 `를` 로 박아 두면 받침 있는 이름이 "초롱**를**" 이 된다. 같은 파일의
@@ -254,23 +248,23 @@ export const petMessages = {
   /** 근거: backend shared-travel PetSizeType / ActivityLevel / SocialityLevel */
   options: {
     sizeType: [
-      { code: 'SMALL', name: '소형견', description: '체중 10kg 미만' },
-      { code: 'MEDIUM', name: '중형견', description: '체중 10kg 이상 25kg 미만' },
-      { code: 'LARGE', name: '대형견', description: '체중 25kg 이상' },
+      { code: 'SMALL', name: '소형견', description: '10kg 미만' },
+      { code: 'MEDIUM', name: '중형견', description: '10kg 이상 25kg 미만' },
+      { code: 'LARGE', name: '대형견', description: '25kg 이상' },
     ],
     activityLevel: [
       {
         code: 'LOW',
         name: '낮음',
-        description: '짧은 산책을 선호하며 장시간 활동을 힘들어합니다.',
+        description: '짧은 산책을 선호하고 장시간 활동을 힘들어해요',
       },
-      { code: 'MEDIUM', name: '보통', description: '일반적인 산책과 관광 일정을 소화합니다.' },
-      { code: 'HIGH', name: '높음', description: '긴 산책과 활동적인 일정을 선호합니다.' },
+      { code: 'MEDIUM', name: '보통', description: '일반적인 산책과 관광 일정을 소화해요' },
+      { code: 'HIGH', name: '높음', description: '긴 산책과 활동적인 일정을 선호해요' },
     ],
     sociality: [
-      { code: 'LOW', name: '낮음', description: '다른 개나 낯선 사람을 불편해합니다.' },
-      { code: 'MEDIUM', name: '보통', description: '상황에 따라 적응합니다.' },
-      { code: 'HIGH', name: '높음', description: '다른 개나 사람과 잘 어울립니다.' },
+      { code: 'LOW', name: '낮음', description: '다른 개나 낯선 사람을 불편해해요' },
+      { code: 'MEDIUM', name: '보통', description: '상황에 따라 적응해요' },
+      { code: 'HIGH', name: '높음', description: '다른 개나 사람과 잘 어울려요' },
     ],
   },
 } as const

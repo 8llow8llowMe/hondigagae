@@ -24,19 +24,13 @@ import { VIEWPORTS } from './helpers/layout'
 const PLAN = '223456789012000001'
 
 /** 담기 목록(`card` inset)과 폭 가드가 없던 두 화면 — 지도 갈래(`main` inset)는 아래 주석 (#1299) */
-/**
- * `title` 은 **보이는** 제목의 선택자다.
- *
- * **`h1` 로 고정할 수 없다** (#556). 담기 목록은 제목이 카드 머리로 들어가며 보이는 쪽이
- * `h2` 가 되고 `h1` 은 `sr-only` 로 레일 앞에 남았다 — `sr-only` 는 1px 상자라 Playwright
- * 에게는 여전히 "보이는" 요소여서, `h1` 을 집으면 화면에 없는 것을 재게 된다.
- */
+/** `title` 은 보이는 제목의 선택자다. 세 화면 모두 h1 이 보이는 제목이다 */
 const SCREENS = [
   {
     name: 'add(list)',
     path: `/plans/${PLAN}/days/1/add?view=list`,
     label: messages.plan.addPlaceBack,
-    title: 'h2#plan-add-place-heading',
+    title: 'h1',
   },
   /*
     **담기 지도 갈래(`add`)는 여기서 재지 않는다** (#1299). e2e 에는 카카오 SDK 가 없어 #1289 부터 지도
@@ -96,12 +90,14 @@ async function open(
 
 for (const screen of SCREENS) {
   test.describe(`돌아가기 — 제목 줄 · ${screen.name} (#539)`, () => {
-    test('모바일에서 제목 왼쪽, 같은 줄에 선다', async ({ page }) => {
+    test('모바일에서 제목 위 뒤로가기 줄에 선다', async ({ page }) => {
       await open(page, screen.path, VIEWPORTS.mobile, screen.title)
       const { back, title } = await boxes(page, screen.label, screen.title)
 
-      expect(overlapsVertically(back, title)).toBe(true)
-      expect(back.x).toBeLessThan(title.x)
+      expect(overlapsVertically(back, title)).toBe(false)
+      expect(back.y).toBeLessThan(title.y)
+      // 44px 상자가 왼쪽 여백 안으로 물러나 화살표가 본문 글자와 같은 세로선에 선다
+      expect(back.x).toBeLessThanOrEqual(title.x)
     })
 
     /*
@@ -117,33 +113,8 @@ for (const screen of SCREENS) {
       expect(back.height).toBeGreaterThanOrEqual(44)
     })
 
-    /*
-      **아이콘이 제목 첫 줄에 맞아야 한다.** `add` 갈래는 제목 줄 오른쪽에 `ViewToggle` 이
-      있어(측정 당시 46px, #1125 이후 `sm` 36), 아이콘이 줄 전체 기준으로 정렬되면 제목보다 8px 아래로 내려간다
-      (검토 실측). 1px 여유는 `-my-2` 가 스케일 안에 머무느라 받은 값이다 — 딱 맞는 7px 은
-      arbitrary value 룰이 막는다.
-    */
-    test('모바일에서 아이콘 중심이 제목 첫 줄 중심에 선다', async ({ page }) => {
-      await open(page, screen.path, VIEWPORTS.mobile, screen.title)
-      const { back } = await boxes(page, screen.label, screen.title)
-
-      // 제목의 **첫 줄** 중심 — 두 줄이 되어도 첫 줄 기준이어야 한다
-      const firstLineCenter = await page
-        .locator(screen.title)
-        .first()
-        .evaluate((el) => {
-          const rect = el.getClientRects()[0]
-          return rect === undefined ? null : rect.top + rect.height / 2
-        })
-
-      expect(firstLineCenter).not.toBeNull()
-      expect(Math.abs(back.y + back.height / 2 - (firstLineCenter as number))).toBeLessThanOrEqual(
-        2,
-      )
-    })
-
     for (const size of ['tablet', 'desktop'] as const) {
-      /** **데스크톱은 지금 그대로다.** #539 가 바꾸기로 한 것은 모바일뿐이다. */
+      /** 넓은 화면은 제목 위의 글자 링크다 */
       test(`${size} 에서는 제목 위에 선다 — 텍스트 링크 그대로`, async ({ page }) => {
         await open(page, screen.path, VIEWPORTS[size], screen.title)
         const { back, title } = await boxes(page, screen.label, screen.title)

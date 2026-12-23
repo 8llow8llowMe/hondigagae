@@ -100,39 +100,6 @@ export const CONGESTION_SPECIMEN = {
 } as const
 
 /**
- * 곡선 시각 핸들이 읽는 24점 표 (#916, 명세 2026-09-25 §5). **계산식이 아니라 예시 값이다** —
- * 노면 추정식은 서버 것이라 FE 가 흉내 내지 않는다(선행 명세 §6-4 가 기온 슬라이더를 기각한
- * 이유). 곡선 path 와 같은 장면이라 두 가지를 지킨다: 추천 구간(06–08시)은 안전, 12시 봉우리는
- * 판정 카드의 노면 값(56.0)이다 — 테스트가 잠근다.
- */
-export const GOLDEN_CURVE_HOURLY = [
-  { temperature: 22, pavement: 21 },
-  { temperature: 22, pavement: 20 },
-  { temperature: 21, pavement: 20 },
-  { temperature: 21, pavement: 19 },
-  { temperature: 21, pavement: 19 },
-  { temperature: 22, pavement: 20 },
-  { temperature: 23, pavement: 22 },
-  { temperature: 24, pavement: 26 },
-  { temperature: 26, pavement: 32 },
-  { temperature: 27, pavement: 38 },
-  { temperature: 28, pavement: 44 },
-  { temperature: 29, pavement: 50 },
-  { temperature: 29, pavement: VERDICT_SPECIMEN.pavement },
-  { temperature: 29, pavement: 55 },
-  { temperature: 28, pavement: 52 },
-  { temperature: 27, pavement: 47 },
-  { temperature: 26, pavement: 41 },
-  { temperature: 25, pavement: 35 },
-  { temperature: 24, pavement: 30 },
-  { temperature: 24, pavement: 27 },
-  { temperature: 23, pavement: 25 },
-  { temperature: 23, pavement: 24 },
-  { temperature: 22, pavement: 23 },
-  { temperature: 22, pavement: 22 },
-] as const
-
-/**
  * 24점 표에 붙이는 등급 경계 (#916). **서버 기본값과 같다** — tour-service
  * `WalkSafetyEvaluator`(노면 42 이상 주의 · 52 이상 위험, `INSIGHT_PAVEMENT_*` 기본값). 예시가
  * 서버 어휘(`안전 · 주의 · 위험`)와 `MetricBadge` 를 그대로 쓰므로, 경계가 다르면 보는 사람이
@@ -143,55 +110,6 @@ export const HOURLY_GRADE_EDGES = {
   caution: 42,
   danger: VERDICT_SPECIMEN.pavementThreshold,
 } as const
-
-/**
- * `하루만 다시 짜기` 시연의 대체 세트 (#916) — 일자마다 하나. **같은 파일의 고정값이다.**
- * 서버를 부르지 않고, 예시 캡션(`planRegenerateNote`)이 그것을 밝힌다.
- */
-export const PLAN_ALT_SPECIMEN = [
-  [
-    { time: '09:30', title: '한담 해안 산책로', meta: '실외 · 소형·중형 동반 가능' },
-    { time: '12:00', title: '동반 가능 브런치', meta: '실내 · 10kg 이하' },
-    { time: '15:30', title: '실내 놀이터', meta: '실내 · 비 오는 날 대안' },
-  ],
-  [
-    { time: '10:30', title: '반려견 동반 카페', meta: '실내 · 비 예보' },
-    { time: '13:30', title: '동반 가능 식당', meta: '실내 · 전 크기' },
-    { time: '16:30', title: '숲길 짧은 산책', meta: '실외 · 비 그친 뒤' },
-  ],
-  [
-    { time: '08:00', title: '이호테우 해변 산책', meta: '실외 · 이른 시간' },
-    { time: '11:00', title: '반려견 동반 식당', meta: '실내 · 10kg 이하' },
-    { time: '13:30', title: '공항 근처 카페', meta: '실내 · 출발 전' },
-  ],
-] as const
-
-export const PLAN_SPECIMEN = [
-  {
-    day: '1일차',
-    items: [
-      { time: '09:00', title: '사계 해안 산책로', meta: '실외 · 소형·중형 동반 가능' },
-      { time: '12:30', title: '반려견 동반 식당', meta: '실내 · 10kg 이하' },
-      { time: '15:00', title: '애월 북카페', meta: '실내 · 비 오는 날 대안' },
-    ],
-  },
-  {
-    day: '2일차',
-    items: [
-      { time: '10:00', title: '실내 놀이터', meta: '실내 · 비 예보' },
-      { time: '13:00', title: '반려견 동반 카페', meta: '실내 · 전 크기' },
-      { time: '16:00', title: '동물병원 근처 산책로', meta: '실외 · 짧게' },
-    ],
-  },
-  {
-    day: '3일차',
-    items: [
-      { time: '08:30', title: '함덕 해변 산책', meta: '실외 · 이른 시간' },
-      { time: '11:30', title: '동반 가능 식당', meta: '실내 · 10kg 이하' },
-      { time: '14:00', title: '공항 근처 카페', meta: '실내 · 출발 전' },
-    ],
-  },
-] as const
 
 /**
  * 여행 적합도 카드의 예시 장소. **뷰에 리터럴로 남기지 않는다** — 예시 장소 이름은 전부
@@ -211,28 +129,6 @@ export const SUITABILITY_SPECIMEN = {
   congestion: '한산',
 } as const
 
-/** `rain` 은 강수 확률(%) — 실제 브리핑의 `maxPrecipitationProbability` 자리다 (#940) */
-export const WEATHER_SPECIMEN = [
-  { day: '1일차', icon: '☀️', temp: '27℃', rain: 10, rainy: false },
-  { day: '2일차', icon: '🌧️', temp: '23℃', rain: 80, rainy: true },
-  { day: '3일차', icon: '⛅', temp: '26℃', rain: 20, rainy: false },
-] as const
-
-/**
- * 비 오는 날 실내 대안 (#940) — 실제 응답 `AlternativePlaceItem` 의 모양(이름 · 거리 · 동반 형태 ·
- * 동반 크기)이다. 동반 형태는 `PetAllowanceType`, 크기는 `AllowedPetSize` 의 서버 `name` 그대로다.
- */
-export const INDOOR_SPECIMEN = [
-  { title: '애월 북카페', distance: '1.2km', allowance: '동반 가능', size: '소형견만 가능' },
-  {
-    title: '제주현대미술관',
-    distance: '2.3km',
-    allowance: '부분 동반 가능',
-    size: '소형견만 가능',
-  },
-  { title: '실내 놀이터', distance: '3.4km', allowance: '동반 가능', size: '전 견종 가능' },
-] as const
-
 /**
  * 긴급 예시 아래 "일정 안 진입 행" 의 일자 (#914). 위급 절 항목 3("여행 일정 안에서도 한 번에
  * 들어가요")이 가리킬 그림이다 — 문장은 `messages.about.specimen.emergencyEntry`.
@@ -240,8 +136,8 @@ export const INDOOR_SPECIMEN = [
 export const EMERGENCY_ENTRY_SPECIMEN = { day: '2일차' } as const
 
 export const EMERGENCY_ROWS_SPECIMEN = [
-  { name: '제주 24시 동물의료센터', status: '진료중', kind: '동물병원', distance: '1.8km' },
-  { name: '노형 동물약국', status: '영업중', kind: '동물약국', distance: '2.4km' },
+  { name: '제주 24시 동물의료센터', status: '진료 중', kind: '동물병원', distance: '1.8km' },
+  { name: '노형 동물약국', status: '영업 중', kind: '동물약국', distance: '2.4km' },
 ] as const
 
 /**
@@ -261,3 +157,18 @@ export const SCALE_SPECIMEN = {
   /** 타일마다 이어지는 출처 — `messages.footer.sources` 의 자리(0 TourAPI · 1 문화정보원 · 2 식약처 · 3 기상청 · 4 카카오맵) */
   sourceIndexes: { places: [0, 1, 2], emergency: [1], sources: [0, 1, 2, 3, 4] },
 } as const
+
+/**
+ * 14시부터 여덟 시간의 노면 온도 — 소개 화면의 막대 예시. 14시 값이 지금 상태 문장의 노면
+ * 온도와 같아야 한 장면으로 읽힌다 (`VERDICT_SPECIMEN.pavement`).
+ */
+export const DAY_BARS_SPECIMEN = [
+  { hour: 14, pavement: VERDICT_SPECIMEN.pavement },
+  { hour: 15, pavement: 57 },
+  { hour: 16, pavement: 54 },
+  { hour: 17, pavement: 52 },
+  { hour: 18, pavement: 34 },
+  { hour: 19, pavement: 29 },
+  { hour: 20, pavement: 27 },
+  { hour: 21, pavement: 25 },
+] as const

@@ -1,46 +1,36 @@
 import { Skeleton } from '@/components/skeleton'
-import { Canvas, Surface, SurfaceList, SurfaceStack } from '@/components/surface'
-import {
-  PET_SKELETON_COUNT,
-  PetListBaselineSkeleton,
-  PetRowSkeleton,
-} from '@/features/pet/pet-row-skeleton'
+import { Canvas, Surface, SurfaceStack } from '@/components/surface'
+import { MyAreaHead } from '@/features/member/my-area-head'
+import { PET_LIST_CLASS, PET_SKELETON_COUNT, PetRowSkeleton } from '@/features/pet/pet-row-skeleton'
 import { messages } from '@/lib/messages'
-import { INSET_CLASS } from '@/lib/ui/inset'
-import { cn } from '@/lib/utils/cn'
 
 /**
  * 최초 진입 로딩. 섹션 내부 재조회 로딩은 `PetListSection` 이 담당한다.
  *
- * **실화면과 같은 층으로 그린다** (`DESIGN.md §0`) — L0 바닥 위에 L1 카드 하나다.
- * 예전에는 흰 페이지에 `rounded-lg` 카드 두 장을 늘어놓아, 로딩이 끝나는 순간 바닥색과
- * 카드 경계가 동시에 생기며 화면이 한 번 뒤집혔다 (#439 · #462 와 같은 수정).
+ * **실화면과 같은 자리에 그린다** — 뒤로 가기와 제목은 응답 없이도 아는 값이라 그대로 두고
+ * 안내 한 줄과 목록만 골격이다.
  *
  * **`main` 이자 `h1` 이다** — `(main)/layout.tsx` 는 `div#main` 만 주므로 `main`
  * 랜드마크를 내는 것은 페이지뿐이다. 폴백이 떠 있는 동안 랜드마크가 0개가 되면 안 된다.
- *
- * 머리 스켈레톤은 실제 제목 크기를 따른다 — 모바일 `title-2`(26) / md `display`(36).
  */
 export default function PetsLoading() {
   return (
     <Canvas as="main" id="main-content">
-      <SurfaceStack className="mx-auto w-full max-w-screen-md">
+      <SurfaceStack className="content-container">
         <h1 className="sr-only">{messages.pet.listTitle}</h1>
 
-        <Surface>
-          <div className={cn('pt-5 pb-3', INSET_CLASS.card)}>
-            <Skeleton variant="text" className="h-6 w-32 md:h-9" />
-            <Skeleton variant="text" className="mt-1 h-5 w-64" />
-          </div>
+        <Surface aria-label={messages.pet.listTitle}>
+          <MyAreaHead
+            back={{ href: '/mypage', label: messages.pet.backToMyPage }}
+            title={messages.pet.listTitle}
+            description={<Skeleton variant="text" className="h-6 w-64" />}
+          />
 
-          {/* 기준 줄 자리까지 세운다 — 없으면 로드되는 순간 이 줄이 끼어들며 행이 내려앉는다 */}
-          <PetListBaselineSkeleton />
-
-          <SurfaceList aria-busy>
+          <ul className={`mt-3 md:mt-5 ${PET_LIST_CLASS}`} aria-busy>
             {Array.from({ length: PET_SKELETON_COUNT }, (_, index) => (
-              <PetRowSkeleton key={index} />
+              <PetRowSkeleton key={index} index={index} />
             ))}
-          </SurfaceList>
+          </ul>
         </Surface>
       </SurfaceStack>
     </Canvas>

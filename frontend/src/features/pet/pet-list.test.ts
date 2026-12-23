@@ -4,7 +4,9 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 
 import { PetListSection, type PetListSectionProps } from '@/features/pet/pet-list-section'
+import { PET_LIST_CLASS } from '@/features/pet/pet-row-skeleton'
 import { messages } from '@/lib/messages'
+import { INSET_CLASS } from '@/lib/ui/inset'
 import type { Pet } from '@/types/pet'
 
 function pet(overrides: Partial<Pet> = {}): Pet {
@@ -30,6 +32,11 @@ function pet(overrides: Partial<Pet> = {}): Pet {
     sociality: { code: 'HIGH', name: '높음', description: '다른 개나 사람과 잘 어울립니다.' },
     ...overrides,
   }
+}
+
+/** 행 `li` 의 class — 없으면 빈 문자열 */
+function rowClasses(markup: string): string[] {
+  return [...markup.matchAll(/<li(?: class="([^"]*)")?[^>]*>/g)].map(([, value]) => value ?? '')
 }
 
 function render(overrides: Partial<PetListSectionProps> = {}) {
@@ -104,23 +111,28 @@ describe('PetListSection', () => {
     expect(markup).not.toContain(messages.pet.labels.walkPreferred)
   })
 
-  it('true 인 성향만 배지로 렌더한다', () => {
+  it('true 인 성향만 문장으로 말한다', () => {
     const markup = render({
       pets: [pet({ heatSensitive: true, noiseSensitive: true })],
     })
 
-    expect(markup).toContain(messages.pet.labels.heatSensitive)
-    expect(markup).toContain(messages.pet.labels.noiseSensitive)
-    expect(markup).not.toContain(messages.pet.labels.coldSensitive)
+    expect(markup).toContain('더위와 소음에 민감해요')
+    expect(markup).not.toContain('추위')
     expect(markup).not.toContain(messages.pet.labels.walkPreferred)
   })
 
   it('enum metadata 의 name 을 그대로 렌더한다 — FE 매핑 테이블이 없다', () => {
-    const markup = render()
+    const markup = render({
+      pets: [
+        pet({
+          sizeType: { code: 'SMALL', name: '작은 아이', description: '' },
+          activityLevel: { code: 'HIGH', name: '아주 높음', description: '' },
+        }),
+      ],
+    })
 
-    expect(markup).toContain('소형견')
-    expect(markup).toContain('보통')
-    expect(markup).toContain('높음')
+    expect(markup).toContain('작은 아이')
+    expect(markup).toContain('활동량 아주 높음')
   })
 
   it('상한(5마리)이면 등록 버튼이 disabled 이고 이유가 함께 있다', () => {
@@ -157,7 +169,7 @@ describe('PetListSection', () => {
   it('건수를 상한과 함께 표시한다', () => {
     const markup = render({ totalCount: 2, pets: [pet()] })
 
-    expect(markup).toContain('2/5마리')
+    expect(markup).toContain('2마리 등록했어요. 5마리까지 등록할 수 있어요.')
   })
 })
 
@@ -180,20 +192,22 @@ describe('PetListSection — 3층 표면 (DESIGN.md §0, #464)', () => {
     expect(markup).not.toContain('<h1')
   })
 
-  it('행은 인셋만 갖는다 — 2a 의 last prop 이 마크업에서 사라졌다', () => {
-    /*
-      `not.toContain('border-b')` 로는 못 잡는다 — `border-border` 안에 그 문자열이 있다.
-      행의 class 만 뽑아 **인셋 말고는 아무것도 없다**를 단언한다.
-    */
-    const markup = render({ pets: [pet(), pet({ petId: '123456789012000002', name: '초코' })] })
-    const rowClasses = [...markup.matchAll(/<li class="([^"]*)"/g)].map(([, value]) => value)
+  it('첫 줄 위에는 선이 없다 — 두 열이 되면 둘째 행도 첫 줄이다', () => {
+    const markup = render({
+      pets: [pet(), pet({ petId: '2', name: '초코' }), pet({ petId: '3', name: '보리' })],
+      totalCount: 3,
+    })
 
-    expect(rowClasses).toEqual(['px-4 md:px-5', 'px-4 md:px-5'])
+    expect(rowClasses(markup)).toEqual([
+      '',
+      'border-border border-t md:border-t-0',
+      'border-border border-t',
+    ])
   })
 
-  it('네 상태가 모두 카드 인셋(16/20)에 선다', () => {
+  it('네 상태가 모두 같은 좌우 여백에 선다', () => {
     // 축이 갈리면 목록이 바뀌는 순간 왼쪽 선이 뛴다 (#451)
-    const CARD_INSET = 'px-4 md:px-5'
+    const CARD_INSET = INSET_CLASS.card
 
     expect(render({ loading: true })).toContain(CARD_INSET)
     expect(render({ errorStatus: 500 })).toContain(CARD_INSET)
@@ -207,7 +221,8 @@ describe('PetListSection — 3층 표면 (DESIGN.md §0, #464)', () => {
   it('스켈레톤도 같은 목록 규약을 쓴다 — 로딩이 끝날 때 선이 새로 생기지 않는다', () => {
     const markup = render({ loading: true })
 
-    expect(markup).toContain('[&amp;&gt;li+li]:border-t')
+    expect(markup).toContain(PET_LIST_CLASS)
+    expect(rowClasses(markup)).toEqual(rowClasses(render({ pets: [pet(), pet({ petId: '2' })] })))
     expect(markup).toContain('aria-busy="true"')
   })
 })
@@ -251,16 +266,21 @@ describe('PetListSection — 머리 안내 (#1430)', () => {
     })
 
     expect(markup).not.toContain(messages.pet.listDescription)
-    expect(markup).toContain(messages.pet.listDescriptionSome)
+    expect(markup).toContain('3마리 등록했어요')
   })
 
-  it('0건이면 등록을 권한다', () => {
-    expect(render({ pets: [], totalCount: 0 })).toContain(messages.pet.listDescription)
+  it('0건이면 등록을 한 번만 권한다', () => {
+    const markup = render({ pets: [], totalCount: 0 })
+
+    expect(markup).toContain(messages.pet.emptyDescription)
+    expect(markup).not.toContain(messages.pet.listDescription)
   })
 
   it('상한이면 더 등록하라고 말하지 않는다', () => {
     const pets = ['1', '2', '3', '4', '5'].map((petId) => pet({ petId }))
-    expect(render({ pets, totalCount: 5 })).toContain(messages.pet.listDescriptionFull)
+    expect(render({ pets, totalCount: 5 })).toContain(
+      '5마리 등록했어요. 반려견을 누르면 정보를 고칠 수 있어요.',
+    )
   })
 
   it('로딩 중에는 기본 문장이다 — 0 을 센 것으로 읽지 않는다', () => {
@@ -298,19 +318,18 @@ describe('PetRow — 체중 (#1430)', () => {
   it('체중이 있으면 행에 보인다', () => {
     const markup = render({ pets: [pet({ weightKg: 3.5 })] })
 
-    expect(markup).toContain(`${messages.pet.weightLabel} 3.5kg`)
+    expect(markup).toContain('3.5kg 소형견')
   })
 
   it('체중을 모르면 그리지 않는다 — 0kg 로 채우지 않는다', () => {
     const markup = render({ pets: [pet({ weightKg: null })] })
 
-    expect(markup).not.toContain(`${messages.pet.weightLabel} `)
+    expect(markup).not.toMatch(/\dkg/)
   })
 
   it('나이를 몰라도 체중은 보인다', () => {
     const markup = render({ pets: [pet({ age: null, birthYm: null, weightKg: 12 })] })
 
-    expect(markup).toContain(`${messages.pet.weightLabel} 12kg`)
-    expect(markup).not.toContain(`${messages.pet.labels.birthYm} `)
+    expect(markup).toContain('말티즈, 12kg 소형견')
   })
 })
