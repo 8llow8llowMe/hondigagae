@@ -53,7 +53,7 @@
 | 소셜 가입 동의 | `/(auth)/signup/social/[provider]`  | `GET /auth/{provider}/authorize`                                             | **구현 완료** — 동의 3종 + 들어온 제공자 버튼 하나 ([#707](https://github.com/8llow8llowMe/hondigagae/issues/707))      |
 | 내 정보        | `/mypage`                           | `GET`·`PATCH /members/me`, `POST`·`DELETE /members/me/profile-image`         | **구현 완료** · **3층 표면 — 카드 둘** ([#466](https://github.com/8llow8llowMe/hondigagae/issues/466))                  |
 | 비밀번호 관리  | `/mypage/password`                  | `POST`·`DELETE /members/me/password`, `POST /members/me/password/setup`      | **구현 완료** — 계정 상태 3종 분기 · **3층 표면** ([#466](https://github.com/8llow8llowMe/hondigagae/issues/466))       |
-| 서비스 소개    | `/about`                            | —(백엔드 호출 없음)                                                          | **구현 완료** — 공개 경로. 8절 소개 + 예시 1회 재생 ([#635](https://github.com/8llow8llowMe/hondigagae/issues/635))     |
+| 서비스 소개    | `/about`                            | —(백엔드 호출 없음)                                                          | **구현 완료** — 공개 경로. 스크롤로 흐르는 제주의 하루(2026-12-23 개편)                                                 |
 | 회원 탈퇴      | `/mypage` 위 확인 모달              | `POST /members/me/withdraw`                                                  | **구현 완료** — 라우트 ~~`/mypage/withdraw`~~ 를 모달로 ([#944](https://github.com/8llow8llowMe/hondigagae/issues/944)) |
 | 비밀번호 찾기  | `/(auth)/password/reset`            | `POST /auth/password/reset/send-code`, `/auth/password/reset`                | **구현 완료** — 한 라우트 2단계 + 완료 안내                                                                             |
 

@@ -78,12 +78,12 @@
   --brand-700: #245543;
 
   /*
-    소개 페이지 표면 (DESIGN.md §0-2, #635). 값은 --row-selected · --metric-high-100 과 같고
-    **이름만 이 축의 것**이다 — 브랜드 tint 로 읽혀 다른 화면이 가져다 쓰지 못하게 한다.
+    소개 페이지 표면 (DESIGN.md §0-2). --intro-tint 는 밤 장면의 모래색 바닥이다. 불 켜진 창의
+    따뜻한 빛이고 주의 등급(--metric-mid-*)이 아니다 — 다른 화면이 가져다 쓰지 않는다.
     --brand-50/100 은 §2-7 폐기 토큰이라 되살리지 않는다.
   */
   --intro-band: #f3f5f5;
-  --intro-tint: #eaf2ee;
+  --intro-tint: #f7ecdb;
 
   --link: #15191b;
   --link-hover: #2f6b54;
