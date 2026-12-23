@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { describePet, petAgeText, petWeightText } from '@/lib/pet/describe'
+import {
+  describePet,
+  petAgeText,
+  petSummaryText,
+  petTraitSentence,
+  petWeightText,
+} from '@/lib/pet/describe'
 import type { Pet } from '@/types/pet'
 
 const pet: Pet = {
@@ -68,5 +74,48 @@ describe('petWeightText — 체중 한 조각 (#1430)', () => {
 
   it('모르면 null 이다 — 0kg 로 그리지 않는다', () => {
     expect(petWeightText(null)).toBeNull()
+  })
+})
+
+describe('petSummaryText — 목록 행의 둘째 줄', () => {
+  it('아는 값만 쉼표로 잇고 체중과 크기는 한 덩어리로 쓴다', () => {
+    expect(petSummaryText({ ...pet, weightKg: 3.5 })).toBe('말티즈, 9살, 3.5kg 소형견')
+  })
+
+  it('활동량은 보통이 아닐 때만 말하고 사회성은 수정 화면에 맡긴다', () => {
+    const summary = petSummaryText({
+      ...pet,
+      activityLevel: { code: 'HIGH', name: '높음', description: '' },
+    })
+
+    expect(summary).toContain('활동량 높음')
+    expect(summary).not.toContain('사회성')
+  })
+
+  it('품종 · 나이 · 체중을 모르면 그 자리를 비우지 않고 뺀다', () => {
+    expect(petSummaryText({ ...pet, breed: '', age: null })).toBe('소형견')
+    expect(petSummaryText({ ...pet, breed: null, age: null })).not.toContain('kg')
+  })
+})
+
+describe('petTraitSentence — 성향을 한 문장으로', () => {
+  it('민감도와 산책을 이어 쓴다', () => {
+    expect(
+      petTraitSentence({ ...pet, heatSensitive: true, noiseSensitive: true, walkPreferred: true }),
+    ).toBe('더위와 소음에 민감하고 산책을 좋아해요')
+    expect(petTraitSentence({ ...pet, coldSensitive: true, walkPreferred: true })).toBe(
+      '추위에 민감하고 산책을 좋아해요',
+    )
+  })
+
+  it('셋 다 민감하면 앞의 둘은 쉼표로 잇는다', () => {
+    expect(
+      petTraitSentence({ ...pet, heatSensitive: true, coldSensitive: true, noiseSensitive: true }),
+    ).toBe('더위, 추위와 소음에 민감해요')
+  })
+
+  it('산책만 좋아하면 그것만 말하고 해당이 없으면 null 이다', () => {
+    expect(petTraitSentence({ ...pet, walkPreferred: true })).toBe('산책을 좋아해요')
+    expect(petTraitSentence(pet)).toBeNull()
   })
 })

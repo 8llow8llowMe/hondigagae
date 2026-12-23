@@ -33,7 +33,7 @@ test.describe('404 탭 제목 (#676)', () => {
     await expect(page).toHaveTitle(`${messages.plan.detailNotFoundTitle} · 혼디가개`)
   })
 
-  test('반려견 상세 404 — 존재하지 않는 반려견이에요 · 혼디가개', async ({ page }) => {
+  test('반려견 상세 404 — 찾을 수 없는 반려견이에요 · 혼디가개', async ({ page }) => {
     await page.goto('/pets/999999')
 
     await expect(page).toHaveTitle(`${messages.pet.notFoundTitle} · 혼디가개`)

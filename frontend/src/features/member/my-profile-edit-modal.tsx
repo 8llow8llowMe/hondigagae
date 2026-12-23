@@ -132,10 +132,10 @@ export function MyProfileEditModal({
       initialFocusRef={nicknameRef}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="secondary" size="lg" onClick={onClose}>
             {messages.member.cancel}
           </Button>
-          <Button loading={isSubmitting} onClick={() => void submit()}>
+          <Button size="lg" loading={isSubmitting} onClick={() => void submit()}>
             {messages.member.save}
           </Button>
         </>

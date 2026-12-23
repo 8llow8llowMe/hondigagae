@@ -48,14 +48,16 @@ export function PasswordFormFields({
   return (
     <form
       noValidate
-      className="flex flex-col gap-4"
+      className="flex flex-col gap-6"
       onSubmit={(event) => {
         event.preventDefault()
         onSubmit()
       }}
     >
       {mode === 'setup' && (
-        <p className="text-body-2 text-fg-muted">{messages.member.passwordSetupDescription}</p>
+        <p className="text-body-1 text-fg-muted break-keep">
+          {messages.member.passwordSetupDescription}
+        </p>
       )}
 
       <FormAlert message={errors.form} />
@@ -101,7 +103,7 @@ export function PasswordFormFields({
         />
       </Field>
 
-      <Button type="submit" size="lg" loading={submitting} className="mt-2">
+      <Button type="submit" size="lg" loading={submitting} className="mt-1 w-full">
         {mode === 'change'
           ? messages.member.passwordChangeSubmit
           : messages.member.passwordSetupSubmit}

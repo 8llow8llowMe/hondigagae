@@ -27,7 +27,7 @@ describe('petDeleteCompanionLines', () => {
         soleCompanionPlanCount: 0,
         completedPlanCount: 0,
       }),
-    ).toEqual(['이 아이가 동행하는 일정 2개에서 빠져요.'])
+    ).toEqual(['함께 가는 일정 2개에서 빠져요.'])
   })
 
   it('그중 이 아이만 동행하는 일정은 남는다고 따로 말한다', () => {
@@ -38,10 +38,7 @@ describe('petDeleteCompanionLines', () => {
         soleCompanionPlanCount: 1,
         completedPlanCount: 0,
       }),
-    ).toEqual([
-      '이 아이가 동행하는 일정 3개에서 빠져요.',
-      '그중 1개는 동행 반려견이 없는 일정으로 남아요.',
-    ])
+    ).toEqual(['함께 가는 일정 3개에서 빠져요.', '그중 1개는 동행 반려견이 없는 일정으로 남아요.'])
   })
 
   /*
@@ -57,7 +54,7 @@ describe('petDeleteCompanionLines', () => {
         completedPlanCount: 0,
       }),
     ).toEqual([
-      '이 아이가 동행하는 일정 2개에서 빠져요.',
+      '함께 가는 일정 2개에서 빠져요.',
       '일정은 지워지지 않고 동행 반려견이 없는 일정으로 남아요.',
     ])
   })
@@ -70,14 +67,14 @@ describe('petDeleteCompanionLines', () => {
         soleCompanionPlanCount: 0,
         completedPlanCount: 3,
       }),
-    ).toEqual(['다녀온 일정 3개의 기록은 그대로 남아요.'])
+    ).toEqual(['다녀온 일정 3개의 기록은 그대로예요.'])
   })
 
   it('세 문장이 이 순서로 선다 — 바뀌는 것 먼저, 그대로인 것 나중', () => {
     expect(petDeleteCompanionLines(petCompanionSummary)).toEqual([
-      '이 아이가 동행하는 일정 2개에서 빠져요.',
+      '함께 가는 일정 2개에서 빠져요.',
       '그중 1개는 동행 반려견이 없는 일정으로 남아요.',
-      '다녀온 일정 3개의 기록은 그대로 남아요.',
+      '다녀온 일정 3개의 기록은 그대로예요.',
     ])
   })
 

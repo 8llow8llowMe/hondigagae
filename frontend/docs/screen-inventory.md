@@ -1,5 +1,9 @@
 # Frontend Screen Inventory
 
+> **화면 모양은 2026-12-23 전면 개편을 따른다.** 아래 본문의 API · 상태 · 결정 기록은 그대로 유효하다.
+> `3층 표면` · `카드 하나` · `좌측 레일` · `지도 아일랜드` 처럼 배치를 말하는 문장은 개편 전 모양이다.
+> 지금의 바닥 · 칸 · 여백은 `../DESIGN.md` §0 · §7 이 정본이다. `docs/features/**` 의 세부명세도 같은 기준으로 읽는다.
+
 > 화면별 담당 API, 상태, 착수 가능 여부. **백엔드 구현 상태와 동기화한다.**
 > 근거: `backend/docs/service-inventory.md` (백엔드 구현 현황), 루트 `README.md` (AI 기능 선정 상태)
 > 최종 확인: 2026-09-10 (dev 게이트웨이 OpenAPI 재수집 · **operation 57개** 전수 대조 — #409).
@@ -99,8 +103,8 @@
 | 화면                        | 경로                   | API                                                                                                     | 상태                                                                                      |
 | --------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | 장소 목록                   | `/places`              | `GET /places` (지역·타입·반려견 동반 필터, `SliceResponse` 커서)                                        | 구현                                                                                      |
-| 지도 아일랜드 헤더          | `/places?view=map` 내  | **없음** — 셸 헤더의 모양 · 자리만 바뀐다                                                               | 구현 (#1287)                                                                              |
-| 지도 아일랜드 알약 정리     | `/places?view=map` 내  | **없음** — 알약 내용 · 우측 조작 카드 · 미리보기 머리만 바뀐다                                          | 구현 (#1300)                                                                              |
+| 지도 아일랜드 헤더          | `/places?view=map` 내  | **없음** — 셸 헤더의 모양 · 자리만 바뀐다                                                               | 걷음 (2026-12-23)                                                                         |
+| 지도 아일랜드 알약 정리     | `/places?view=map` 내  | **없음** — 알약 내용 · 우측 조작 카드 · 미리보기 머리만 바뀐다                                          | 걷음 (2026-12-23)                                                                         |
 | 장소 상세                   | `/places/[placeId]`    | `GET /places/{placeId}` + `GET /places/{placeId}/suitability` (intro/petInfo/images 결합, **nullable**) | 구현 — 영업 상태 포함 (#294)                                                              |
 | 장소 상세 하단 바           | `/places/[placeId]` 내 | `GET`·`POST`·`DELETE /favorites/places` + `POST /plans` + `PUT /plans/{planId}/days/{day}/items`        | 구현 — 저장 + 일정에 담기 ([#118](https://github.com/8llow8llowMe/hondigagae/issues/118)) |
 | 지도 뷰                     | `/places?view=map`     | 목록 캐시 재사용 + `GET /places/nearby`(지도 이동 시) + 카카오 지도 SDK                                 | **구현** ([#14](https://github.com/8llow8llowMe/hondigagae/issues/14))                    |

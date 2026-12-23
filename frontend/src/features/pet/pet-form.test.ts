@@ -47,8 +47,8 @@ describe('PetFormFields — 구성', () => {
   it('라디오 선택지의 description 을 노출한다 — 선택의 근거다', () => {
     const markup = render()
 
-    expect(markup).toContain('체중 10kg 미만')
-    expect(markup).toContain('일반적인 산책과 관광 일정을 소화합니다.')
+    expect(markup).toContain('10kg 미만')
+    expect(markup).toContain('일반적인 산책과 관광 일정을 소화해요')
   })
 
   /*
@@ -94,8 +94,8 @@ describe('PetFormFields — 구성', () => {
 
     expect(markup).toContain('>체중</label>')
     expect(markup).not.toContain('체중 (kg)')
-    expect(markup).toContain('placeholder="3.5"')
-    expect(markup).not.toContain('placeholder="3.5kg"')
+    expect(markup).toContain('placeholder="0.0"')
+    expect(markup).not.toContain('placeholder="0.0kg"')
     expect(markup).toContain(`>${messages.pet.weightUnit}</span>`)
   })
 
@@ -321,25 +321,26 @@ describe('PetFormFields — 폼 전체 실패는 한 자리에 하나만 (#1101)
 })
 
 describe('PetFormFields — 3칸 선택 카드와 하단 바 (#538)', () => {
-  /* 셋 다 3지선다다. 한 줄에 서야 필수 넷이 한 화면 안으로 들어온다 */
-  it('크기 · 활동량 · 사회성이 3칸 그리드다', () => {
-    expect(render().match(/grid-cols-3/g)).toHaveLength(3)
+  /*
+    크기만 한 줄에 셋이다 — 설명이 짧다. 활동량 · 사회성은 설명이 한 문장이라 세 칸으로 나누면
+    세 줄로 꺾인다. 세로로 쌓는다.
+  */
+  it('크기만 3칸 그리드다', () => {
+    expect(render().match(/grid-cols-3/g)).toHaveLength(1)
   })
 
   /*
     **`sticky` 라 자리를 스스로 차지한다** — 본문 끝에 바 높이만큼 여백을 따로 두지 않아도
     마지막 줄이 가려지지 않는다 (`fixed` 였다면 필요했다).
 
-    **오프셋이 폭마다 갈린다** — 비켜야 할 모바일 탭바가 `md:hidden` 이라 768 부터 사라진다.
-    `bottom-16` 만 두면 그 폭에서 바가 바닥에서 64px 떠 아래로 본문이 비친다.
+    이 화면에는 탭바가 없어 바닥에 바로 붙는다. `bottom-16` 이 남으면 바가 64px 떠서 본문이 비친다.
   */
-  it('제출 버튼이 탭바를 비켜 선 sticky 바 안에 있다', () => {
+  it('제출 버튼이 바닥에 붙은 sticky 바 안에 있다', () => {
     const markup = render()
-    const bar = markup.slice(markup.lastIndexOf('<div class='))
+    const bar = markup.slice(markup.lastIndexOf('sticky'))
 
-    expect(bar).toContain('sticky')
-    expect(bar).toContain('bottom-16')
-    expect(bar).toContain('md:bottom-0')
+    expect(bar).toContain('bottom-0')
+    expect(bar).not.toContain('bottom-16')
     expect(bar).toContain('type="submit"')
     expect(bar).toContain(messages.pet.register)
   })
@@ -611,6 +612,6 @@ describe('PetFormFields — 라디오 접근 이름 (#1430)', () => {
     const markup = render()
 
     expect(markup).toContain('aria-describedby="sizeType-SMALL-description"')
-    expect(markup).toMatch(/id="sizeType-SMALL-description"[^>]*>체중 10kg 미만</)
+    expect(markup).toMatch(/id="sizeType-SMALL-description"[^>]*>10kg 미만</)
   })
 })

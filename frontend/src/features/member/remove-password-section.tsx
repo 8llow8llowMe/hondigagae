@@ -16,8 +16,8 @@ import { cn } from '@/lib/utils/cn'
  * 소셜 전용으로 전환 — 비밀번호 제거. **`linked` 상태에서만 그린다.**
  *
  * **되돌릴 수 있다** (다시 최초 설정하면 된다). 그래도 확인을 받는 이유는, 되돌리는
- * 경로를 아는 사람만 되돌릴 수 있고 그 사이에는 이메일로 로그인할 수 없어서다 —
- * 확인 문구가 "다시 설정하면 되돌릴 수 있어요" 를 함께 말한다 (공통명세 S2).
+ * 경로를 아는 사람만 되돌릴 수 있고 그 사이에는 이메일로 로그인할 수 없어서다.
+ * 되돌리는 방법은 이 구획의 안내가, 확인창은 앞으로 어떻게 되는지를 말한다 (공통명세 S2).
  *
  * 성공하면 **서버가 refresh 쿠키를 지운다.** 재로그인이 필요하다.
  */
@@ -62,11 +62,13 @@ export function RemovePasswordSection({ providerLabel }: { providerLabel: string
       카드 테두리 1px 만큼 남는 어긋남은 그대로 둔다 — `my-page-sections.tsx` 의 액션
       블록 주석에 실측이 있다.
     */
-    <section className={cn('flex flex-col gap-3 pt-2', INSET_CLASS.card)}>
-      <h2 className="text-body-1 text-fg font-semibold">
+    <section className={cn('mt-14 flex flex-col gap-3', INSET_CLASS.card)}>
+      <h2 className="text-title-2 md:text-title-1 text-fg font-bold break-keep">
         {messages.member.removePasswordTitle(providerLabel)}
       </h2>
-      <p className="text-body-2 text-fg-muted">{messages.member.removePasswordDescription}</p>
+      <p className="text-body-1 text-fg-muted break-keep">
+        {messages.member.removePasswordDescription}
+      </p>
 
       <FormAlert message={error} />
 
@@ -83,8 +85,9 @@ export function RemovePasswordSection({ providerLabel }: { providerLabel: string
         onClose={() => setOpen(false)}
         onConfirm={() => void handleConfirm()}
         title={messages.member.removePasswordConfirmTitle}
-        description={messages.member.removePasswordDescription}
-        confirmLabel={messages.member.removePasswordSubmit}
+        description={messages.member.removePasswordConfirmDescription}
+        confirmLabel={messages.member.removePasswordConfirmSubmit}
+        destructive
         confirmLoading={submitting}
       />
     </section>
