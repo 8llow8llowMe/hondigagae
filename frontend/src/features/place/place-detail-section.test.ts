@@ -826,3 +826,29 @@ describe('PlaceDetailSection — 표면', () => {
     expect(render({ loading: true, place: null })).toContain(columns)
   })
 })
+
+describe('PlaceDetailSection — 반려견은 야외만 되는 곳 (#1513)', () => {
+  it('위치 줄과 동반 절이 같은 근거로 말한다', () => {
+    const markup = render({
+      place: {
+        ...placeDetail,
+        indoor: false,
+        petInfo: null,
+        petRestriction: '야외만 반려동물 동반 가능',
+      },
+    })
+
+    expect(markup).toContain(`${placeDetail.contentType.name}, ${messages.place.petOutdoorOnly}`)
+    expect(markup).toContain('야외만 반려동물 동반 가능')
+    expect(markup).not.toContain(`${placeDetail.contentType.name}, ${messages.place.rowOutdoor}`)
+  })
+
+  it('원래 야외인 곳은 제한사항이 null 이든 필드가 없든 마크업이 같다', () => {
+    const outdoor = { ...placeDetail, indoor: false }
+
+    expect(render({ place: { ...outdoor, petRestriction: null } })).toBe(render({ place: outdoor }))
+    expect(render({ place: outdoor })).toContain(
+      `${placeDetail.contentType.name}, ${messages.place.rowOutdoor}`,
+    )
+  })
+})

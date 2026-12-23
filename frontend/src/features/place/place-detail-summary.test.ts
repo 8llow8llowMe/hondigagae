@@ -111,6 +111,28 @@ describe('머리의 사실 세 줄', () => {
     expect(fact.title).toContain(messages.place.rowIndoorUnknown)
     expect(fact.note).toBeNull()
   })
+
+  it('제한사항이 야외만이면 시설이 야외라고 하지 않는다 (#1513)', () => {
+    const fact = locationFact({
+      ...placeDetail,
+      indoor: false,
+      petRestriction: '야외만 반려동물 동반 가능',
+    })
+
+    expect(fact.note).toBe(`${placeDetail.contentType.name}, ${messages.place.petOutdoorOnly}`)
+  })
+
+  // 해변 · 오름처럼 원래 야외인 곳이다. 필드가 없는 응답도 같은 말을 해야 한다
+  it.each([
+    ['null', { petRestriction: null }],
+    ['필드 없음', {}],
+    ['다른 제한', { petRestriction: '목줄, 배변봉투' }],
+  ])('제한사항이 야외만이 아니면(%s) 야외 그대로다', (_, restriction) => {
+    expect(placeDetail).not.toHaveProperty('petRestriction')
+    const fact = locationFact({ ...placeDetail, indoor: false, ...restriction })
+
+    expect(fact.note).toBe(`${placeDetail.contentType.name}, ${messages.place.rowOutdoor}`)
+  })
 })
 
 describe('canPark', () => {

@@ -2,6 +2,7 @@ import { MetricBadge } from '@/components/metric'
 import { PlacePageNote } from '@/features/place/place-page-frame'
 import { Disclosure } from '@/features/place/place-section-parts'
 import { messages } from '@/lib/messages'
+import { isOutdoorOnlyForPet } from '@/lib/place/indoor'
 import { petSizeVerdict } from '@/lib/place/pet-size'
 import { toPlainText } from '@/lib/place/text'
 import { withParenthesizedParticle, withTopicParticle } from '@/lib/text/korean'
@@ -27,6 +28,7 @@ export function PlacePetInfoSection({
   petInfo,
   allowance,
   sourceText,
+  restriction = null,
   petName,
   petSizeCode,
   petSizeName,
@@ -40,6 +42,8 @@ export function PlacePetInfoSection({
   allowance: EnumMetadata | null
   /** intro.chkPet — DTO 주석이 "판단은 petInfo 우선" 이라 참고 값으로만 둔다 */
   sourceText: string | null
+  /** 제한사항 원문. **'야외만' 인 곳에서만 보여 준다** — 위치 줄의 `반려견은 야외만` 의 근거다 (#1513) */
+  restriction?: string | null
   /** 선택된 반려견. null 이면 대입할 기준이 없어 그 줄을 렌더하지 않는다 */
   petName: string | null
   /** 판정용 code (`SMALL`/`MEDIUM`/`LARGE`) */
@@ -47,9 +51,10 @@ export function PlacePetInfoSection({
   /** 문장에 넣을 서버 `name`. FE 가 크기 한국어를 만들지 않는다 */
   petSizeName: string | null
 }) {
-  if (petInfo === null) return <EmptyPetInfo allowance={allowance} />
+  const outdoorOnly = isOutdoorOnlyForPet(restriction) ? restriction : null
+  if (petInfo === null) return <EmptyPetInfo allowance={allowance} restriction={outdoorOnly} />
 
-  const lines = petInfoLines(petInfo, sourceText)
+  const lines = petInfoLines(petInfo, sourceText, outdoorOnly)
   const verdict = sizeVerdictLine(petInfo, petName, petSizeCode, petSizeName)
 
   return (
@@ -114,9 +119,30 @@ function PetInfoList({ lines }: { lines: { label: string; value: string }[] }) {
  * 한다.** 명세는 모름을 확신처럼 말하지 말라고 했는데, 확신을 모름처럼 말하는 것도
  * 같은 크기의 거짓이다. 그래서 그 갈래에서는 **서버 문장을 그대로** 쓰고 없는 것이
  * 세부 조건임을 밝힌다 (FE 가 code 별 한국어를 만들지 않는다).
+ *
+ * 제한사항 원문이 있으면 "세부 조건은 등록되지 않았어요" 가 거짓이 된다. 그때는 원문과 현장 확인
+ * 문구를 둔다 (#1513).
  */
-function EmptyPetInfo({ allowance }: { allowance: EnumMetadata | null }) {
+function EmptyPetInfo({
+  allowance,
+  restriction,
+}: {
+  allowance: EnumMetadata | null
+  restriction: string | null
+}) {
   const registered = allowance !== null && allowance.code !== 'UNKNOWN'
+  const stated = toPlainText(restriction)
+
+  if (stated !== null) {
+    return (
+      <div className="flex flex-col">
+        <PetInfoList lines={[{ label: messages.place.detailPetRestriction, value: stated }]} />
+        <div className="pt-4">
+          <PlacePageNote>{messages.place.detailPetInfoDisclaimer}</PlacePageNote>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="flex flex-col items-start gap-2">
@@ -147,6 +173,7 @@ function EmptyPetInfo({ allowance }: { allowance: EnumMetadata | null }) {
 export function petInfoLines(
   petInfo: PlacePetInfo,
   sourceText: string | null,
+  restriction: string | null = null,
 ): { label: string; value: string }[] {
   const candidates: { label: string; value: string | null }[] = [
     /*
@@ -173,6 +200,7 @@ export function petInfoLines(
       label: messages.place.detailPetLeash,
       value: petInfo.leashRequired ? messages.place.detailPetLeashRequired : null,
     },
+    { label: messages.place.detailPetRestriction, value: restriction },
     { label: messages.place.detailPetType, value: petInfo.acmpyTypeCd },
     { label: messages.place.detailPetAnimal, value: petInfo.acmpyPsblCpam },
     { label: messages.place.detailPetNeed, value: petInfo.acmpyNeedMtr },
