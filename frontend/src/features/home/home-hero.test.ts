@@ -117,7 +117,7 @@ describe('HomeHero — 사진 · 하루 띠 · 강아지', () => {
     const markup = render()
 
     expect(markup).toMatch(/<img alt=""/)
-    expect(markup).toContain(messages.home.photoCredit.replace('{name}', '제주카약올레'))
+    expect(markup).toContain(messages.home.photoCredit.replace('{name}', '광치기해변'))
     expect(markup.indexOf('</h1>')).toBeLessThan(markup.indexOf('object-cover'))
   })
 
