@@ -15,7 +15,11 @@ import {
   type PlaceDetailActions,
 } from '@/features/place/place-detail-action-bar'
 import { PlaceDetailHead, telHref } from '@/features/place/place-detail-head'
-import { PlaceHeroPhoto, PlacePhotoPair } from '@/features/place/place-detail-photos'
+import {
+  PlaceHeroPhoto,
+  PlacePhotoPair,
+  viewablePhotoCount,
+} from '@/features/place/place-detail-photos'
 import { PlaceDetailSkeleton } from '@/features/place/place-detail-skeleton'
 import { placeDayLabel } from '@/features/place/place-detail-summary'
 import { PlaceListButton } from '@/features/place/place-list-button'
@@ -168,6 +172,7 @@ export function PlaceDetailSection({
   const copyright = copyrightLabel(place.cpyrhtDivCd)
   const sourceLine = infoSourceLine(place, copyright)
   const images = galleryImages(place.images, place.firstImage, place.cpyrhtDivCd)
+  const photoCount = viewablePhotoCount(images)
   const trip = suitability.trip === true || (walkSafety.tripDate ?? null) !== null
   // 여행일을 보고 있을 때 오늘의 시간대를 섞지 않는다
   const hours = trip ? [] : hourly
@@ -199,6 +204,12 @@ export function PlaceDetailSection({
           ) : (
             banded && <DayLineSkeleton />
           )}
+          {/* 두 장부터는 아래 사진 구획이 출처를 적는다 */}
+          {photoCount === 1 && (
+            <p className="text-body-2 text-fg-muted px-6 pt-2 md:px-10 lg:px-0">
+              {messages.place.photoSource}
+            </p>
+          )}
         </div>
 
         <div className="min-w-0 pt-6 md:px-10 lg:px-0 lg:pt-0">
@@ -219,7 +230,7 @@ export function PlaceDetailSection({
         </div>
 
         <div className="min-w-0 md:px-10 lg:px-0">
-          {(overview !== null || images.length > 0) && (
+          {(overview !== null || photoCount > 1) && (
             <PlacePageSection
               title={
                 overview === null
