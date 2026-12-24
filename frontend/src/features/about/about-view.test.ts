@@ -158,10 +158,12 @@ describe('AboutView — 값', () => {
   })
 
   it('사진마다 출처가 붙는다 — 공공누리 제1유형의 조건이다', () => {
-    for (const name of ['협재해수욕장', '사계해변', '보롬왓', '비밀의 숲']) {
+    for (const name of ['사계해변', '닭머르해안길', '보롬왓', '비밀의 숲']) {
       expect(markup).toContain(`사진 ${name}, 한국관광공사`)
     }
     expect(section('about-places-heading')).toContain(messages.about.places.note)
+    // 폭 940 파일은 큰 화면에서 흐리다
+    expect(markup).not.toContain('_image2_1')
     // 변경 금지(제3유형) 사진을 잘라 쓰지 않는다
     expect(markup).not.toContain('2740633')
   })

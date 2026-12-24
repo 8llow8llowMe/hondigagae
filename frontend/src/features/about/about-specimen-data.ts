@@ -6,7 +6,8 @@
  * 그 장면에 예시라고 적는다.
  *
  * **사진은 공공누리 제1유형만 쓴다** (`cpyrhtDivCd: Type1`). 이 화면은 사진을 잘라 쓰므로 변경을
- * 금지하는 제3유형은 넣지 않는다. 원본 폭이 940 이라 큰 화면에서는 조금 부드럽게 보인다.
+ * 금지하는 제3유형은 넣지 않는다. API 는 폭 940(`_image2_1`)을 주지만 같은 사진의 폭
+ * 1620(`_image1_1`)이 같은 서버에 있어 그것을 쓴다. 없는 사진도 있으니 바꿀 때 열어 본다.
  */
 
 const PHOTO_BASE = 'https://tong.visitkorea.or.kr/cms/'
@@ -24,13 +25,13 @@ const photo = (path: string, credit: string, position = '50% 50%'): AboutPhoto =
   position,
 })
 
-export const HERO_PHOTO = photo('resource/66/3096066_image2_1.jpg', '협재해수욕장', '50% 62%')
-export const MORNING_PHOTO = photo('resource/36/3421436_image2_1.jpg', '사계해변', '50% 60%')
-export const PARK_PHOTO = photo('resource/63/4112763_image2_1.jpg', '보롬왓', '50% 58%')
+export const HERO_PHOTO = photo('resource/36/3421436_image1_1.jpg', '사계해변', '50% 70%')
+export const MORNING_PHOTO = photo('resource/15/4120315_image1_1.jpg', '닭머르해안길', '50% 58%')
+export const PARK_PHOTO = photo('resource/63/4112763_image1_1.jpg', '보롬왓', '50% 58%')
 /** 비 오는 날 우산을 쓰고 걷는 사진. 일정에서 빠지는 야외 장소(`RAIN_SWAP.from`)와 같은 곳이다 */
-export const RAIN_PHOTO = photo('resource/15/4105415_image2_1.jpg', '비밀의 숲', '50% 80%')
+export const RAIN_PHOTO = photo('resource/15/4105415_image1_1.jpg', '비밀의 숲', '50% 80%')
 /** 억새밭의 기념사진 액자. 강아지 자리가 이 그림의 좌표(940×626)에 맞춰져 있다 */
-export const FRAME_PHOTO = photo('resource/86/3549886_image2_1.jpg', '제주올레 10-1코스 가파도')
+export const FRAME_PHOTO = photo('resource/86/3549886_image1_1.jpg', '제주올레 10-1코스 가파도')
 
 /** 장면 넷의 시각(시). 큰 시계가 이 값 사이를 흐른다 */
 export const SCENE_HOURS = [7, 10, 14, 23] as const
@@ -76,31 +77,31 @@ export const RAIL_PLACES = [
     name: '새별오름',
     area: '제주시 애월읍',
     pets: '전 견종 동반 가능',
-    photo: photo('resource_photo/62/4062962_image2_1.jpg', '새별오름'),
+    photo: photo('resource_photo/62/4062962_image1_1.jpg', '새별오름'),
   },
   {
     name: '쇠소깍',
     area: '서귀포시 하효동',
     pets: '전 견종, 일부 구역 동반 가능',
-    photo: photo('resource/02/3536102_image2_1.jpg', '쇠소깍'),
+    photo: photo('resource/02/3536102_image1_1.jpg', '쇠소깍'),
   },
   {
     name: '카멜리아힐',
     area: '서귀포시 안덕면',
     pets: '8kg 이하 동반 가능',
-    photo: photo('resource/78/4064278_image2_1.jpg', '카멜리아힐'),
+    photo: photo('resource/78/4064278_image1_1.jpg', '카멜리아힐'),
   },
   {
     name: '광치기해변',
     area: '서귀포시 성산읍',
     pets: '전 견종 동반 가능',
-    photo: photo('resource/00/4098400_image2_1.JPG', '광치기해변', '62% 50%'),
+    photo: photo('resource/00/4098400_image1_1.JPG', '광치기해변', '62% 50%'),
   },
   {
     name: '휴애리자연생활공원',
     area: '서귀포시 남원읍',
     pets: '7kg 이하, 일부 구역 동반 가능',
-    photo: photo('resource/91/4066991_image2_1.jpg', '휴애리자연생활공원'),
+    photo: photo('resource/91/4066991_image1_1.jpg', '휴애리자연생활공원'),
   },
 ] as const
 

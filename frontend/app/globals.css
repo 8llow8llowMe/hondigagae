@@ -1435,7 +1435,7 @@ body:has(.map-canvas-height) .site-footer {
   position: absolute;
   inset-block-end: 25.5%;
   inset-inline-start: 46%;
-  height: 33%;
+  height: 25%;
   transform: translateX(-50%);
 }
 
@@ -1515,7 +1515,11 @@ body:has(.map-canvas-height) .site-footer {
     height: 380px;
   }
 
+  /* 화면 끝까지 늘리지 않는다 — 넓은 화면에서 사진이 흐려지고 강아지가 커진다 */
   .about-shot {
+    width: min(calc(100% - 80px), 1120px);
+    margin-inline: auto;
+    border-radius: 20px;
     aspect-ratio: 2 / 1;
   }
 
