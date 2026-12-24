@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import { facilityOrder, orderFacilities, pickFeatured } from '@/features/emergency/facility-order'
-import type { NearbyFacilityItem } from '@/types/emergency'
+import {
+  facilityOrder,
+  FEW_OPEN,
+  laterFacilities,
+  orderFacilities,
+  pickFeatured,
+} from '@/features/emergency/facility-order'
+import { DEFAULT_FACILITY_FILTERS, type NearbyFacilityItem } from '@/types/emergency'
 
 /** 화요일 14:00 */
 const NOW = new Date(2026, 8, 1, 14, 0)
@@ -65,5 +71,52 @@ describe('pickFeatured', () => {
     ]
     expect(pickFeatured(list)?.facilityId).toBe('open')
     expect(pickFeatured(list.slice(0, 2))).toBeNull()
+  })
+})
+
+describe('laterFacilities — 문 연 곳이 적을 때 이어서 보여 줄 곳 (#1547)', () => {
+  /** 화요일 08:30 */
+  const MORNING = new Date(2026, 8, 1, 8, 30)
+  const closed = (id: string, operatingHours: string) =>
+    facility(id, { openNow: false, operatingHours })
+  const unknown = facility('unknown', { openNow: null, operatingHoursKnown: false })
+  const list = [
+    facility('open', { operatingHours: '매일 08:00~19:00' }),
+    closed('ten', '매일 10:00~19:00'),
+    closed('nine', '매일 09:00~19:00'),
+    closed('unreadable', '문의 바람'),
+    unknown,
+  ]
+  const at = (items: NearbyFacilityItem[], now = MORNING, over = {}) =>
+    laterFacilities(items, { ...DEFAULT_FACILITY_FILTERS, ...over }, now)
+
+  it('오늘 여는 곳을 여는 시각이 빠른 순으로 주고 시각을 못 읽은 곳은 뺀다', () => {
+    const later = at(list)
+
+    expect(later?.day).toBe('today')
+    expect(ids(later?.opening ?? [])).toEqual(['nine', 'ten'])
+    expect(ids(later?.unknown ?? [])).toEqual(['unknown'])
+  })
+
+  it('오늘 더 열 곳이 없으면 내일 여는 곳을 준다', () => {
+    const later = at([closed('nine', '매일 09:00~19:00')], new Date(2026, 8, 1, 23, 0))
+
+    expect(later?.day).toBe('tomorrow')
+    expect(ids(later?.opening ?? [])).toEqual(['nine'])
+  })
+
+  it('문 연 곳이 넉넉하면 주지 않는다', () => {
+    const open = Array.from({ length: FEW_OPEN + 1 }, (_, i) => facility(`open${i}`))
+
+    expect(at([...open, ...list])).toBeNull()
+  })
+
+  it('이미 다 보고 있거나 24시간만 찾는 중이면 주지 않는다', () => {
+    expect(at(list, MORNING, { openNowOnly: false })).toBeNull()
+    expect(at(list, MORNING, { open24Only: true })).toBeNull()
+  })
+
+  it('고른 유형 밖의 곳은 섞지 않는다', () => {
+    expect(at(list, MORNING, { type: 'ANIMAL_PHARMACY' })).toBeNull()
   })
 })

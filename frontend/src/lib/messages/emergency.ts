@@ -28,6 +28,12 @@ export const emergencyMessages = {
   listTitleNear: '가까운 {noun}',
   listTitleOther: '{noun} 목록',
   listNoun: { ANIMAL_HOSPITAL: '병원', ANIMAL_PHARMACY: '약국', ALL: '곳' },
+  /** 문 연 곳이 적을 때 그 아래에 잇는 묶음 (#1547) */
+  laterTitle: { today: '오늘 여는 {noun}', tomorrow: '내일 여는 {noun}' },
+  laterNote: '{n}곳, 여는 시각이 빠른 순',
+  unknownHoursTitle: '진료시간을 모르는 {noun}',
+  unknownHoursNote: '{n}곳, 문을 열었는지 전화로 먼저 확인해 주세요',
+  laterMore: '{n}곳 더 보기',
   listOnlyOne: '이 조건으로는 한 곳만 찾았어요.',
   pageDescription: '반려견이 아플 때 갈 수 있는 제주 동물병원과 동물약국을 찾아보세요.',
 
@@ -363,7 +369,7 @@ export const emergencyMessages = {
    * 기본값 `subtitleRegionAll`)를 쓴다 — 같은 화면의 두 줄이 "서귀포 기준" /
    * "제주 18곳" 으로 갈리던 자리다 (#675 D16-1 ②).
    */
-  subtitle: '{region} {total}곳, 지금 진료 중 {openNow}곳',
+  subtitle: '{region} {noun} {total}곳, 지금 진료 중 {openNow}곳',
   /**
    * 검색 중일 때의 부제 (#675). `{keyword}` · `{total}` · `{openNow}` 치환.
    *
@@ -374,7 +380,7 @@ export const emergencyMessages = {
    * 결과 수(`narrowByKeyword` 를 통과한 배열의 길이)를 쓴다. 따옴표는
    * `searchNarrowedTitle`(`‘{keyword}’ 로 찾은 곳이 없어요`)과 같은 `‘ ’` 다.
    */
-  subtitleKeyword: '‘{keyword}’ {total}곳, 지금 진료 중 {openNow}곳',
+  subtitleKeyword: '‘{keyword}’ {noun} {total}곳, 지금 진료 중 {openNow}곳',
   /**
    * 목록이 잘려 진료중 수를 셀 수 없을 때의 부제 (#671 F-2). `{region}` · `{total}` 치환.
    *
@@ -389,9 +395,10 @@ export const emergencyMessages = {
    * **받아 온 목록에서 센** 진료중 수 하나뿐이고, 그 절만 숫자를 뺀다 — 틀린 개수는 없는
    * 개수보다 나쁘다.
    */
-  subtitleUnknown: '{region} {total}곳, 지금 진료 중은 세지 못했어요',
+  subtitleUnknown: '{region} {noun} {total}곳, 지금 진료 중은 세지 못했어요',
   /** `subtitle` 의 `{region}` 기본 치환값 — 권역을 고르지 않았을 때 (#675) */
   subtitleRegionAll: '제주',
+  subtitleNoun: { ANIMAL_HOSPITAL: '병원', ANIMAL_PHARMACY: '약국', ALL: '병원·약국' },
 
   /** `{provider}` 치환 */
   source: '정보 출처: {provider}. 진료시간은 실제와 다를 수 있어 방문 전 전화로 확인해 주세요.',

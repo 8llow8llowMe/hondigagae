@@ -524,3 +524,8 @@ function openDayLabel(dayOffset: number, weekday: WeekdayIndex): string {
 
   return messages.emergency.hoursDayWeekday.replace('{day}', WEEKDAY_CHAR[weekday])
 }
+
+/** 여는 시각(자정부터 분). 여는 시각을 말하는 갈래가 아니면 `null` */
+export function openingMinutes(today: TodayHours): number | null {
+  return today.kind === 'opensAt' ? toMinutes(today.at) : null
+}

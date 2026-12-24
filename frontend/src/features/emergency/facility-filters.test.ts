@@ -116,7 +116,7 @@ describe('applyFilters — 거르기만 하고 정렬을 건드리지 않는다'
 
 describe('facilityCounts — 칩 개수는 그 칩만 눌렀을 때의 수다', () => {
   it('유형·24시간·지금진료중을 각각 센다', () => {
-    const counts = facilityCounts(ALL)
+    const counts = facilityCounts(ALL, null)
 
     expect(counts.all).toBe(4)
     expect(counts.byType.ANIMAL_HOSPITAL).toBe(3)
@@ -126,8 +126,20 @@ describe('facilityCounts — 칩 개수는 그 칩만 눌렀을 때의 수다', 
     expect(counts.openNow).toBe(2)
   })
 
+  /* `지금 진료 중 10` 을 눌렀는데 병원 두 곳만 나오던 것이 #1547 이다 */
+  it('유형을 고르면 진료 조건은 그 안에서 세고 유형 탭은 전체에서 센다', () => {
+    const type = 'ANIMAL_HOSPITAL'
+    const counts = facilityCounts(ALL, type)
+
+    expect(counts.byType).toEqual(facilityCounts(ALL, null).byType)
+    expect(counts.openNow).toBe(
+      applyFilters(ALL, { ...DEFAULT_FACILITY_FILTERS, type, openNowOnly: true }).length,
+    )
+    expect(facilityCounts(ALL, 'ANIMAL_PHARMACY').open24).toBe(0)
+  })
+
   it('0 을 감추지 않는다', () => {
-    expect(facilityCounts([HOSPITAL_UNKNOWN]).openNow).toBe(0)
+    expect(facilityCounts([HOSPITAL_UNKNOWN], null).openNow).toBe(0)
   })
 })
 
@@ -311,7 +323,7 @@ describe('검색어와 다른 축이 함께 걸릴 때', () => {
     결과와 어긋난다 (`facilityCounts` 머리주석).
   */
   it('검색어로 좁힌 배열을 세면 칩 개수가 검색 범위를 따른다', () => {
-    const counts = facilityCounts(narrowByKeyword(MIXED, '한라'))
+    const counts = facilityCounts(narrowByKeyword(MIXED, '한라'), null)
 
     expect(counts.all).toBe(2)
     expect(counts.byType.ANIMAL_HOSPITAL).toBe(1)

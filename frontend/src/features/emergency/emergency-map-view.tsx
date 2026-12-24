@@ -15,6 +15,7 @@ import {
   arrangeFacilities,
   EmergencySource,
   EmptyResult,
+  facilityListTitle,
   WidenButton,
 } from '@/features/emergency/emergency-section'
 import { FeatureSkeleton } from '@/features/emergency/emergency-skeleton'
@@ -30,7 +31,9 @@ import {
   narrowByKeyword,
   open24Note,
 } from '@/features/emergency/facility-filters'
-import { FacilityFeature } from '@/features/emergency/facility-row'
+import { laterFacilities } from '@/features/emergency/facility-order'
+import { FacilityFeature, FEATURE_BOX_CLASS } from '@/features/emergency/facility-row'
+import { LaterFacilityGroups } from '@/features/emergency/later-facilities'
 import { PositionFallbackHead } from '@/features/emergency/position-fallback-head'
 import { useEmergencyBoard } from '@/features/emergency/use-emergency-board'
 import type { MapPin } from '@/features/map/map-canvas'
@@ -73,7 +76,7 @@ const MapCanvas = dynamic(
 // 높이는 `globals.css` 가 정한다 — 화면을 채우는 것은 모바일, 붙어 있는 지도는 1024 이상이다
 const MAP_PAGE_CLASS = 'map-page-height flex flex-col'
 const MAP_AREA_CLASS =
-  'map-side-height order-2 flex min-h-0 flex-1 flex-col md:relative md:mt-5 md:block md:h-115 md:flex-none lg:sticky lg:top-(--header-h) lg:mt-0'
+  'map-side-height order-2 flex min-h-0 flex-1 flex-col md:relative md:block md:h-115 md:flex-none lg:sticky lg:top-(--header-h) lg:mt-0'
 
 export function EmergencyMapView({ listHref }: { listHref: string }) {
   const board = useEmergencyBoard()
@@ -407,7 +410,9 @@ export function EmergencyMapView({ listHref }: { listHref: string }) {
 
   // 화면에 보이는 영역을 못 믿는 동안에는 "지도에 보이는" 이라고 말하지 않는다
   const hideViewportClaim = selectedId !== null || frozenBounds !== null || boundsStale
-  const counts = facilityCounts(narrowByKeyword(inBounds, board.filters.keyword))
+  const searched = narrowByKeyword(inBounds, board.filters.keyword)
+  const counts = facilityCounts(searched, board.filters.type)
+  const later = waiting ? null : laterFacilities(inBounds, board.filters, now)
   const showCounts = result !== null && countsAreComplete(result)
 
   const offerResearch = shouldOfferResearch({
@@ -429,7 +434,7 @@ export function EmergencyMapView({ listHref }: { listHref: string }) {
     >
       {/* 1024 미만에서는 상자가 사라져 머리 → 지도 → 목록 순으로 한 줄로 선다 */}
       <div id={stackId} className={cn('contents lg:pb-10', panelOpen ? 'lg:block' : 'lg:hidden')}>
-        <div className="order-1 pt-1 pb-3 md:px-10 md:pb-0 lg:pe-6">
+        <div className="md:border-border order-1 pt-1 pb-3 md:border-b md:px-10 md:pb-5 lg:pe-6">
           <PageHead
             back={{ href: '/', label: messages.emergency.backHome }}
             titleId="emergency-heading"
@@ -458,55 +463,79 @@ export function EmergencyMapView({ listHref }: { listHref: string }) {
         </div>
 
         <div className="order-3 hidden md:block md:px-10 md:pt-5 md:pb-12 lg:pe-6">
+          {/* 찾는 이름이 있는 사람이 긴 목록을 다 지나야 검색을 만나지 않게 맨 앞에 둔다 */}
+          <EmergencySearchField
+            filters={board.filters}
+            onFiltersChange={board.setFilters}
+            id="emergency-keyword-panel"
+          />
           {waiting ? (
-            <>
+            <div className={cn(FEATURE_BOX_CLASS, 'mt-4')}>
               <FeatureSkeleton />
-              <EmergencyMapSkeleton />
-            </>
+            </div>
           ) : (
-            (problem ?? (
-              <>
-                {featured !== null && (
-                  <FacilityFeature
-                    facility={featured}
-                    showDistance={board.showDistance}
-                    now={now}
-                  />
-                )}
-                <p className="text-body-2 text-fg-muted mt-5 flex flex-wrap gap-x-3 tabular-nums">
-                  <span>{visibleCountLabel(visible.length, hideViewportClaim)}</span>
-                  <span>{emergencyBasisLabel(board.basis, board.regionCode)}</span>
-                </p>
-                <EmergencyMapPanel
-                  facilities={rest}
-                  selectedId={selectedId}
-                  onSelect={handleSelect}
-                  showDistance={board.showDistance}
-                  openImplied={board.filters.openNowOnly}
-                  typeImplied={board.filters.type !== null}
-                  className="mt-1"
-                />
-              </>
-            ))
+            featured !== null && (
+              <div className={cn(FEATURE_BOX_CLASS, 'mt-4')}>
+                <FacilityFeature facility={featured} showDistance={board.showDistance} now={now} />
+              </div>
+            )
           )}
-          <div className="mt-6 flex flex-col gap-5">
-            <EmergencySearchField
-              filters={board.filters}
-              onFiltersChange={board.setFilters}
-              id="emergency-keyword-panel"
-            />
-            <PositionFallbackHead
-              reason={board.fallback}
-              regionCode={board.regionCode}
-              onLocate={board.locate}
-            />
-            {result !== null && (
-              <EmergencySource
-                providerName={result.providerName}
-                open24Note={open24Note(counts.open24, showCounts)}
-              />
+          <div className="border-border mt-6 border-t pt-6">
+            {waiting ? (
+              <EmergencyMapSkeleton />
+            ) : (
+              (problem ?? (
+                <>
+                  <h2 className="text-title-2 text-fg font-bold break-keep">
+                    {facilityListTitle(board.basis, board.filters)}
+                  </h2>
+                  <p className="text-body-2 text-fg-muted flex flex-wrap gap-x-3 tabular-nums">
+                    <span>{visibleCountLabel(visible.length, hideViewportClaim)}</span>
+                    <span>{emergencyBasisLabel(board.basis, board.regionCode)}</span>
+                  </p>
+                  {rest.length === 0 ? (
+                    <p className="text-body-1 text-fg-muted py-5 break-keep">
+                      {messages.emergency.listOnlyOne}
+                    </p>
+                  ) : (
+                    <EmergencyMapPanel
+                      facilities={rest}
+                      selectedId={selectedId}
+                      onSelect={handleSelect}
+                      showDistance={board.showDistance}
+                      openImplied={board.filters.openNowOnly}
+                      typeImplied={board.filters.type !== null}
+                      className="mt-1"
+                    />
+                  )}
+                </>
+              ))
             )}
           </div>
+          {later !== null && (
+            <LaterFacilityGroups
+              later={later}
+              type={board.filters.type}
+              showDistance={board.showDistance}
+              now={now}
+            />
+          )}
+          {board.fallback !== null && (
+            <div className="border-border mt-6 border-t pt-6">
+              <PositionFallbackHead
+                reason={board.fallback}
+                regionCode={board.regionCode}
+                onLocate={board.locate}
+              />
+            </div>
+          )}
+          {result !== null && (
+            <EmergencySource
+              className="border-border mt-6 border-t pt-4"
+              providerName={result.providerName}
+              open24Note={open24Note(facilityCounts(searched, null).open24, showCounts)}
+            />
+          )}
         </div>
       </div>
 
@@ -568,6 +597,8 @@ export function EmergencyMapView({ listHref }: { listHref: string }) {
               'bg-bg max-h-[45dvh] shrink-0 overflow-y-auto px-5 pt-4 pb-5 md:absolute md:bottom-10 md:left-10 md:z-30 md:max-h-none md:w-100 md:rounded-xl',
               // 768 부터는 로딩·빈 화면을 목록 칸이 말한다
               carded === null && 'md:hidden',
+              // 목록 칸에 같은 곳이 이미 크게 서 있다. 핀을 고른 뒤나 목록을 접었을 때만 띄운다 (#1547)
+              picked === null && (panelOpen ? 'md:hidden' : 'md:max-lg:hidden'),
             )}
           >
             {waiting ? (

@@ -9,8 +9,14 @@ import {
   reliefLabel,
   reliefs,
 } from '@/features/emergency/facility-filters'
-import { facilityOrder, orderFacilities, pickFeatured } from '@/features/emergency/facility-order'
+import {
+  facilityOrder,
+  laterFacilities,
+  orderFacilities,
+  pickFeatured,
+} from '@/features/emergency/facility-order'
 import { FacilityRow } from '@/features/emergency/facility-row'
+import { FACILITY_LIST_CLASS, LaterFacilityGroups } from '@/features/emergency/later-facilities'
 import { type EmergencyBasis, showsDistance } from '@/features/emergency/resolve-anchor'
 import { formatDistance } from '@/lib/format/distance'
 import type { JejuRegionCode } from '@/lib/geo/jeju-regions'
@@ -60,6 +66,18 @@ export function arrangeFacilities(
   }
 }
 
+/** 목록 제목 — 무슨 순으로 섰는지를 말한다. 목록 보기와 지도 옆 목록이 같은 말을 쓴다 */
+export function facilityListTitle(basis: EmergencyBasis, filters: FacilityFilters): string {
+  const showDistance = showsDistance(basis)
+  return (
+    facilityOrder(showDistance, filters.openNowOnly) === 'late'
+      ? messages.emergency.listTitleLate
+      : showDistance
+        ? messages.emergency.listTitleNear
+        : messages.emergency.listTitleOther
+  ).replace('{noun}', messages.emergency.listNoun[filters.type ?? 'ALL'])
+}
+
 /**
  * 맨 앞 한 곳을 뺀 나머지 목록과 그 상태들(로딩 · 오류 · 0건).
  *
@@ -99,7 +117,7 @@ export function EmergencySection({
   const { featured, rest } = arrangeFacilities(result.facilities, filters, basis, now)
   const showDistance = showsDistance(basis)
   const order = facilityOrder(showDistance, filters.openNowOnly)
-  const noun = messages.emergency.listNoun[filters.type ?? 'ALL']
+  const later = laterFacilities(result.facilities, filters, now)
   const Heading = `h${headingLevel}` as const
 
   return (
@@ -120,12 +138,7 @@ export function EmergencySection({
         <>
           <div className={INSET_CLASS[inset]}>
             <Heading className="text-title-2 text-fg md:text-title-1 font-bold break-keep">
-              {(order === 'late'
-                ? messages.emergency.listTitleLate
-                : showDistance
-                  ? messages.emergency.listTitleNear
-                  : messages.emergency.listTitleOther
-              ).replace('{noun}', noun)}
+              {facilityListTitle(basis, filters)}
             </Heading>
             <p className="text-body-2 text-fg-muted flex flex-wrap gap-x-3 tabular-nums">
               {subtitle !== null && <span>{subtitle}</span>}
@@ -147,7 +160,7 @@ export function EmergencySection({
               {canWiden && <WidenButton radius={result.radius} onClick={onWidenRadius} />}
             </div>
           ) : (
-            <ul className="max-md:[&>li+li>div]:border-border md:*:border-border mt-1 md:grid md:grid-cols-2 md:gap-x-10 md:*:nth-[n+3]:border-t max-md:[&>li+li>div]:border-t">
+            <ul className={FACILITY_LIST_CLASS}>
               {rest.map((facility) => (
                 <FacilityRow
                   key={facility.facilityId}
@@ -162,6 +175,16 @@ export function EmergencySection({
             </ul>
           )}
         </>
+      )}
+      {later !== null && (
+        <LaterFacilityGroups
+          later={later}
+          type={filters.type}
+          showDistance={showDistance}
+          inset={inset}
+          headingLevel={headingLevel}
+          now={now}
+        />
       )}
     </>
   )

@@ -110,9 +110,7 @@ describe('목록 갈래가 보드의 값을 잇는다', () => {
   it('목록이 부제와 재시도를 받는다', () => {
     const tag = tagOf(listView, 'EmergencySection')
 
-    expect(tag).toContain(
-      'subtitle={emergencyHeadSubtitle(result, board.filters.keyword, board.regionCode)}',
-    )
+    expect(tag).toMatch(/subtitle=\{emergencyHeadSubtitle\([^)]*board\.filters\.type/)
     expect(tag).toContain('onRetry={() => void board.query.refetch()}')
   })
 
@@ -120,7 +118,9 @@ describe('목록 갈래가 보드의 값을 잇는다', () => {
     const tag = tagOf(listView, 'EmergencySource')
 
     expect(tag).toContain('providerName={result.providerName}')
-    expect(tag).toContain('open24Note={open24Note(counts.open24, showCounts)}')
+    expect(tag).toContain(
+      'open24Note={open24Note(facilityCounts(searched, null).open24, showCounts)}',
+    )
   })
 })
 

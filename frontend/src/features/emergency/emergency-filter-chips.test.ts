@@ -30,7 +30,7 @@ function render(result: NearbyFacilityResult | null, overrides: Partial<Props> =
     onRegionChange: () => undefined,
     basisLabel: '현재 위치',
     regionNoneLabel: messages.emergency.regionNoneCurrent,
-    counts: facilityCounts(result?.facilities ?? []),
+    counts: facilityCounts(result?.facilities ?? [], null),
     showCounts: result !== null && countsAreComplete(result),
     ...overrides,
   }

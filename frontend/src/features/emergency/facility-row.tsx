@@ -33,6 +33,7 @@ export function FacilityRow({
   inset = 'card',
   openImplied = false,
   typeImplied = false,
+  statusImplied = false,
   now = new Date(),
 }: {
   facility: NearbyFacilityItem
@@ -42,6 +43,8 @@ export function FacilityRow({
   openImplied?: boolean
   /** 약국만 보는 목록이면 행마다 `동물약국` 을 되풀이하지 않는다 */
   typeImplied?: boolean
+  /** 묶음 제목이 상태를 이미 말하면 행마다 되풀이하지 않는다 (`오늘 여는 병원`) */
+  statusImplied?: boolean
   /** 오늘 시각을 요약하는 기준. 테스트가 갈래마다 다른 시각을 넣는다 */
   now?: Date
 }) {
@@ -54,6 +57,7 @@ export function FacilityRow({
             showDistance={showDistance}
             openImplied={openImplied}
             typeImplied={typeImplied}
+            statusImplied={statusImplied}
             now={now}
           />
         </div>
@@ -79,16 +83,19 @@ export function FacilityRowContent({
   showDistance,
   openImplied = false,
   typeImplied = false,
+  statusImplied = false,
   now = new Date(),
 }: {
   facility: NearbyFacilityItem
   showDistance: boolean
   openImplied?: boolean
   typeImplied?: boolean
+  statusImplied?: boolean
   now?: Date
 }) {
   const pharmacy = facility.facilityType.code === 'ANIMAL_PHARMACY' && !typeImplied
-  const showStatus = !(openImplied && facility.openNow === true)
+  const showStatus = !statusImplied && !(openImplied && facility.openNow === true)
+  const showHours = !(statusImplied && !facility.operatingHoursKnown)
 
   return (
     <span className="flex w-full min-w-0 flex-col">
@@ -104,7 +111,7 @@ export function FacilityRowContent({
           {pharmacy && <Badge>{facility.facilityType.name}</Badge>}
         </span>
       )}
-      <FacilityHours facility={facility} now={now} />
+      {showHours && <FacilityHours facility={facility} now={now} />}
       <FacilityWhere facility={facility} showDistance={showDistance} />
     </span>
   )
@@ -212,6 +219,13 @@ function OpenStatus({ openNow }: { openNow: boolean | null }) {
     </Badge>
   )
 }
+
+/**
+ * 맨 앞 한 곳을 두르는 칸. 목록과 섞이지 않게 테두리로 가르고, 768 미만은 칸 대신 아랫선만 긋는다 —
+ * 좁은 폭에서 안쪽 여백까지 두면 전화 버튼이 줄어든다.
+ */
+export const FEATURE_BOX_CLASS =
+  'border-border max-md:border-b max-md:pb-6 md:rounded-lg md:border md:p-5'
 
 /**
  * 맨 앞에 크게 세우는 한 곳. 전화가 화면에서 가장 큰 버튼이다.

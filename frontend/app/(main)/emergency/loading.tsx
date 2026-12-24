@@ -1,5 +1,6 @@
 import { Skeleton } from '@/components/skeleton'
 import { EmergencySkeleton, FeatureSkeleton } from '@/features/emergency/emergency-skeleton'
+import { FEATURE_BOX_CLASS } from '@/features/emergency/facility-row'
 import { PageHead, PageShell } from '@/features/plan/page-shell'
 import { messages } from '@/lib/messages'
 
@@ -30,12 +31,16 @@ export default function EmergencyLoading() {
           <Skeleton key={index} className={`h-11 shrink-0 rounded-full ${width}`} />
         ))}
       </div>
-      <div className="mt-6 flex flex-col gap-10 lg:mt-8 lg:grid lg:grid-cols-[320px_1fr] lg:gap-16">
+      <div className="mt-6 flex flex-col gap-6 lg:mt-8 lg:grid lg:grid-cols-[320px_1fr] lg:gap-10">
         <div className="flex flex-col gap-6 px-6 md:px-0">
-          <FeatureSkeleton />
+          <div className={FEATURE_BOX_CLASS}>
+            <FeatureSkeleton />
+          </div>
           <Skeleton className="h-13 rounded-md" />
         </div>
-        <EmergencySkeleton />
+        <div className="border-border min-w-0 max-lg:border-t max-lg:pt-6 lg:border-l lg:pl-10">
+          <EmergencySkeleton />
+        </div>
       </div>
     </PageShell>
   )
