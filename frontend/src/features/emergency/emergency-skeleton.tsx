@@ -1,4 +1,5 @@
 import { Skeleton } from '@/components/skeleton'
+import { FACILITY_LIST_CLASS } from '@/features/emergency/later-facilities'
 import { type Inset, INSET_CLASS } from '@/lib/ui/inset'
 import { cn } from '@/lib/utils/cn'
 
@@ -12,7 +13,7 @@ export function EmergencySkeleton({ inset = 'card' }: { inset?: Inset }) {
         <Skeleton variant="text" className="h-6 w-44" />
         <Skeleton variant="text" className="h-4 w-60" />
       </div>
-      <ul className="mt-1 md:grid md:grid-cols-2 md:gap-x-10">
+      <ul className={FACILITY_LIST_CLASS}>
         {Array.from({ length: ROW_COUNT }, (_, index) => (
           <li key={index} className={INSET_CLASS[inset]}>
             <div className="flex items-center gap-4 py-4">

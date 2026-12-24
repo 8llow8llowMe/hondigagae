@@ -424,11 +424,12 @@ describe('EmergencySection — 인셋과 구분선', () => {
     expect(markup).not.toMatch(/<li[^>]*border-b/)
   })
 
-  it('스켈레톤도 목록과 같은 칸 나눔을 쓴다', () => {
-    const grid = 'md:grid md:grid-cols-2 md:gap-x-10'
-
-    expect(render({ loading: true })).toContain(grid)
-    expect(render()).toContain(grid)
+  /* 두 칸으로 나누면 한 곳만 남았을 때 오른쪽 반이 통째로 빈다 (#1547) */
+  it('목록과 스켈레톤이 같은 한 칸 목록을 쓴다', () => {
+    for (const markup of [render({ loading: true }), render()]) {
+      expect(markup).toMatch(/<ul class="[^"]*border-t/)
+      expect(markup).not.toContain('grid-cols-2')
+    }
   })
 })
 
@@ -502,15 +503,23 @@ describe('EmergencySection — 기본이 지금 진료중이다 (#654 E-3)', () 
     providerName: '출처',
   }
 
-  it('기본 조건에서는 진료중만 남는다 — 판정할 수 없는 곳도 함께 빠진다', () => {
+  it('기본 조건에서는 진료중만 목록에 서고 모르는 곳은 아래 묶음으로 간다', () => {
     const markup = render({
       result: { ...MIXED, facilities: [LEAD, ...MIXED.facilities], totalCount: 4 },
       filters: DEFAULT_FACILITY_FILTERS,
     })
 
-    expect(markup).toContain('지금여는병원')
-    expect(markup).not.toContain('문닫은병원')
-    expect(markup).not.toContain('확인필요병원')
+    const [open, later] = markup.split('data-later')
+
+    expect(open).toContain('지금여는병원')
+    expect(open).not.toContain('확인필요병원')
+    expect(later).toContain(
+      messages.emergency.unknownHoursTitle.replace(
+        '{noun}',
+        messages.emergency.listNoun.ANIMAL_HOSPITAL,
+      ),
+    )
+    expect(later).toContain('확인필요병원')
   })
 
   it('끄면 전부 돌아온다', () => {

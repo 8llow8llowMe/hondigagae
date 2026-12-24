@@ -89,32 +89,45 @@ export function narrowByKeyword(
   return facilities.filter((facility) => matchesKeyword(facility, keyword))
 }
 
+/** 고른 유형만. `null` 은 병원과 약국을 함께 본다 */
+export function narrowByType(
+  facilities: readonly NearbyFacilityItem[],
+  type: FacilityTypeCode | null,
+): readonly NearbyFacilityItem[] {
+  if (type === null) return facilities
+  return facilities.filter((facility) => facility.facilityType.code === type)
+}
+
 /**
  * 칩에 붙는 개수.
  *
- * **각 칩은 "그 칩만 눌렀을 때" 의 개수다.** 지금 켜진 다른 조건을 함께 곱하면
- * 화면에 보이는 목록과 같은 수가 되어 칩이 아무것도 알려주지 못한다 — 사용자가
- * 칩을 누르는 이유는 "저기로 가면 몇 개인가" 를 알기 위해서다.
+ * **유형 탭은 전체에서, 진료 조건 칩은 고른 유형 안에서 센다** (#1547). 병원 탭에서 `지금 진료 중 10` 을
+ * 눌렀는데 두 곳만 나오면(병원 2 + 약국 8) 덜 불러온 것으로 읽힌다. 진료 조건끼리는 서로 곱하지 않는다 —
+ * 칩은 "그 칩만 눌렀을 때 몇 곳인가" 를 말한다.
  *
  * **검색어는 예외다 — 부르는 쪽이 `narrowByKeyword` 로 먼저 좁혀 넘긴다** (#584).
  * 검색어는 축이 아니라 범위라, 검색 중인데 칩이 반경 전량의 수를 말하면 눌러서 나오는
- * 결과와 어긋난다. 이 함수가 스스로 좁히지 않는 것은 `filters` 를 받지 않기 때문이고,
- * 받지 않는 것은 위의 "다른 조건을 곱하지 않는다" 를 타입으로 지키기 위해서다.
+ * 결과와 어긋난다. `filters` 를 통째로 받지 않고 유형만 받는 것은 위의 "진료 조건끼리는 곱하지
+ * 않는다" 를 타입으로 지키기 위해서다.
  */
-export function facilityCounts(facilities: readonly NearbyFacilityItem[]): {
+export function facilityCounts(
+  facilities: readonly NearbyFacilityItem[],
+  type: FacilityTypeCode | null,
+): {
   all: number
   byType: Record<FacilityTypeCode, number>
   open24: number
   openNow: number
 } {
+  const scoped = narrowByType(facilities, type)
   return {
     all: facilities.length,
     byType: {
       ANIMAL_HOSPITAL: facilities.filter((f) => f.facilityType.code === 'ANIMAL_HOSPITAL').length,
       ANIMAL_PHARMACY: facilities.filter((f) => f.facilityType.code === 'ANIMAL_PHARMACY').length,
     },
-    open24: facilities.filter((f) => f.open24).length,
-    openNow: facilities.filter((f) => f.openNow === true).length,
+    open24: scoped.filter((f) => f.open24).length,
+    openNow: scoped.filter((f) => f.openNow === true).length,
   }
 }
 

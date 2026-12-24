@@ -5,7 +5,7 @@ const ROW_COUNT = 5
 /** 지도 옆 목록의 자리 — 행 모양은 `EmergencyMapPanel` 과 같다 */
 export function EmergencyMapSkeleton() {
   return (
-    <ul className="divide-border mt-6 divide-y" aria-hidden>
+    <ul className="divide-border divide-y" aria-hidden>
       {Array.from({ length: ROW_COUNT }, (_, index) => (
         <li key={index} className="flex items-center gap-4 py-4">
           <div className="flex flex-1 flex-col gap-2">

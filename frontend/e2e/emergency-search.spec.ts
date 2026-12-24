@@ -285,11 +285,22 @@ test.describe('기본 «지금 진료 중» ON (#654 E-3)', () => {
   test('파라미터 없이 열면 진료중이 아닌 곳이 목록에 없다', async ({ page }) => {
     await page.goto('/emergency?view=list')
 
-    const list = page.locator('#emergency-list')
-    await expect(rows(page).first()).toBeVisible()
+    // 문 연 곳이 적으면 그 아래에 다른 묶음(`data-later`)이 서므로 지금 문 연 곳만 본다 (#1547)
+    const openRows = page.locator(
+      '#emergency-list [data-facility]:not([data-later] [data-facility])',
+    )
+    await expect(openRows).toHaveCount(OPEN.length)
+    for (const name of OPEN) await expect(openRows.filter({ hasText: name })).toHaveCount(1)
+  })
 
-    for (const name of OPEN) await expect(list).toContainText(name)
-    for (const name of HIDDEN) await expect(list).not.toContainText(name)
+  /* 진료시간을 모르는 곳은 문 연 곳과 섞지 않고 제목을 따로 단 묶음에 세운다 (#1547) */
+  test('문 연 곳이 적으면 진료시간을 모르는 곳을 아래 묶음에 보여 준다', async ({ page }) => {
+    await page.goto('/emergency?view=list')
+
+    const later = page.locator('#emergency-list [data-later]')
+    await expect(later).toContainText('서귀포동물병원')
+    // 병원 탭이라 약국은 섞이지 않는다
+    await expect(later).not.toContainText('가까운약국')
   })
 
   /* 끄면 돌아온다 — 감추는 것이지 버리는 것이 아니다 */

@@ -21,7 +21,7 @@ import {
   narrowByKeyword,
   open24Note,
 } from '@/features/emergency/facility-filters'
-import { FacilityFeature } from '@/features/emergency/facility-row'
+import { FacilityFeature, FEATURE_BOX_CLASS } from '@/features/emergency/facility-row'
 import { PositionFallbackHead } from '@/features/emergency/position-fallback-head'
 import { useEmergencyBoard } from '@/features/emergency/use-emergency-board'
 import { PageHead, PageShell } from '@/features/plan/page-shell'
@@ -35,14 +35,16 @@ const LIST_ANCHOR_ID = 'emergency-list'
  * 병원·약국 목록 보기.
  *
  * 1024 부터 두 칸이다: 왼쪽 320 에 지금 바로 전화할 한 곳과 위치·검색, 오른쪽에 나머지 목록.
- * 그 아래에서는 같은 순서로 한 줄로 선다.
+ * 두 칸은 세로선으로 가르고 전화할 한 곳은 테두리 칸에 세운다 (#1547). 1024 미만에서는 같은
+ * 순서로 한 줄로 선다.
  */
 export function EmergencyListView({ mapHref }: { mapHref: string }) {
   const board = useEmergencyBoard()
   const result = board.query.data ?? null
   const errorStatus = toErrorStatus(board.query.error)
   const loading = board.position === null || board.query.isPending
-  const counts = facilityCounts(narrowByKeyword(result?.facilities ?? [], board.filters.keyword))
+  const searched = narrowByKeyword(result?.facilities ?? [], board.filters.keyword)
+  const counts = facilityCounts(searched, board.filters.type)
   const showCounts = result !== null && countsAreComplete(result)
   const now = new Date()
   const featured =
@@ -81,15 +83,17 @@ export function EmergencyListView({ mapHref }: { mapHref: string }) {
 
       <div
         id={LIST_ANCHOR_ID}
-        className="mt-6 flex flex-col gap-10 lg:mt-8 lg:grid lg:grid-cols-[320px_1fr] lg:items-start lg:gap-16"
+        className="mt-6 flex flex-col gap-6 lg:mt-8 lg:grid lg:grid-cols-[320px_1fr] lg:gap-10"
       >
         <div className="flex flex-col gap-6 px-6 md:px-0">
-          {loading ? (
-            <FeatureSkeleton />
-          ) : (
-            featured !== null && (
-              <FacilityFeature facility={featured} showDistance={board.showDistance} now={now} />
-            )
+          {(loading || featured !== null) && (
+            <div className={FEATURE_BOX_CLASS}>
+              {loading || featured === null ? (
+                <FeatureSkeleton />
+              ) : (
+                <FacilityFeature facility={featured} showDistance={board.showDistance} now={now} />
+              )}
+            </div>
           )}
           <PositionFallbackHead
             reason={board.fallback}
@@ -99,7 +103,7 @@ export function EmergencyListView({ mapHref }: { mapHref: string }) {
           <EmergencySearchField filters={board.filters} onFiltersChange={board.setFilters} />
         </div>
 
-        <div className="min-w-0">
+        <div className="border-border min-w-0 max-lg:border-t max-lg:pt-6 lg:border-l lg:pl-10">
           <EmergencySection
             result={result}
             loading={loading}
@@ -111,7 +115,12 @@ export function EmergencyListView({ mapHref }: { mapHref: string }) {
             regionCode={board.regionCode}
             onWidenRadius={board.widenRadius}
             canWiden={board.canWiden}
-            subtitle={emergencyHeadSubtitle(result, board.filters.keyword, board.regionCode)}
+            subtitle={emergencyHeadSubtitle(
+              result,
+              board.filters.keyword,
+              board.regionCode,
+              board.filters.type,
+            )}
             now={now}
           />
         </div>
@@ -119,9 +128,9 @@ export function EmergencyListView({ mapHref }: { mapHref: string }) {
 
       {result !== null && (
         <EmergencySource
-          className="mt-6 px-6 md:px-0"
+          className="border-border mx-6 mt-8 border-t pt-4 md:mx-0"
           providerName={result.providerName}
-          open24Note={open24Note(counts.open24, showCounts)}
+          open24Note={open24Note(facilityCounts(searched, null).open24, showCounts)}
         />
       )}
     </PageShell>

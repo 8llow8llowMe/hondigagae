@@ -1,9 +1,13 @@
-import { countsAreComplete, narrowByKeyword } from '@/features/emergency/facility-filters'
+import {
+  countsAreComplete,
+  narrowByKeyword,
+  narrowByType,
+} from '@/features/emergency/facility-filters'
 import type { EmergencyBasis } from '@/features/emergency/resolve-anchor'
 import type { JejuRegionCode } from '@/lib/geo/jeju-regions'
 import { messages } from '@/lib/messages'
 import { fillTemplate } from '@/lib/text/template'
-import type { FacilityFilters, NearbyFacilityResult } from '@/types/emergency'
+import type { FacilityFilters, FacilityTypeCode, NearbyFacilityResult } from '@/types/emergency'
 
 /**
  * 긴급 시설 카드 머리의 문자열 둘 — 기준 줄과 부제.
@@ -61,7 +65,10 @@ export function emergencyTitle(filters: FacilityFilters): string {
 }
 
 /**
- * 카드 부제 — `{region} {total}곳 · 지금 진료중 {openNow}곳` (#639 · #675).
+ * 카드 부제 — `제주 병원 50곳, 지금 진료 중 2곳` (#639 · #675 · #1547).
+ *
+ * **고른 유형 안에서 센다.** 잘린 목록에서는 유형별 총계를 알 수 없어(`totalCount` 는 둘을 더한 수다)
+ * 병원·약국을 합친 총계로 말한다.
  *
  * **숫자를 셀 수 없으면 `null` 을 돌려준다.** 세 경우다:
  *  - 응답 전 — 숫자 없는 부제는 빈 말이다
@@ -75,7 +82,7 @@ export function emergencyTitle(filters: FacilityFilters): string {
  * (`subtitleUnknown`). 같은 조건에서 24시간 안내줄이 이미 그렇게 하고 있어
  * (`open24Note` → `open24NoteUnknown`), 예전의 줄째 침묵은 한 화면 안의 비대칭이었다.
  *
- * **세는 배열은 `narrowByKeyword` 를 통과한 것이다 — 칩 축(유형·24시간·지금 진료중)은
+ * **세는 배열은 유형과 `narrowByKeyword` 를 통과한 것이다 — 진료 조건(24시간·지금 진료중)은
  * 세지 않는다.** 칩까지 태우면(`applyFilters`) `지금 진료중 {openNow}곳` 이 언제나 목록
  * 수와 같아져 줄이 아무것도 알려주지 못한다. 칩 때문에 목록만 0건이어도 부제는 남는다
  * — `‘청사’ 1곳 · 지금 진료중 0곳` 은 0건 본문과 싸우지 않고 그 이유(relief 버튼과 같은
@@ -97,6 +104,7 @@ export function emergencyHeadSubtitle(
   result: NearbyFacilityResult | null,
   keyword: string | null,
   regionCode: JejuRegionCode | null,
+  type: FacilityTypeCode | null,
 ): string | null {
   if (result === null) return null
 
@@ -117,15 +125,18 @@ export function emergencyHeadSubtitle(
   const complete = countsAreComplete(result)
   if (!complete && keyword !== null) return null
 
-  const narrowed = narrowByKeyword(result.facilities, keyword)
+  const narrowed = narrowByType(narrowByKeyword(result.facilities, keyword), type)
   const openNow = narrowed.filter((facility) => facility.openNow === true).length
-  const total = keyword === null ? result.totalCount : narrowed.length
+  // 다 받아 왔으면 화면에서 센 수가 곧 전량이다. 잘렸으면 서버 총계만 참이고 유형별로는 모른다
+  const total = complete ? narrowed.length : result.totalCount
+  const noun = messages.emergency.subtitleNoun[complete ? (type ?? 'ALL') : 'ALL']
 
   if (total === 0) return null
 
   if (keyword !== null) {
     return fillTemplate(messages.emergency.subtitleKeyword, {
       keyword,
+      noun,
       total: String(total),
       openNow: String(openNow),
     })
@@ -140,11 +151,13 @@ export function emergencyHeadSubtitle(
   if (!complete) {
     return messages.emergency.subtitleUnknown
       .replace('{region}', region)
+      .replace('{noun}', noun)
       .replace('{total}', String(total))
   }
 
   return messages.emergency.subtitle
     .replace('{region}', region)
+    .replace('{noun}', noun)
     .replace('{total}', String(total))
     .replace('{openNow}', String(openNow))
 }
