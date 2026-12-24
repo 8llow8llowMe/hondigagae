@@ -4,7 +4,9 @@ import {
   bodyOpacity,
   clockLabel,
   dayState,
+  follow,
   mediaClip,
+  nightBlend,
   sceneProgress,
 } from '@/features/about/about-scroll-math'
 
@@ -52,6 +54,35 @@ describe('bodyOpacity', () => {
   })
 })
 
+describe('follow', () => {
+  it('한 번에 뛰지 않고 다가가다 끝내 같은 자리에 선다', () => {
+    let shown = 0
+    const steps = Array.from({ length: 120 }, () => (shown = follow(shown, 100, 16)))
+
+    expect(steps[0]).toBeGreaterThan(0)
+    expect(steps[0]).toBeLessThan(30)
+    expect(steps).toEqual([...steps].sort((a, b) => a - b))
+    expect(shown).toBe(100)
+  })
+
+  it('화면 주사율이 달라도 같은 시간에 같은 만큼 간다', () => {
+    expect(follow(follow(0, 1000, 8), 1000, 8)).toBeCloseTo(follow(0, 1000, 16))
+  })
+})
+
+describe('nightBlend', () => {
+  it('오후에서 밤으로 갈 때만 물들고 목록은 바탕보다 늦게 선다', () => {
+    expect(nightBlend(1, 1)).toEqual({ floor: 0, card: 0 })
+    expect(nightBlend(2, 0)).toEqual({ floor: 0, card: 0 })
+    expect(nightBlend(2, 1)).toEqual({ floor: 1, card: 1 })
+    expect(nightBlend(3, 0)).toEqual({ floor: 1, card: 1 })
+    for (let walk = 0; walk <= 1; walk += 0.01) {
+      const { floor, card } = nightBlend(2, walk)
+      expect(card).toBeLessThanOrEqual(floor)
+    }
+  })
+})
+
 describe('mediaClip', () => {
   const at = (scene: number, walk: number) => ({ scene, walk, dogX: 400, width: 1000 })
 
@@ -60,6 +91,19 @@ describe('mediaClip', () => {
     expect(mediaClip(3, at(1, 0.5))).toBe('inset(0 100% 0 0)')
     expect(mediaClip(1, at(0, 0))).toBe('inset(0 100% 0 0)')
     expect(mediaClip(1, at(0, 1))).toBe('none')
+  })
+
+  it('강아지가 끝에 다다를 때 남은 사진이 한 번에 열리지 않는다', () => {
+    const hidden = (walk: number) => {
+      const dogX = 250 + 500 * walk
+      const clip = mediaClip(1, { scene: 0, walk, dogX, width: 1000 })
+      return clip === 'none' ? 0 : Number(clip.match(/inset\(0 ([\d.]+)px/)?.[1] ?? 1000)
+    }
+    for (let step = 1; step <= 100; step += 1) {
+      const moved = hidden((step - 1) / 100) - hidden(step / 100)
+      expect(moved).toBeGreaterThanOrEqual(0)
+      expect(moved).toBeLessThan(30)
+    }
   })
 
   it('강아지 가운데가 경계다 — 걷는 방향에 따라 드러나는 쪽이 바뀐다', () => {
