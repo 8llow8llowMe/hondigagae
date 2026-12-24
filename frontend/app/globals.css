@@ -1648,6 +1648,8 @@ body:has(.map-canvas-height) .site-footer {
     position: absolute;
     inset: 0;
     opacity: 0;
+    /* 아래 끝은 흰 바닥으로 풀어 다음 구획과 선 없이 잇는다 */
+    mask-image: linear-gradient(to top, transparent, black 30%);
   }
 
   .about-walker {

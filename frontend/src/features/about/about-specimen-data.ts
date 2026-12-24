@@ -1,7 +1,7 @@
 /**
  * 소개 페이지의 고정 값. 서버를 부르지 않는 정적 화면이라 여기 값이 그대로 그려진다.
  *
- * **실제 장소에는 실제 정보만 붙인다.** `PARK_FACTS` · `RAIL_PLACES` 의 조건은 2026-12-23 에
+ * **실제 장소에는 실제 정보만 붙인다.** `PARK_FACTS` · `RAIL_PLACES` 의 조건은 2026-12-24 에
  * 서비스의 장소 상세가 보여 준 값이다. 지어낸 값(온도 · 비 · 병원)은 특정 업체 이름 없이 쓰고
  * 그 장면에 예시라고 적는다.
  *
@@ -25,13 +25,10 @@ const photo = (path: string, credit: string, position = '50% 50%'): AboutPhoto =
 })
 
 export const HERO_PHOTO = photo('resource/66/3096066_image2_1.jpg', '협재해수욕장', '50% 62%')
-export const MORNING_PHOTO = photo('resource/02/3550002_image2_1.jpg', '제주올레 2코스', '50% 58%')
-export const PARK_PHOTO = photo('resource/83/3553983_image2_1.jpg', '한림공원', '50% 58%')
-export const INDOOR_PHOTO = photo(
-  'resource/67/3548667_image2_1.jpg',
-  '테디베어뮤지엄 제주',
-  '50% 58%',
-)
+export const MORNING_PHOTO = photo('resource/36/3421436_image2_1.jpg', '사계해변', '50% 60%')
+export const PARK_PHOTO = photo('resource/63/4112763_image2_1.jpg', '보롬왓', '50% 58%')
+/** 비 오는 날 우산을 쓰고 걷는 사진. 일정에서 빠지는 야외 장소(`RAIN_SWAP.from`)와 같은 곳이다 */
+export const RAIN_PHOTO = photo('resource/15/4105415_image2_1.jpg', '비밀의 숲', '50% 80%')
 /** 억새밭의 기념사진 액자. 강아지 자리가 이 그림의 좌표(940×626)에 맞춰져 있다 */
 export const FRAME_PHOTO = photo('resource/86/3549886_image2_1.jpg', '제주올레 10-1코스 가파도')
 
@@ -56,16 +53,16 @@ export function pavementGrade(pavement: number): PavementGrade {
   return 'SAFE'
 }
 
-/** 한림공원의 실제 동반 조건 */
+/** 보롬왓의 실제 동반 조건 */
 export const PARK_FACTS = {
-  name: '한림공원',
-  allowed: '7kg 이하 동반 가능',
+  name: '보롬왓',
+  allowed: '6kg 이하 동반 가능',
   leash: '목줄 착용',
-  indoor: '식당에서는 이동장 필수',
+  bring: '배변봉투 지참',
 } as const
 
 /** 비가 오면 바뀌는 일정. 두 곳 모두 동반 가능이고 뒤쪽이 실내다 */
-export const RAIN_SWAP = { time: '14:00', from: '수월봉', to: '테디베어뮤지엄 제주' } as const
+export const RAIN_SWAP = { time: '14:00', from: '비밀의 숲', to: '테디베어뮤지엄 제주' } as const
 
 export const EMERGENCY_ROWS_SPECIMEN = [
   { name: '24시 동물병원', status: '진료 중', open: true, distance: '1.8km' },
@@ -79,19 +76,19 @@ export const RAIL_PLACES = [
     name: '새별오름',
     area: '제주시 애월읍',
     pets: '전 견종 동반 가능',
-    photo: photo('resource/28/4088628_image2_1.jpg', '새별오름'),
+    photo: photo('resource_photo/62/4062962_image2_1.jpg', '새별오름'),
   },
   {
     name: '쇠소깍',
     area: '서귀포시 하효동',
     pets: '전 견종, 일부 구역 동반 가능',
-    photo: photo('resource/33/4120333_image2_1.jpg', '쇠소깍'),
+    photo: photo('resource/02/3536102_image2_1.jpg', '쇠소깍'),
   },
   {
     name: '카멜리아힐',
     area: '서귀포시 안덕면',
     pets: '8kg 이하 동반 가능',
-    photo: photo('resource/85/4064285_image2_1.jpg', '카멜리아힐'),
+    photo: photo('resource/78/4064278_image2_1.jpg', '카멜리아힐'),
   },
   {
     name: '광치기해변',
@@ -103,7 +100,7 @@ export const RAIL_PLACES = [
     name: '휴애리자연생활공원',
     area: '서귀포시 남원읍',
     pets: '7kg 이하, 일부 구역 동반 가능',
-    photo: photo('resource/87/4066987_image2_1.jpg', '휴애리자연생활공원'),
+    photo: photo('resource/91/4066991_image2_1.jpg', '휴애리자연생활공원'),
   },
 ] as const
 

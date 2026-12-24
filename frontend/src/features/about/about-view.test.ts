@@ -13,6 +13,8 @@ import {
   PAVEMENT_SPECIMEN,
   pavementGrade,
   RAIL_PLACES,
+  RAIN_PHOTO,
+  RAIN_SWAP,
   SCALE_SPECIMEN,
 } from '@/features/about/about-specimen-data'
 import { AboutView } from '@/features/about/about-view'
@@ -151,8 +153,12 @@ describe('AboutView — 값', () => {
     for (const row of EMERGENCY_ROWS_SPECIMEN) expect(row.name).toMatch(/^(24시|동네) 동물/)
   })
 
+  it('비 장면의 사진은 일정에서 빠지는 야외 장소다 — 사진과 일정이 다른 곳을 말하지 않는다', () => {
+    expect(RAIN_PHOTO.credit).toBe(RAIN_SWAP.from)
+  })
+
   it('사진마다 출처가 붙는다 — 공공누리 제1유형의 조건이다', () => {
-    for (const name of ['협재해수욕장', '제주올레 2코스', '한림공원', '테디베어뮤지엄 제주']) {
+    for (const name of ['협재해수욕장', '사계해변', '보롬왓', '비밀의 숲']) {
       expect(markup).toContain(`사진 ${name}, 한국관광공사`)
     }
     expect(section('about-places-heading')).toContain(messages.about.places.note)

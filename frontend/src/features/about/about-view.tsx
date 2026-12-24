@@ -14,12 +14,12 @@ import {
   EMERGENCY_ROWS_SPECIMEN,
   FRAME_PHOTO,
   HERO_PHOTO,
-  INDOOR_PHOTO,
   MORNING_PHOTO,
   PARK_FACTS,
   PARK_PHOTO,
   PAVEMENT_SPECIMEN,
   RAIL_PLACES,
+  RAIN_PHOTO,
   RAIN_SWAP,
   SCALE_SPECIMEN,
   SCENE_HOURS,
@@ -118,7 +118,7 @@ export function AboutView() {
                 <Badge>{PARK_FACTS.leash}</Badge>
               </li>
               <li>
-                <Badge>{PARK_FACTS.indoor}</Badge>
+                <Badge>{PARK_FACTS.bring}</Badge>
               </li>
             </ul>
           </Scene>
@@ -128,7 +128,7 @@ export function AboutView() {
             hour={SCENE_HOURS[2]}
             href="/ai-plans/new"
             copy={copy.day.rain}
-            media={<SceneMedia photo={INDOOR_PHOTO} />}
+            media={<SceneMedia photo={RAIN_PHOTO} />}
           >
             <ol className="divide-border divide-y">
               <li className="flex gap-3 pb-2">
@@ -353,7 +353,10 @@ function Scene({
 function NightMedia() {
   return (
     <div data-about-media="" className="about-scene-media bg-intro-tint">
-      <div className={cn('flex h-full items-start md:items-center', CONTAINER_CLASS)}>
+      <div
+        data-about="night-card"
+        className={cn('flex h-full items-start md:items-center', CONTAINER_CLASS)}
+      >
         <ul aria-label={copy.day.night.listLabel} className="about-night-card bg-bg">
           {EMERGENCY_ROWS_SPECIMEN.map((row, index) => (
             <li

@@ -7,8 +7,11 @@ import {
   bodyOpacity,
   clamp,
   clockLabel,
+  dayPosition,
   dayState,
+  follow,
   mediaClip,
+  nightBlend,
   sceneProgress,
   smooth,
 } from '@/features/about/about-scroll-math'
@@ -54,11 +57,12 @@ function startAboutScroll(root: HTMLElement): (() => void) | null {
   const clock = find('clock')
   const walker = find('walker')
   const night = find('night')
+  const nightCard = find('night-card')
   const rail = find('rail')
   const count = find('count')
   const shot = find('shot')
   const flash = find('flash')
-  if (!hero || !day || !stage || !clock || !walker || !night) return null
+  if (!hero || !day || !stage || !clock || !walker || !night || !nightCard) return null
   if (!rail || !count || !shot || !flash) return null
 
   const scenes = [...stage.querySelectorAll<HTMLElement>('[data-about-scene]')].map((scene) => ({
@@ -68,19 +72,31 @@ function startAboutScroll(root: HTMLElement): (() => void) | null {
     body: scene.querySelector<HTMLElement>('[data-about-body]'),
   }))
   const total = Number(count.dataset['value'])
-  const touched = new Set<HTMLElement>([hero, clock, walker, night])
+  const touched = new Set<HTMLElement>([hero, clock, walker, night, nightCard])
   let frame = 0
+  /** 화면이 그리고 있는 스크롤 위치. 실제 위치를 조금 늦게 따라간다 */
+  let shownY = window.scrollY
+  let drawnAt: number | null = null
   let flashed = false
   let railTaken = false
 
-  const draw = () => {
-    frame = 0
+  const draw = (now: number) => {
     const view = window.innerHeight
+    const targetY = window.scrollY
+    // 한 화면 넘게 뛰면(새로고침 · 앵커 이동) 지나온 장면을 되감지 않고 바로 선다
+    shownY =
+      Math.abs(targetY - shownY) > view
+        ? targetY
+        : follow(shownY, targetY, drawnAt === null ? 16 : now - drawnAt)
+    const settled = shownY === targetY
+    drawnAt = settled ? null : now
+    const lag = targetY - shownY
 
     // 읽기를 먼저 끝내고 쓴다 — 섞으면 프레임마다 배치를 다시 계산한다
-    const heroTop = hero.getBoundingClientRect().top
+    const heroTop = hero.getBoundingClientRect().top + lag
     const dayRect = day.getBoundingClientRect()
     const railRect = rail.getBoundingClientRect()
+    const railTop = railRect.top + lag
     const shotTop = shot.getBoundingClientRect().top
     const width = stage.clientWidth
     const stageTop = parseFloat(getComputedStyle(stage).top) || 0
@@ -94,7 +110,10 @@ function startAboutScroll(root: HTMLElement): (() => void) | null {
     )
 
     const room = dayRect.height - stage.offsetHeight
-    const { scene, walk } = dayState(room > 0 ? (stageTop - dayRect.top) / room : 0)
+    const progress = room > 0 ? (stageTop - dayRect.top - lag) / room : 0
+    const { scene, walk } = dayState(progress)
+    const position = dayPosition(progress)
+    const blend = nightBlend(scene, walk)
     const last = scenes.length - 1
     const forward = scene % 2 === 0
     const reach = Math.max(0, width - dogWidth - edge * 2)
@@ -104,31 +123,39 @@ function startAboutScroll(root: HTMLElement): (() => void) | null {
     walker.style.transform = `translateX(${offset}px) scaleX(${forward && scene !== last ? 1 : -1})`
     walker.dataset['pose'] = scene === last ? 'sit' : 'walk'
     clock.textContent = clockLabel(scene, walk)
-    night.style.opacity = String(
-      scene === last ? 1 : scene === last - 1 ? clamp((walk - 0.4) / 0.25) : 0,
-    )
+    night.style.opacity = String(blend.floor)
+    nightCard.style.opacity = String(blend.card)
 
     scenes.forEach(({ scene: element, media, photo, body }, index) => {
       const opacity = bodyOpacity(index, scene, walk)
       element.dataset['current'] = String(opacity > 0.5)
-      if (media) media.style.clipPath = mediaClip(index, { scene, walk, dogX, width })
+      if (media && index === last) {
+        media.style.clipPath = 'none'
+        media.style.opacity = String(blend.floor)
+      } else if (media) {
+        media.style.clipPath = mediaClip(index, { scene, walk, dogX, width })
+        // 다 물든 뒤에는 뺀다 — 소수 픽셀 자리에서 아래 사진이 가는 선으로 비친다
+        media.style.opacity = blend.floor === 1 ? '0' : '1'
+      }
       if (photo) {
-        const passed = clamp((scene + walk - index + 1) / 2)
+        const passed = clamp((position - index + 1) / 2)
         photo.style.transform = `translateY(${-9 * passed}%)`
       }
       if (body) body.style.opacity = String(opacity)
     })
 
-    const railProgress = clamp((view - railRect.top) / (view + railRect.height))
+    const railProgress = clamp((view - railTop) / (view + railRect.height))
     if (!railTaken) rail.scrollLeft = railRoom * railProgress
     count.textContent = String(
-      Math.round(total * smooth(clamp((view - railRect.top + 120) / (view * 0.55)))),
+      Math.round(total * smooth(clamp((view - railTop + 120) / (view * 0.55)))),
     )
 
     if (!flashed && shotTop < view * 0.35 && shotTop > -view) {
       flashed = true
       flash.animate([{ opacity: 0.95 }, { opacity: 0 }], { duration: 700, easing: 'ease-out' })
     }
+
+    frame = settled ? 0 : requestAnimationFrame(draw)
   }
 
   const schedule = () => {
@@ -147,9 +174,10 @@ function startAboutScroll(root: HTMLElement): (() => void) | null {
     const stageTop = parseFloat(getComputedStyle(stage).top) || 0
     const dayTop = window.scrollY + day.getBoundingClientRect().top - stageTop
     window.scrollTo({ top: dayTop + room * sceneProgress(index), behavior: 'instant' })
+    shownY = window.scrollY
   }
 
-  draw()
+  draw(performance.now())
   window.addEventListener('scroll', schedule, { passive: true })
   window.addEventListener('resize', schedule)
   stage.addEventListener('focusin', revealFocused)
