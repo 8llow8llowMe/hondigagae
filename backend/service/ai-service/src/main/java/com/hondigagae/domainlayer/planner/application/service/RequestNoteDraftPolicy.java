@@ -41,7 +41,7 @@ import lombok.extern.slf4j.Slf4j;
 public final class RequestNoteDraftPolicy {
 
     /**
-     * 근거 개수 상한. 프롬프트 규칙 4 · {@code OllamaLlmAdapter} 의 상한과 같다.
+     * 근거 개수 상한. 프롬프트 규칙 4 · {@code SpringAiLlmAdapter} 의 상한과 같다.
      * 서버 문장이 잘려 나가지 않게 그 문장을 앞에 두고 여기서 다시 자른다.
      */
     static final int MAX_REASONS = 3;

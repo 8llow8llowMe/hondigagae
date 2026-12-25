@@ -81,8 +81,8 @@
 | GET | `/api/v1/ai-plans/jobs/{jobId}/stream` | SSE — 상태 변경 시에만 이벤트, 종결 시 서버가 닫음. 페이로드는 폴링과 동일(`conditions` 포함) |
 | POST | `/api/v1/ai-plans/packing-list/{planId}` | 반려견 여행 준비물 AI 생성 (동기, 예보·특성·일정 근거) |
 
-LLM 연동 완료(**Spring AI + Ollama**, 공유 인프라 로컬 LLM, 구조화 출력).
-모델 교체는 `AI_LLM_MODEL` 값 하나, provider 교체는 어댑터·모델 빈 추가로 끝난다.
+LLM 연동 완료(**Spring AI**, 구조화 출력). provider 는 `AI_LLM_PROVIDER` 로 Ollama(로컬 LLM) · OpenAI 중에서 고른다 (#1560).
+모델 교체는 `AI_LLM_MODEL` 값 하나, 새 provider 는 모델 빈·요청 옵션 추가로 끝난다.
 on/off 스위치와 스텁 어댑터는 두지 않는다(2026-09-03 제거). 프론트 개발자가 백엔드를 로컬에
 띄우지 않고 dev 서버에 직접 붙기로 해서, LLM 없는 환경을 위한 분기가 필요 없어졌다.
 
