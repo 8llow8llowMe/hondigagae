@@ -29,8 +29,7 @@ import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactor
  *
  * <p>고정하는 것은 셋이다.
  * <ul>
- *   <li><b>둘 다 비우면 시간 값은 Lettuce 기본 그대로다.</b> redis-core 를 쓰는 서비스는
- *       넷(auth · tour · ai · api-gateway)인데 값을 적은 곳은 게이트웨이뿐이라, 나머지 셋은 이 변경으로 바뀌는 게 없어야 한다
+ *   <li><b>둘 다 비우면 시간 값은 Lettuce 기본 그대로다.</b> 답 없는 연결을 버리는 장치(#1570)도 달지 않는다
  *   <li><b>적으면 standalone · sentinel 둘 다에 걸린다</b> — dev/prod 가 언젠가 sentinel 로 바뀌어도 값이 조용히 빠지지 않는다
  *   <li><b>명령 타임아웃이 리액티브 명령에도 걸린다</b> — Lettuce 기본({@code TimeoutOptions} 꺼짐)으로는
  *       동기 호출만 Spring Data Redis 가 60초에서 끊고, 리액티브 명령(게이트웨이 레이트 리밋)은 상한이 없다
@@ -42,7 +41,7 @@ class RedisConfigurerClientTimeoutTest {
     private static final int PORT = 6379;
 
     private static final RedisConfigurer configurer = new RedisConfigurer();
-    private static final ClientResources RESOURCES = configurer.redisClientResources();
+    private static final ClientResources RESOURCES = configurer.redisClientResources(properties(RedisMode.STANDALONE, null, null));
 
     @AfterAll
     static void shutdownResources() {

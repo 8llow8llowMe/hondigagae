@@ -1,6 +1,7 @@
 package com.hondigagae.redis.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.hondigagae.redis.properties.RedisProperties;
 import com.hondigagae.redis.properties.enums.RedisMode;
@@ -11,7 +12,10 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.LockSupport;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.dao.DataAccessException;
+import org.springframework.dao.QueryTimeoutException;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
@@ -30,11 +34,11 @@ class RedisDeadMasterFailoverTest {
                  default -> null;
              })) {
             masterPort.set(oldMaster.port());
+            RedisProperties properties = new RedisProperties(RedisMode.SENTINEL, null, 0, "mymaster", null, null,
+                "127.0.0.1:" + sentinel.port(), null, Duration.ofSeconds(1), Duration.ofSeconds(2));
             RedisConfigurer configurer = new RedisConfigurer();
-            ClientResources resources = configurer.redisClientResources();
-            LettuceConnectionFactory factory = (LettuceConnectionFactory) configurer.redisConnectionFactory(
-                new RedisProperties(RedisMode.SENTINEL, null, 0, "mymaster", null, null,
-                    "127.0.0.1:" + sentinel.port(), null, Duration.ofSeconds(1), Duration.ofSeconds(2)), resources);
+            ClientResources resources = configurer.redisClientResources(properties);
+            LettuceConnectionFactory factory = (LettuceConnectionFactory) configurer.redisConnectionFactory(properties, resources);
             factory.afterPropertiesSet();
             factory.start();
             try {
@@ -45,6 +49,49 @@ class RedisDeadMasterFailoverTest {
                 masterPort.set(newMaster.port());
 
                 assertThat(readWithin(template, Duration.ofSeconds(15))).isEqualTo("new");
+            } finally {
+                factory.destroy();
+                resources.shutdown(0, 0, TimeUnit.SECONDS);
+            }
+        }
+    }
+
+    @ParameterizedTest(name = "명령 타임아웃 {0}")
+    @ValueSource(strings = {"PT3S", ""})
+    @DisplayName("6초 멈췄다 살아난 Redis 에서 명령이 두 번 실행되지 않는다")
+    void doesNotReplayCommandsAfterAStall(String commandTimeout) throws Exception {
+        AtomicInteger executed = new AtomicInteger();
+        try (FakeRedisNode redis = new FakeRedisNode(command -> switch (command) {
+            case "INCR" -> ":" + executed.incrementAndGet() + "\r\n";
+            case "PING" -> "+PONG\r\n";
+            default -> null;
+        })) {
+            Duration timeout = commandTimeout.isEmpty() ? null : Duration.parse(commandTimeout);
+            RedisProperties properties = new RedisProperties(RedisMode.STANDALONE, "127.0.0.1", redis.port(),
+                null, null, null, null, null, timeout, Duration.ofSeconds(2));
+            RedisConfigurer configurer = new RedisConfigurer();
+            ClientResources resources = configurer.redisClientResources(properties);
+            LettuceConnectionFactory factory = (LettuceConnectionFactory) configurer.redisConnectionFactory(properties, resources);
+            factory.afterPropertiesSet();
+            factory.start();
+            try {
+                StringRedisTemplate template = new StringRedisTemplate(factory);
+                template.opsForValue().increment("warm");
+                executed.set(0);
+
+                redis.hang();
+                Thread.ofVirtual().start(() -> {
+                    LockSupport.parkNanos(Duration.ofSeconds(6).toNanos());
+                    redis.resume();
+                });
+                if (timeout == null) {
+                    assertThat(template.opsForValue().increment("key")).isEqualTo(1);
+                } else {
+                    assertThatThrownBy(() -> template.opsForValue().increment("key")).isInstanceOf(QueryTimeoutException.class);
+                    LockSupport.parkNanos(Duration.ofSeconds(4).toNanos());
+                }
+
+                assertThat(executed).hasValue(1);
             } finally {
                 factory.destroy();
                 resources.shutdown(0, 0, TimeUnit.SECONDS);

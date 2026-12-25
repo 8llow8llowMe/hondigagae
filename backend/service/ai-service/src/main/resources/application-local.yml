@@ -14,6 +14,9 @@ infra:
     port: 6379
     password:
     key-prefix: ${REDIS_KEY_PREFIX:hondigagae:local}
+    # 응답 없는 Redis 를 60초(Lettuce 기본) 기다리지 않는다. 죽은 연결을 버리는 5초보다 짧아야 명령이 두 번 실행되지 않는다 (#1570).
+    command-timeout: 3s
+    connect-timeout: 2s
 
 eureka:
   client:
