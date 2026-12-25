@@ -68,6 +68,8 @@ public class WeatherForecastProcessor {
     private static final Duration LOCK_WAIT_TIMEOUT = Duration.ofMillis(1_500);
     /** 기다리는 동안 캐시를 다시 확인하는 간격. */
     private static final Duration LOCK_WAIT_POLL = Duration.ofMillis(150);
+    /** 최신 회차가 비어 직전 회차로 대신했을 때, 최신 회차를 다시 물어보기까지의 시간. */
+    private static final Duration FALLBACK_FRESHNESS = Duration.ofMinutes(30);
 
     private final WeatherObservationPort weatherObservationPort;
     private final WeatherForecastCachePort weatherForecastCachePort;
@@ -349,12 +351,17 @@ public class WeatherForecastProcessor {
      * <p>발표 시각 정각에 만료시키면 그 순간 모든 격자가 동시에 낡아 호출이 몰리고, 게다가
      * 발표 직후에는 일부 category 가 비어 오는 일이 있어 부실한 값을 받게 된다.
      * 유예는 그 구간을 지나 보내면서 호출도 아낀다.
+     *
+     * <p><b>그 시각이 이미 지났으면 지금부터 {@link #FALLBACK_FRESHNESS} 를 준다</b> (#1572). 최신 회차가 비어 직전 회차로
+     * 대신한 값이 그렇다. 그대로 두면 저장하자마자 낡은 것이 되어, 같은 구역을 묻는 장소마다 원천을 다시 부른다.
      */
     private LocalDateTime withGrace(LocalDateTime nextPublishAt, int graceMinutes) {
         if (nextPublishAt == null) {
             return null;
         }
-        return nextPublishAt.plusMinutes(graceMinutes);
+        LocalDateTime freshUntil = nextPublishAt.plusMinutes(graceMinutes);
+        LocalDateTime now = LocalDateTime.now();
+        return freshUntil.isAfter(now) ? freshUntil : now.plus(FALLBACK_FRESHNESS);
     }
 
     /**
