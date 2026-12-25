@@ -9,16 +9,23 @@ import com.hondigagae.redis.config.RedisPropertiesConfig;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import io.github.resilience4j.springboot3.circuitbreaker.autoconfigure.CircuitBreakerAutoConfiguration;
+import java.io.IOException;
 import java.time.Duration;
+import java.util.concurrent.locks.LockSupport;
 import java.util.function.BiConsumer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.env.YamlPropertySourceLoader;
 import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
-import org.springframework.data.redis.RedisConnectionFailureException;
+import org.springframework.core.env.PropertySource;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.RedisSystemException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
@@ -81,17 +88,59 @@ class FailFastStringRedisTemplateTest {
     }
 
     @Test
-    @DisplayName("Redis 가 돌아오면 다시 쓴다")
+    @DisplayName("답은 오지만 느린 Redis 도 건너뛴다")
+    void opensWhenRedisIsSlow() {
+        run((template, circuit) -> {
+            assertThat(template.opsForValue().get("warm")).isNull();
+            server.delay(600);
+
+            for (int index = 0; index < 8 && circuit.getState() == CircuitBreaker.State.CLOSED; index++) {
+                template.opsForValue().get("key");
+            }
+
+            assertThat(circuit.getState()).isEqualTo(CircuitBreaker.State.OPEN);
+        });
+    }
+
+    @Test
+    @DisplayName("Redis 가 돌아오면 스스로 다시 쓴다")
     void recoversWhenRedisComesBack() {
         run((template, circuit) -> {
-            circuit.transitionToOpenState();
-            assertThatThrownBy(() -> template.opsForValue().get("key")).isInstanceOf(RedisConnectionFailureException.class);
+            assertThat(template.opsForValue().get("warm")).isNull();
+            server.hang();
+            readAllKeys(template);
+            assertThat(circuit.getState()).isEqualTo(CircuitBreaker.State.OPEN);
 
-            circuit.transitionToHalfOpenState();
+            server.resume();
 
-            assertThat(template.opsForValue().get("key")).isNull();
+            assertThat(readsAgainWithin(template, Duration.ofSeconds(15))).isTrue();
             assertThat(circuit.getState()).isEqualTo(CircuitBreaker.State.CLOSED);
         });
+    }
+
+    /** 타임아웃이 빠져도 기동은 멀쩡하고 Lettuce 기본(60초)으로 조용히 돌아간다. 게이트웨이와 같은 방식으로 고정한다. */
+    @ParameterizedTest(name = "application-{0}.yml")
+    @ValueSource(strings = {"local", "dev", "prod"})
+    @DisplayName("세 프로파일 모두 명령 1초 · 연결 2초로 끊는다")
+    void everyProfileSetsShortRedisTimeouts(String profile) throws IOException {
+        PropertySource<?> yml = new YamlPropertySourceLoader()
+            .load(profile, new ClassPathResource("application-" + profile + ".yml")).getFirst();
+
+        assertThat(yml.getProperty("infra.redis.command-timeout")).hasToString("1s");
+        assertThat(yml.getProperty("infra.redis.connect-timeout")).hasToString("2s");
+    }
+
+    private static boolean readsAgainWithin(StringRedisTemplate template, Duration limit) {
+        long deadline = System.nanoTime() + limit.toNanos();
+        while (System.nanoTime() < deadline) {
+            try {
+                template.opsForValue().get("key");
+                return true;
+            } catch (DataAccessException exception) {
+                LockSupport.parkNanos(Duration.ofMillis(100).toNanos());
+            }
+        }
+        return false;
     }
 
     private static Duration readAllKeys(StringRedisTemplate template) {

@@ -43,12 +43,15 @@ resilience4j:
         base-config: default
         slow-call-duration-threshold: 2s
       # Redis (캐시 · 절약용 락). 응답이 없으면 명령마다 1초를 기다리는데 추천은 예보 키 54개를 차례로 읽는다 (#1568).
-      # 최근 4번 중 2번을 못 받으면 5초 동안 건너뛴다. 창을 작게 둬야 몇 초 안에 열린다.
+      # 최근 4번 중 2번을 못 받거나 대부분이 300ms 를 넘으면 2초 동안 건너뛴다. 창을 작게 둬야 몇 초 안에 열린다.
       redis:
         base-config: default
         sliding-window-size: 4
         minimum-number-of-calls: 2
-        wait-duration-in-open-state: 5s
+        # 정상은 1ms 안팎이다. 답은 오지만 느린 Redis 도 키마다 쌓이면 수십 초가 된다.
+        slow-call-duration-threshold: 300ms
+        # 길게 두면 1초 남짓한 순간 멈춤에도 캐시를 그만큼 건너뛰어 기상청 호출 한도를 쓴다.
+        wait-duration-in-open-state: 2s
         permitted-number-of-calls-in-half-open-state: 1
         # 타임아웃과 연결 실패만 센다. 쓰기 거부(READONLY)로 열리면 읽을 수 있는 낡은 캐시까지 버린다.
         record-exceptions:

@@ -12,14 +12,15 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * 연결은 받는 가짜 Redis. {@link #hang()} 뒤로는 명령을 읽기만 하고 답하지 않는다. 그 전에는 읽기에 "없음" 을, 쓰기에 읽기 전용
+ * 연결은 받는 가짜 Redis. {@link #hang()} 뒤로는 {@link #resume()} 까지 답하지 않는다. 그 전에는 읽기에 "없음" 을, 쓰기에 읽기 전용
  * 복제본의 거부를 돌려준다.
  */
 final class FakeRedisServer implements AutoCloseable {
 
     private final ServerSocket serverSocket = new ServerSocket(0, 50, InetAddress.getLoopbackAddress());
     private final List<Socket> sockets = new CopyOnWriteArrayList<>();
-    private volatile boolean hanging;
+    private boolean hanging;
+    private volatile long delayMillis;
 
     FakeRedisServer() throws IOException {
         Thread.ofVirtual().start(this::acceptAll);
@@ -29,8 +30,24 @@ final class FakeRedisServer implements AutoCloseable {
         return serverSocket.getLocalPort();
     }
 
-    void hang() {
+    synchronized void hang() {
         hanging = true;
+    }
+
+    /** 멈춘 동안 받은 명령에 순서대로 답하고 정상으로 돌아온다. */
+    synchronized void resume() {
+        hanging = false;
+        notifyAll();
+    }
+
+    void delay(long millis) {
+        delayMillis = millis;
+    }
+
+    private synchronized void awaitResumed() throws InterruptedException {
+        while (hanging) {
+            wait();
+        }
     }
 
     private void acceptAll() {
@@ -59,13 +76,15 @@ final class FakeRedisServer implements AutoCloseable {
                     String value = reader.readLine();
                     command = index == 0 ? value : command;
                 }
-                if (!hanging) {
-                    out.write(replyTo(command).getBytes(StandardCharsets.UTF_8));
-                    out.flush();
-                }
+                Thread.sleep(delayMillis);
+                awaitResumed();
+                out.write(replyTo(command).getBytes(StandardCharsets.UTF_8));
+                out.flush();
             }
         } catch (IOException exception) {
             // 테스트가 연결을 닫았다.
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
         }
     }
 
@@ -85,5 +104,6 @@ final class FakeRedisServer implements AutoCloseable {
         for (Socket socket : sockets) {
             socket.close();
         }
+        resume();
     }
 }
