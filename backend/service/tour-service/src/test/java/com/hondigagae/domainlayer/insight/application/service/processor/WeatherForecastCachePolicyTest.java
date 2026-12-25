@@ -42,7 +42,7 @@ class WeatherForecastCachePolicyTest {
 
     private static final double JEJU_LAT = 33.4996;
     private static final double JEJU_LNG = 126.5312;
-    private static final LocalDateTime NEXT_PUBLISH = LocalDateTime.of(2026, 8, 27, 14, 10);
+    private static final LocalDateTime NEXT_PUBLISH = LocalDateTime.now().plusHours(2);
 
     @Test
     @DisplayName("신선한 캐시가 있으면 기상청을 부르지 않는다")
@@ -165,6 +165,19 @@ class WeatherForecastCachePolicyTest {
     }
 
     @Test
+    @DisplayName("직전 회차로 대신한 예보도 저장하자마자 낡지 않는다 (#1572)")
+    void keepsFallbackForecastFreshForAWhile() {
+        FakeCache cache = new FakeCache(null);
+        FakeObservation origin = new FakeObservation();
+        origin.nextPublishAt = LocalDateTime.now().minusHours(3);
+
+        processor(cache, origin, new FakeLock(true), properties(1)).forecastsAt(JEJU_LAT, JEJU_LNG);
+
+        assertThat(cache.storedFreshUntil)
+            .isBetween(LocalDateTime.now().plusMinutes(29), LocalDateTime.now().plusMinutes(31));
+    }
+
+    @Test
     @DisplayName("격자를 묶으면 조회 격자와 캐시 키가 같은 값을 쓴다")
     void usesSameCoarsenedGridForQueryAndCacheKey() {
         // 둘이 갈라지면 캐시에 넣은 것과 다른 격자를 조회하게 되어, 기능은 정상으로 보이는 채로
@@ -241,6 +254,7 @@ class WeatherForecastCachePolicyTest {
 
         private int calls;
         private boolean failing;
+        private LocalDateTime nextPublishAt = NEXT_PUBLISH;
         private KmaGridPoint requestedGrid;
 
         @Override
@@ -252,7 +266,7 @@ class WeatherForecastCachePolicyTest {
             }
             return WeatherObservationQueryResult.builder()
                 .forecasts(List.of(forecast()))
-                .nextPublishAt(NEXT_PUBLISH)
+                .nextPublishAt(nextPublishAt)
                 .build();
         }
     }
