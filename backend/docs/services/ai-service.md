@@ -65,6 +65,8 @@ Controller → Facade → *JobProcessor → *Worker(@Async("aiPlanTaskExecutor")
   하나이고 Ollama(공유 인프라의 로컬 LLM)와 OpenAI API 가 함께 쓴다 (#1560). on/off 스위치나 스텁 어댑터는 두지 않는다 — BossPickSeoul 과
   같은 구조이고, 프론트 개발자가 백엔드를 로컬에 띄우지 않고 dev 서버에 붙기로 해서 LLM 없는
   환경을 위한 분기가 필요 없다. Spring AI 는 첫 호출 때 연결하므로 Ollama 가 없어도 기동은 된다.
+- **근거 · 메모에 새어 나온 후보 번호는 서버가 걷어낸다** (#1564, `CandidateNumberCleaner`). 일정에 넣은 번호는 장소 이름으로
+  바꾸고, 일정에 없는 번호를 말하는 문장은 뺀다. 프롬프트 규칙 6번이 1차 방어다.
 - **provider 는 `AI_LLM_PROVIDER` 로 고른다** (`OLLAMA` 기본 · `OPENAI`). provider 마다 갈리는 것은 모델 빈
   (`AiLlmModelConfig`)과 요청 옵션(`LlmRequestOptions` 구현)뿐이다.
   - `OPENAI` 는 `AI_LLM_API_KEY` 가 비면 기동에 실패한다. `AI_LLM_BASE_URL` 을 비우면 `https://api.openai.com` 이다.
@@ -75,6 +77,9 @@ Controller → Facade → *JobProcessor → *Worker(@Async("aiPlanTaskExecutor")
   - `LLM timing` 의 `totalMs` · `loadMs` · `decodeMs` 등은 Ollama 지표라 OpenAI 에서는 null 이다. `elapsedMs` 를 본다.
   - **프롬프트가 서비스 밖으로 나간다.** 여행 기간 · 예산 · 요청 문구(자유 입력) · 반려견 특성이 실린다. 개인정보
     처리방침(제5조 · 제13조)이 이 사실과 맞아야 운영에서 켤 수 있다.
+  - **추론 강도(`AI_LLM_REASONING_EFFORT`)가 곧 대기 시간이다.** 출력 토큰 대부분이 추론이다. dev 장소 50곳 · `gpt-6-luna`
+    실측(2026-12-25, 2 · 4 · 7일 각 2회): `none` 2~6초, `low` 6~10초, `medium` 17~29초, `high` 17~43초. 비 오는 날의 실내
+    배치와 일별 장소 수 · 동선은 `low` 와 `high` 가 비슷해 `low` 를 쓴다.
   - 동시성 1(`LlmCallGate` · `aiPlanTaskExecutor`)은 Ollama GPU 1대 기준이고 OpenAI 에서도 그대로다.
 - **모델 교체는 `AI_LLM_MODEL` 값 하나로 끝난다** (gpt-oss:20b / qwen2.5:7b-instruct / llama3.1:8b 등,
   Infra/ollama 참고). 새 provider(예: ANTHROPIC)는 spring-ai-{provider} 의존 + 모델 빈 +
