@@ -1,6 +1,6 @@
 ---
-name: dev-orchestrator
-description: 혼디가개 개발 작업을 SIMPLE·FEATURE·BUG·REFACTOR·ARCHITECTURE·LARGE_FEATURE와 복잡도 T0–T3로 분류한 뒤 역할과 호스트별 실행 수단을 고른다. Codex는 모델·추론 강도를, Cursor는 Ask·Plan·Agent 모드를 쓴다. xHigh는 T3에서만 승격한다. $dev-orchestrator 또는 /dev-orchestrator 요청과 비단순 개발 작업에서 필요한 하위 에이전트만 선택적으로 쓴다.
+name: orchestrator
+description: 혼디가개 개발 작업을 SIMPLE·FEATURE·BUG·REFACTOR·ARCHITECTURE·LARGE_FEATURE와 복잡도 T0–T3로 분류한 뒤 역할과 호스트별 실행 수단을 고른다. Claude Code와 Codex는 모델·추론 강도를, Cursor는 Ask·Plan·Agent 모드를 쓴다. xHigh는 T3에서만 승격한다. $orchestrator 또는 /orchestrator 요청과 비단순 개발 작업에서 필요한 하위 에이전트만 선택적으로 쓴다.
 ---
 
 # Development Orchestrator
@@ -11,7 +11,7 @@ description: 혼디가개 개발 작업을 SIMPLE·FEATURE·BUG·REFACTOR·ARCHI
 
 - Codex — [adapters/codex.md](adapters/codex.md). 역할 파일은 `.codex/agents/*.toml`, 운영 정본은 [docs/codex-agents.md](../../../docs/codex-agents.md)
 - Cursor — [adapters/cursor.md](adapters/cursor.md). 전용 역할 파일은 없다
-- Claude Code — [docs/claude-agents.md](../../../docs/claude-agents.md). 역할 파일은 `.claude/agents/*.md`
+- Claude Code — [adapters/claude-code.md](adapters/claude-code.md). 역할 파일은 `.claude/agents/*.md`, 운영 정본은 [docs/claude-agents.md](../../../docs/claude-agents.md)
 
 호스트를 구분할 수 없으면 메인 실행자가 같은 역할을 순서대로 수행하고, 다른 호스트의 모델 ID를 복사하지 않는다.
 
@@ -57,7 +57,7 @@ description: 혼디가개 개발 작업을 SIMPLE·FEATURE·BUG·REFACTOR·ARCHI
 - Gateway·Auth 공통 변경
 - 장애 원인 미상
 
-xHigh(Codex)와 별도 Plan·보안 검토(Cursor)는 `T3` 칸에서만 쓴다. 탐색 역할은 어떤 등급에서도 최상위 추론으로 올리지 않는다. 빠르게 파일을 찾고 호출 관계를 추적하는 일이기 때문이다.
+xHigh(Claude Code·Codex)와 별도 Plan·보안 검토(Cursor)는 `T3` 칸에서만 쓴다. Claude Code의 `architect`만 예외로 부를 때마다 xHigh다. 탐색 역할은 어떤 등급에서도 최상위 추론으로 올리지 않는다. 빠르게 파일을 찾고 호출 관계를 추적하는 일이기 때문이다.
 
 ### 3. EXPLORE
 
@@ -112,4 +112,4 @@ xHigh(Codex)와 별도 Plan·보안 검토(Cursor)는 `T3` 칸에서만 쓴다. 
 3. 필요한 수준의 최종 검토가 끝났다.
 4. CRITICAL/HIGH 지적이 해결되었다.
 5. 불필요한 변경과 겹치는 동시 편집이 없다.
-6. 보고에 `TYPE`, `COMPLEXITY`, 실제 사용한 역할과 호스트별 실행 수단(Codex는 모델·추론 강도, Cursor는 모드), 실행한 검증, 남은 위험이 있다.
+6. 보고에 `TYPE`, `COMPLEXITY`, 실제 사용한 역할과 호스트별 실행 수단(Claude Code·Codex는 모델·추론 강도, Cursor는 모드), 실행한 검증, 남은 위험이 있다.

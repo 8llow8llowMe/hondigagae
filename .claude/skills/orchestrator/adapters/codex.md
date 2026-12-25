@@ -1,10 +1,10 @@
 # Codex 어댑터
 
-Codex에서 `dev-orchestrator`를 실행할 때의 모델 선택이다. 작업 유형과 `T0`–`T3` 판정은 [SKILL.md](../SKILL.md)를 따른다. 역할 파일과 권한의 정본은 [docs/codex-agents.md](../../../../docs/codex-agents.md)다.
+Codex에서 `orchestrator`를 실행할 때의 모델 선택이다. 작업 유형과 `T0`–`T3` 판정은 [SKILL.md](../SKILL.md)를 따른다. 역할 파일과 권한의 정본은 [docs/codex-agents.md](../../../../docs/codex-agents.md)다.
 
 ## 호출
 
-- 명시 호출: `$dev-orchestrator 작업 내용`
+- 명시 호출: `$orchestrator 작업 내용`
 - 역할 파일을 고르기 전에 `TYPE`과 `COMPLEXITY`를 정한다.
 - 하위 에이전트를 만들 때 `model`과 `model_reasoning_effort`를 이 표의 칸으로 지정한다.
 - `fork_turns`로 부모 기록을 통째로 넘기지 않는다. 부모 모델과 추론 강도가 그대로 따라오고, spawn 시 지정이 적용되지 않는다.

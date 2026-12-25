@@ -1,8 +1,8 @@
 # Cursor 어댑터
 
-Cursor CLI와 Cursor 에이전트에서 `dev-orchestrator`를 실행할 때의 모드 선택이다. 작업 유형과 `T0`–`T3` 판정은 [SKILL.md](../SKILL.md)를 따른다.
+Cursor CLI와 Cursor 에이전트에서 `orchestrator`를 실행할 때의 모드 선택이다. 작업 유형과 `T0`–`T3` 판정은 [SKILL.md](../SKILL.md)를 따른다.
 
-Cursor는 `.agents/skills/dev-orchestrator/SKILL.md`를 프로젝트 스킬로 읽고, `/dev-orchestrator`로 호출할 수 있다. 루트 `AGENTS.md`도 규칙으로 읽는다. Codex용 모델 표를 이 호스트의 모델 ID로 복사하지 않는다.
+Cursor는 `.agents/skills/orchestrator/SKILL.md`를 프로젝트 스킬로 읽고, `/orchestrator`로 호출할 수 있다. 루트 `AGENTS.md`도 규칙으로 읽는다. Codex용 모델 표를 이 호스트의 모델 ID로 복사하지 않는다.
 
 ## 모드
 
