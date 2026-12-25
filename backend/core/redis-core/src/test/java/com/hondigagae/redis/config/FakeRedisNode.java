@@ -10,6 +10,7 @@ import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.locks.LockSupport;
 import java.util.function.Function;
 
 /**
@@ -22,6 +23,7 @@ final class FakeRedisNode implements AutoCloseable {
     private final List<Socket> sockets = new CopyOnWriteArrayList<>();
     private final Function<String, String> replies;
     private volatile boolean hanging;
+    private volatile boolean closed;
 
     /** @param replies 대문자 명령 이름 → RESP 답. null 이면 모르는 명령으로 답한다 */
     FakeRedisNode(Function<String, String> replies) throws IOException {
@@ -49,8 +51,9 @@ final class FakeRedisNode implements AutoCloseable {
         hanging = true;
     }
 
-    int acceptedConnections() {
-        return sockets.size();
+    /** 멈춘 동안 소켓에 쌓인 명령부터 이어서 처리한다. 잠깐 멈췄다 살아난 Redis 와 같다. */
+    void resume() {
+        hanging = false;
     }
 
     private void acceptAll() {
@@ -78,8 +81,8 @@ final class FakeRedisNode implements AutoCloseable {
                     String value = reader.readLine();
                     command = index == 0 ? value : command;
                 }
-                if (hanging) {
-                    continue;
+                while (hanging && !closed) {
+                    LockSupport.parkNanos(20_000_000L);
                 }
                 String reply = replies.apply(command.toUpperCase());
                 out.write((reply == null ? "-ERR unknown command\r\n" : reply).getBytes(StandardCharsets.UTF_8));
@@ -92,6 +95,7 @@ final class FakeRedisNode implements AutoCloseable {
 
     @Override
     public void close() throws IOException {
+        closed = true;
         serverSocket.close();
         for (Socket socket : sockets) {
             socket.close();

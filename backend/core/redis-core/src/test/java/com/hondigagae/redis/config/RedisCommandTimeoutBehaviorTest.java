@@ -42,7 +42,7 @@ class RedisCommandTimeoutBehaviorTest {
         RedisProperties properties = new RedisProperties(RedisMode.STANDALONE, server.host(), server.port(),
             null, null, null, null, null, COMMAND_TIMEOUT, Duration.ofSeconds(1));
         RedisConfigurer configurer = new RedisConfigurer();
-        resources = configurer.redisClientResources();
+        resources = configurer.redisClientResources(properties);
         factory = (LettuceConnectionFactory) configurer.redisConnectionFactory(properties, resources);
         factory.afterPropertiesSet();
     }

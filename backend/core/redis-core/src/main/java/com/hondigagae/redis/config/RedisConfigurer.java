@@ -24,12 +24,22 @@ import org.springframework.data.redis.serializer.StringRedisSerializer;
 
 public class RedisConfigurer {
 
-    /** 답이 없는 연결을 버리는 시간. 정상 명령은 1ms 안팎이고, 짧게 끊는 서비스의 명령 타임아웃(1초)보다 넉넉히 길다. */
+    /** 답이 없는 연결을 버리는 시간. 정상 명령은 1ms 안팎이다. */
     private static final Duration SILENT_CONNECTION_LIMIT = Duration.ofSeconds(5);
 
-    /** 모든 Redis 연결에 {@link SilentConnectionCloser} 를 단다 (#1570). */
+    /**
+     * 답 없는 연결을 버리는 {@link SilentConnectionCloser} 를 연결마다 단다 (#1570).
+     *
+     * <p><b>명령 타임아웃이 그보다 짧은 서비스에만 단다.</b> Lettuce 는 연결이 닫히면 아직 기다리는 명령을 새 연결로 다시
+     * 보낸다. 잠깐 멈췄다 살아난 Redis 에서는 같은 명령이 두 번 실행돼 로그인 실패 횟수가 둘씩 오르고 토큰 회전이 실패한다.
+     * 명령이 먼저 끝나 있으면 다시 보낼 것이 없다.
+     */
     @Bean(destroyMethod = "shutdown")
-    public ClientResources redisClientResources() {
+    public ClientResources redisClientResources(RedisProperties redisProperties) {
+        Duration commandTimeout = redisProperties.commandTimeout();
+        if (commandTimeout == null || commandTimeout.compareTo(SILENT_CONNECTION_LIMIT) >= 0) {
+            return ClientResources.create();
+        }
         return ClientResources.builder()
             .nettyCustomizer(new NettyCustomizer() {
                 @Override
@@ -124,7 +134,7 @@ public class RedisConfigurer {
      * 클라이언트 설정. 명령·연결 타임아웃은 적었을 때만 바꾼다 (#1253).
      *
      * <p><b>둘 다 비었으면 Lettuce 기본(명령 60초, 연결 10초, 감시 꺼짐)을 그대로 쓴다.</b> 빌더의 기본
-     * {@code ClientOptions} 는 감시가 켜져 있어 {@code ClientOptions.create()} 를 명시한다 — 값을 적지 않은 서비스(auth · ai)는 이 설정이 생기기 전과 같아야 한다.
+     * {@code ClientOptions} 는 감시가 켜져 있어 {@code ClientOptions.create()} 를 명시한다 — 값을 적지 않은 서비스는 이 설정이 생기기 전과 같아야 한다.
      *
      * <p><b>명령 타임아웃 감시({@code TimeoutOptions.enabled()})를 함께 켠다.</b> 빌더의 기본 {@code ClientOptions} 에는
      * 이것이 켜져 있는데, 연결 타임아웃을 담으려고 {@code ClientOptions} 를 새로 넘기면 기본이 통째로 바뀌어 감시가
