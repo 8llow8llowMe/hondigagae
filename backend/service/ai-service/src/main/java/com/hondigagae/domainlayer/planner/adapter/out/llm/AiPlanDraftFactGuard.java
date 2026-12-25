@@ -124,7 +124,7 @@ final class AiPlanDraftFactGuard {
     private static final Pattern HAEYO_ENDING = Pattern.compile("((?<![필중주])요|죠)[.!?~…\"'”’)」』]*\\s*$");
 
     /** 문장 경계. 마침표 · 물음표 · 느낌표 뒤 공백에서 자른다 — {@code 3.5km} 같은 소수점은 자르지 않는다. */
-    private static final Pattern SENTENCE_BOUNDARY = Pattern.compile("(?<=[.!?])\\s+");
+    static final Pattern SENTENCE_BOUNDARY = Pattern.compile("(?<=[.!?])\\s+");
 
     private final Map<Long, PlaceCandidate> candidateById;
     private final int dayCount;

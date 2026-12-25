@@ -523,6 +523,23 @@ class SpringAiLlmAdapterTest {
     }
 
     @Test
+    @DisplayName("근거 · 메모에 새어 나온 후보 번호는 이름으로 바꾸고, 일정에 없는 번호를 말하는 근거는 뺀다 (#1564)")
+    void replacesCandidateNumbersLeakedIntoSentences() {
+        stubResponse("""
+            {"days":[{"day":1,"items":[{"place":1,"note":"1은 비를 피하기 좋아요."},{"place":2,"note":"9는 쉬기 좋아요."}],"lodging":null}],
+             "reasons":[{"code":"PET_ALLOWED","description":"2는 전 견종이 들어갈 수 있어요."},
+                        {"code":"INDOOR_ALTERNATIVE","description":"3은 실내 박물관이에요."}]}
+            """);
+
+        AiPlanDraft draft = adapter.generatePlanDraft(
+            query(candidate(100L, "퍼펫 애견카페"), candidate(200L, "한림공원"), candidate(300L, "테디베어뮤지엄")));
+
+        assertThat(draft.days().get(0).items().get(0).note()).isEqualTo("퍼펫 애견카페는 비를 피하기 좋아요.");
+        assertThat(draft.days().get(0).items().get(1).note()).doesNotContain("9").isNotBlank();
+        assertThat(draft.reasons()).extracting(AiPlanDraftReason::description).containsExactly("한림공원은 전 견종이 들어갈 수 있어요.");
+    }
+
+    @Test
     @DisplayName("같은 장소가 여러 날에 걸치면 경고를 남긴다 (#570)")
     void warnsWhenTheSamePlaceRepeatsAcrossDays() {
         ListAppender<ILoggingEvent> appender = attachAppender();

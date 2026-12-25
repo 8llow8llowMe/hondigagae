@@ -23,11 +23,13 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.TimeoutException;
@@ -569,6 +571,10 @@ public class SpringAiLlmAdapter implements AiLlmPort {
         // 조사 교정이 쓸 이름. 후보 이름만 우리가 아는 이름이다.
         List<String> candidateTitles = candidates.stream().map(PlaceCandidate::title).toList();
 
+        List<LlmPlanDraftResponse.LlmPlanDay> llmDays = targetDays(safeList(draft.days()), query.regenerateDay());
+        // 문장에 새어 나온 후보 번호를 이름으로 되돌릴 때 쓴다. 일정에 넣은 번호만 이름으로 바꾼다 (#1564).
+        CandidateNumberCleaner numberCleaner = new CandidateNumberCleaner(candidateTitles, placedNumbers(llmDays));
+
         List<AiPlanDraftDay> days = new ArrayList<>();
         int dropped = 0;
         /*
@@ -578,7 +584,7 @@ public class SpringAiLlmAdapter implements AiLlmPort {
          */
         Map<Long, Set<Integer>> nonLodgingPlaceDays = new LinkedHashMap<>();
 
-        for (LlmPlanDraftResponse.LlmPlanDay day : targetDays(safeList(draft.days()), query.regenerateDay())) {
+        for (LlmPlanDraftResponse.LlmPlanDay day : llmDays) {
             List<AiPlanDraftItem> items = new ArrayList<>();
             for (LlmPlanDraftResponse.LlmPlanItem item : safeList(day.items())) {
                 PlaceCandidate matched = candidateAt(candidates, item.place());
@@ -595,11 +601,12 @@ public class SpringAiLlmAdapter implements AiLlmPort {
                         .add(day.day());
                 }
 
+                String note = cleanUserFacing(numberCleaner.clean(item.note()), candidateTitles);
                 items.add(AiPlanDraftItem.builder()
                     .itemType(itemType)
                     .placeId(matched.placeId())
                     .title(matched.title())
-                    .note(cleanUserFacing(item.note(), candidateTitles))
+                    .note(note == null && item.note() != null ? AiPlanDraftFactGuard.fallbackNote(matched) : note)
                     .build());
             }
             appendLodging(items, day, candidates);
@@ -614,14 +621,28 @@ public class SpringAiLlmAdapter implements AiLlmPort {
         return AiPlanDraft.builder()
             .days(days)
             // 근거 설명과 항목 메모는 사용자에게 그대로 보이는 문장이다 — 준비물 이유와 같은 정리를 거친다.
+            // 번호를 걷어낸 뒤 남는 문장이 없으면 근거째 뺀다.
             .reasons(safeList(draft.reasons()).stream()
+                .filter(reason -> reason.description() == null || numberCleaner.clean(reason.description()) != null)
                 .map(reason -> AiPlanDraftReason.builder()
                     .code(reason.code())
                     .name(reasonName(reason.code()))
-                    .description(cleanUserFacing(reason.description(), candidateTitles))
+                    .description(cleanUserFacing(numberCleaner.clean(reason.description()), candidateTitles))
                     .build())
                 .toList())
             .build();
+    }
+
+    /** 모델이 일정에 넣은 후보 번호. 항목과 숙소를 함께 센다. */
+    private static Set<Integer> placedNumbers(List<LlmPlanDraftResponse.LlmPlanDay> days) {
+        Set<Integer> numbers = new HashSet<>();
+        for (LlmPlanDraftResponse.LlmPlanDay day : days) {
+            safeList(day.items()).stream().map(LlmPlanDraftResponse.LlmPlanItem::place).filter(Objects::nonNull).forEach(numbers::add);
+            if (day.lodging() != null) {
+                numbers.add(day.lodging());
+            }
+        }
+        return numbers;
     }
 
     /**
