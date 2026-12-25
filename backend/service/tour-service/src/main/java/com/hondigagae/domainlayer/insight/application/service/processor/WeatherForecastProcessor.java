@@ -25,6 +25,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -77,6 +78,11 @@ public class WeatherForecastProcessor {
     private final MidTermForecastCachePort midTermForecastCachePort;
     private final ForecastRefreshLockPort forecastRefreshLockPort;
     private final KmaApiProperties kmaApiProperties;
+
+    /** 중기예보를 못 받은 구역과, 다시 물어도 되는 시각. 구역이 둘뿐이라 자라지 않는다. */
+    private final Map<MidTermRegion, LocalDateTime> midTermRetryAt = new ConcurrentHashMap<>();
+    /** 테스트가 줄일 수 있게 상수로 두지 않는다. */
+    Duration midTermRetryDelay = Duration.ofMinutes(5);
 
     /**
      * 좌표가 속한 격자의 단기예보 전체(약 5일치)를 시각순으로 준다.
@@ -200,12 +206,25 @@ public class WeatherForecastProcessor {
      * 중기예보를 캐시-원천 순으로 가져온다. 단기예보와 같은 폴백 순서를 쓴다.
      *
      * <p>실패는 빈 목록이다. 오늘 날씨를 묻는 사용자에게 중기예보 장애는 상관이 없다.
+     *
+     * <p><b>못 받은 직후에는 원천을 다시 부르지 않는다</b> (#1572). 최신 · 직전 회차가 모두 비면 캐시에 넣을 값이 없는데,
+     * 구역은 둘이고 추천은 장소 수십 곳을 판정한다. 그대로 두면 요청 하나가 같은 구역을 장소마다 물어 일 한도를 태운다.
      */
     private List<DailyWeather> midTermDailies(MidTermRegion region) {
+        LocalDateTime retryAt = midTermRetryAt.get(region);
+        if (retryAt != null && LocalDateTime.now().isBefore(retryAt)) {
+            return midTermForecastCachePort.find(region).map(CachedMidTermQueryResult::dailies).orElseGet(List::of);
+        }
         return loadWithRefreshLock(
             "midterm:" + region.cacheKey(),
             () -> midTermForecastCachePort.find(region).map(WeatherForecastProcessor::asView),
-            () -> fetchMidTerm(region));
+            () -> {
+                List<DailyWeather> dailies = fetchMidTerm(region);
+                if (dailies.isEmpty()) {
+                    midTermRetryAt.put(region, LocalDateTime.now().plus(midTermRetryDelay));
+                }
+                return dailies;
+            });
     }
 
     /** 단기예보 원천 호출. 성공하면 캐시에 넣는다. 실패·빈 응답은 빈 목록이다. */
