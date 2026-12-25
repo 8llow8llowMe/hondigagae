@@ -4,7 +4,6 @@ import com.hondigagae.domainlayer.insight.application.port.out.ForecastRefreshLo
 import com.hondigagae.redis.properties.RedisProperties;
 import java.time.Duration;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -51,18 +50,18 @@ public class RedisForecastRefreshLockAdapter implements ForecastRefreshLockPort 
     private final RedisProperties redisProperties;
 
     @Override
-    public Optional<String> tryAcquire(String key, Duration ttl) {
+    public Attempt tryAcquire(String key, Duration ttl) {
         String token = UUID.randomUUID().toString();
         try {
             Boolean acquired = stringRedisTemplate.opsForValue()
                 .setIfAbsent(buildKey(key), token, ttl);
-            return Boolean.TRUE.equals(acquired) ? Optional.of(token) : Optional.empty();
+            return Boolean.TRUE.equals(acquired) ? Attempt.acquired(token) : Attempt.heldElsewhere();
         } catch (RedisConnectionFailureException exception) {
             log.warn("Forecast refresh lock skipped, redis unavailable key={}", key);
-            return Optional.empty();
+            return Attempt.unavailable();
         } catch (Exception exception) {
             log.warn("Forecast refresh lock failed key={} reason={}", key, exception.getMessage());
-            return Optional.empty();
+            return Attempt.unavailable();
         }
     }
 

@@ -268,7 +268,8 @@ public class WeatherForecastProcessor {
      * <p>락을 못 잡았을 때의 처리가 이 메서드의 핵심이다.
      * <ol>
      *   <li>낡은 캐시라도 있으면 그것을 준다. 락 주인이 곧 새 값을 채우므로 낡음은 잠깐이다</li>
-     *   <li>캐시가 아예 없으면(콜드 스타트) 짧게 기다리며 캐시를 다시 본다</li>
+     *   <li>캐시가 아예 없으면(콜드 스타트) 짧게 기다리며 캐시를 다시 본다. 락 저장소가 고장이면 채워 줄 주인이
+     *       없으므로 기다리지 않는다</li>
      *   <li>그래도 없으면 <b>락 없이 원천을 부른다.</b> 중복 호출 한 건이 사용자에게 에러를
      *       내는 것보다 낫다 - 락은 절약 장치이지 정확성 장치가 아니다</li>
      * </ol>
@@ -286,15 +287,17 @@ public class WeatherForecastProcessor {
             return cached.get().values();
         }
 
-        Optional<String> token = forecastRefreshLockPort.tryAcquire(lockKey, refreshLockTtl());
-        if (token.isEmpty()) {
-            Optional<CachedView<T>> usable = cached.isPresent() ? cached : awaitCache(cacheFinder);
+        ForecastRefreshLockPort.Attempt attempt = forecastRefreshLockPort.tryAcquire(lockKey, refreshLockTtl());
+        if (attempt.status() != ForecastRefreshLockPort.Attempt.Status.ACQUIRED) {
+            // 락 저장소가 고장이면 캐시를 채워 줄 주인이 없다. 기다리지 않는다 (#1565).
+            boolean ownerWillFill = attempt.status() == ForecastRefreshLockPort.Attempt.Status.HELD_ELSEWHERE;
+            Optional<CachedView<T>> usable = cached.isPresent() || !ownerWillFill ? cached : awaitCache(cacheFinder);
             if (usable.isPresent()) {
                 log.debug("Refresh in progress elsewhere, serving cached value lockKey={} freshUntil={}",
                     lockKey, usable.get().freshUntil());
                 return usable.get().values();
             }
-            log.info("Refresh lock missed with no cache, calling origin unlocked lockKey={}", lockKey);
+            log.info("Refresh lock missed with no cache, calling origin unlocked lockKey={} status={}", lockKey, attempt.status());
             return originLoader.get();
         }
 
@@ -304,7 +307,7 @@ public class WeatherForecastProcessor {
                 return loaded;
             }
         } finally {
-            forecastRefreshLockPort.release(lockKey, token.get());
+            forecastRefreshLockPort.release(lockKey, attempt.token());
         }
 
         if (cached.isPresent()) {
