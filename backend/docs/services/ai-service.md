@@ -66,7 +66,8 @@ Controller → Facade → *JobProcessor → *Worker(@Async("aiPlanTaskExecutor")
   같은 구조이고, 프론트 개발자가 백엔드를 로컬에 띄우지 않고 dev 서버에 붙기로 해서 LLM 없는
   환경을 위한 분기가 필요 없다. Spring AI 는 첫 호출 때 연결하므로 Ollama 가 없어도 기동은 된다.
 - **근거 · 메모에 새어 나온 후보 번호는 서버가 걷어낸다** (#1564, `CandidateNumberCleaner`). 일정에 넣은 번호는 장소 이름으로
-  바꾸고, 일정에 없는 번호를 말하는 문장은 뺀다. 프롬프트 규칙 6번이 1차 방어다.
+  바꾸고, 일정에 없는 번호를 말하는 문장은 뺀다. 프롬프트 규칙 6번이 1차 방어다. 횟수 · 범위 · `4·3` 같은 정상 숫자를 지키려고
+  조건을 좁게 두었고, 바꾸거나 뺀 문장은 `LLM sentence carried a candidate number` 로그로 남는다.
 - **provider 는 `AI_LLM_PROVIDER` 로 고른다** (`OLLAMA` 기본 · `OPENAI`). provider 마다 갈리는 것은 모델 빈
   (`AiLlmModelConfig`)과 요청 옵션(`LlmRequestOptions` 구현)뿐이다.
   - `OPENAI` 는 `AI_LLM_API_KEY` 가 비면 기동에 실패한다. `AI_LLM_BASE_URL` 을 비우면 `https://api.openai.com` 이다.

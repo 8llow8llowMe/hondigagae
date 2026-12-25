@@ -2,9 +2,12 @@ package com.hondigagae.domainlayer.planner.adapter.out.llm;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 사용자에게 보이는 문장(근거 · 메모)에 새어 나온 <b>후보 번호</b>를 걷어낸다 (#1564).
@@ -19,20 +22,29 @@ import java.util.regex.Pattern;
  *   <li>{@code "카페(41)"} 처럼 괄호로 덧붙인 번호는 괄호째 지운다</li>
  * </ul>
  *
- * <p><b>번호로 보는 조건을 좁게 둔다.</b> 두 자리까지의 숫자 바로 뒤에 조사가 오거나
- * {@code 18번 숙박 후보} 처럼 번호라고 적었을 때만이다. {@code 2일차 · 60% · 10kg ·
- * 31℃} 처럼 단위가 붙은 숫자와 장소 이름 안의 숫자({@code 애월코스트34})는 건드리지 않는다.
+ * <p><b>번호로 보는 조건을 일부러 좁게 둔다.</b> 놓치면 어색한 문장이 남지만, 잘못 잡으면 맞던 문장이 거짓이 된다.
+ * <ul>
+ *   <li>숫자 바로 뒤에 {@code 은/는 · 이/가 · 을/를 · 과/와} 가 올 때. 뒤에 숫자가 더 오면({@code 1과 2일차}) 아니다</li>
+ *   <li>{@code 후보 41 · 18번 숙박 후보} 처럼 후보라고 적었을 때</li>
+ *   <li>{@code 41번은 · 18번 숙소} 는 두 자리일 때만. 한 자리는 횟수({@code 하루에 2번은})와 가를 수 없다</li>
+ * </ul>
+ * 가운뎃점은 나열로 보지 않는다 — {@code 제주 4·3} 이 있다. {@code 에서 · 의 · 로} 는 범위와 수치에 흔해 넣지 않는다.
  */
+@Slf4j
 final class CandidateNumberCleaner {
 
-    private static final String PARTICLE = "(?:에서는|에서|에는|으로|은|는|이|가|을|를|과|와|에|의|로)(?![가-힣])";
-    /** {@code "18번 숙소는"} 처럼 번호 뒤에 오는 장소 종류. "1번 산책" 같은 횟수와 가르려고 종류만 적는다. */
+    private static final String NUMBER = "\\d{1,2}";
+    private static final String LIST = NUMBER + "(?:\\s*(?:,|과|와)\\s*" + NUMBER + ")*";
+    private static final String PARTICLE = "(?=(?:은|는|이|가|을|를|과|와)(?![가-힣])(?!\\s*\\d))";
     private static final String PLACE_NOUN = "(?:숙박|숙소|펜션|호텔|음식점|식당|카페|관광지|여행지|장소|박물관|공원)";
-    /** 앞이 글자 · 숫자면 이름이나 수치의 일부다. "하루 2번은" 은 횟수, "1과 2일차" 는 일자다. */
-    private static final Pattern REFERENCE = Pattern.compile(
-        "(?<![가-힣A-Za-z0-9.~:/-])(?<!하루 )(?:후보\\s*)?(?:(\\d{1,2})번\\s*(?:[가-힣]+\\s*)?후보|(\\d{1,2})번(?=\\s+" + PLACE_NOUN + ")|(\\d{1,2})번?(?=" + PARTICLE + "|\\s*[,·]\\s*\\d{1,2}번?" + PARTICLE + ")"
-            + "(?!(?:과|와|\\s*[,·])\\s*\\d{1,2}\\s*일))");
-    private static final Pattern PARENTHESIZED = Pattern.compile("\\s*\\((?:후보\\s*)?\\d{1,2}번?\\)");
+    /** 앞이 글자 · 숫자 · 기호면 이름이나 수치의 일부다. */
+    private static final Pattern REFERENCE = Pattern.compile("(?<![가-힣A-Za-z0-9.~·:/-])(?:"
+        + "(?<labeled>" + NUMBER + ")번\\s*(?:[가-힣]+\\s*)?후보"
+        + "|후보\\s*(?<prefixed>" + NUMBER + ")(?:번|(?![0-9가-힣%℃])|" + PARTICLE + ")"
+        + "|(?<ordinal>\\d{2})번(?:" + PARTICLE + "|(?=\\s*" + PLACE_NOUN + "))"
+        + "|(?<list>" + LIST + ")" + PARTICLE + ")");
+    private static final Pattern PARENTHESIZED = Pattern.compile("\\s*\\((?:후보\\s*)?" + NUMBER + "번?(?:\\s*,\\s*" + NUMBER + "번?)*\\)");
+    private static final Pattern NUMBER_PATTERN = Pattern.compile(NUMBER);
 
     private final List<String> titles;
     private final Set<Integer> placedNumbers;
@@ -63,7 +75,9 @@ final class CandidateNumberCleaner {
         if (!changed) {
             return text;
         }
-        return kept.isEmpty() ? null : String.join(" ", kept);
+        String result = kept.isEmpty() ? null : String.join(" ", kept);
+        log.info("LLM sentence carried a candidate number before={} after={}", text, result);
+        return result;
     }
 
     private String cleanSentence(String sentence) {
@@ -72,26 +86,40 @@ final class CandidateNumberCleaner {
         StringBuilder out = new StringBuilder();
         int cursor = 0;
         while (matcher.find()) {
-            int group = matcher.group(1) != null ? 1 : matcher.group(2) != null ? 2 : 3;
-            if (insideTitle(text, matcher.start(group), matcher.end(group))) {
+            String numbers = Stream.of("labeled", "prefixed", "ordinal", "list")
+                .map(matcher::group).filter(Objects::nonNull).findFirst().orElseThrow();
+            if (insideTitle(text, matcher.start(), matcher.end())) {
                 continue;
             }
-            int number = Integer.parseInt(matcher.group(group));
-            if (number < 1 || number > titles.size() || !placedNumbers.contains(number)) {
+            String names = namesOf(numbers);
+            if (names == null) {
                 return null;
             }
-            String title = titles.get(number - 1);
             out.append(text, cursor, matcher.start());
             // "퍼펫 애견카페 41은" 처럼 이름을 이미 적었으면 번호만 지운다.
             String before = out.toString().stripTrailing();
-            if (before.endsWith(title)) {
+            if (before.endsWith(names)) {
                 out.setLength(before.length());
             } else {
-                out.append(title);
+                out.append(names);
             }
             cursor = matcher.end();
         }
         return out.append(text.substring(cursor)).toString();
+    }
+
+    /** 번호(나열이면 여럿)를 이름으로. 하나라도 일정에 없으면 null 이다. */
+    private String namesOf(String numbers) {
+        List<String> names = new ArrayList<>();
+        Matcher matcher = NUMBER_PATTERN.matcher(numbers);
+        while (matcher.find()) {
+            int number = Integer.parseInt(matcher.group());
+            if (number < 1 || number > titles.size() || !placedNumbers.contains(number)) {
+                return null;
+            }
+            names.add(titles.get(number - 1));
+        }
+        return String.join(", ", names);
     }
 
     private String removeParenthesized(String sentence) {

@@ -601,7 +601,7 @@ public class SpringAiLlmAdapter implements AiLlmPort {
                         .add(day.day());
                 }
 
-                String note = cleanUserFacing(numberCleaner.clean(item.note()), candidateTitles);
+                String note = cleanUserFacing(numberCleaner.clean(LlmTextCleaner.clean(item.note())), candidateTitles);
                 items.add(AiPlanDraftItem.builder()
                     .itemType(itemType)
                     .placeId(matched.placeId())
@@ -620,17 +620,30 @@ public class SpringAiLlmAdapter implements AiLlmPort {
 
         return AiPlanDraft.builder()
             .days(days)
-            // 근거 설명과 항목 메모는 사용자에게 그대로 보이는 문장이다 — 준비물 이유와 같은 정리를 거친다.
-            // 번호를 걷어낸 뒤 남는 문장이 없으면 근거째 뺀다.
-            .reasons(safeList(draft.reasons()).stream()
-                .filter(reason -> reason.description() == null || numberCleaner.clean(reason.description()) != null)
-                .map(reason -> AiPlanDraftReason.builder()
-                    .code(reason.code())
-                    .name(reasonName(reason.code()))
-                    .description(cleanUserFacing(numberCleaner.clean(reason.description()), candidateTitles))
-                    .build())
-                .toList())
+            .reasons(reasonsOf(draft, numberCleaner, candidateTitles))
             .build();
+    }
+
+    /**
+     * 근거. 설명은 항목 메모처럼 사용자에게 그대로 보이는 문장이라 같은 정리를 거친다. 후보 번호를 걷어낸 뒤 남는
+     * 문장이 없으면 근거째 뺀다.
+     */
+    private List<AiPlanDraftReason> reasonsOf(LlmPlanDraftResponse draft, CandidateNumberCleaner numberCleaner,
+                                              List<String> candidateTitles) {
+        List<AiPlanDraftReason> reasons = new ArrayList<>();
+        for (LlmPlanDraftResponse.LlmPlanReason reason : safeList(draft.reasons())) {
+            // 대괄호를 먼저 걷어내야 "[41]은" 의 번호가 조사 바로 앞에 놓인다.
+            String description = numberCleaner.clean(LlmTextCleaner.clean(reason.description()));
+            if (description == null && reason.description() != null) {
+                continue;
+            }
+            reasons.add(AiPlanDraftReason.builder()
+                .code(reason.code())
+                .name(reasonName(reason.code()))
+                .description(cleanUserFacing(description, candidateTitles))
+                .build());
+        }
+        return reasons;
     }
 
     /** 모델이 일정에 넣은 후보 번호. 항목과 숙소를 함께 센다. */
