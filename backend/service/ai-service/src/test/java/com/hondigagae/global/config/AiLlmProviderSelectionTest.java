@@ -22,14 +22,18 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.core.env.StandardEnvironment;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.reactive.function.client.WebClient;
 
 /** {@code ai-llm.provider} 하나로 모델 빈과 요청 옵션이 짝을 맞춰 바뀌는지 고정한다 (#1560). */
 class AiLlmProviderSelectionTest {
 
-    private final ApplicationContextRunner runner =
-        new ApplicationContextRunner().withUserConfiguration(TestConfig.class);
+    // Jenkins 는 Vault 값(AI_LLM_*)을 환경 변수로 넣고 테스트한다. 그대로 두면 기본값 검증이 배포 설정에 따라 깨지므로 뺀다.
+    private final ApplicationContextRunner runner = new ApplicationContextRunner()
+        .withInitializer(context -> context.getEnvironment().getPropertySources()
+            .remove(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME))
+        .withUserConfiguration(TestConfig.class);
 
     @Test
     @DisplayName("provider 를 비우면 Ollama 다 — 기존 배포가 그대로 뜬다")
