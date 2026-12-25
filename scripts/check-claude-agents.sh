@@ -10,7 +10,8 @@
 #   2. YAML frontmatter 존재, `name` / `description` 필수
 #   3. `name` 이 파일명과 일치 — 어긋나면 호출은 되는데 문서와 다른 이름이라 조용히 헷갈린다
 #   4. `model` 이 허용값인지
-#   5. 읽기 전용 역할이 실제로 읽기 전용인지 — `tools` 누락은 전체 도구 상속(=쓰기 가능)이다
+#   5. `effort` 가 있고 허용값인지 — 없으면 세션의 추론 강도를 물려받아 역할마다 비용이 흔들린다
+#   6. 읽기 전용 역할이 실제로 읽기 전용인지 — `tools` 누락은 전체 도구 상속(=쓰기 가능)이다
 #
 # 실행:
 #   sh scripts/check-claude-agents.sh
@@ -21,6 +22,7 @@ repo_root=$(git rev-parse --show-toplevel)
 agents_dir="$repo_root/.claude/agents"
 
 allowed_models="fable opus sonnet haiku inherit"
+allowed_efforts="low medium high xhigh max"
 
 # `tools` 를 생략하면 전체 도구를 상속한다 = 파일을 고칠 수 있다.
 # 읽기 전용이어야 하는 역할은 반드시 `tools` 를 명시해야 한다.
@@ -92,7 +94,15 @@ for file in "$agents_dir"/*.md; do
     fail "Unknown model: $rel: $model (allowed: $allowed_models)"
   fi
 
-  # 6. 읽기 전용 역할의 도구 권한
+  # 6. effort
+  effort=$(printf '%s\n' "$fm" | sed -n 's/^effort:[[:space:]]*//p' | head -n 1 | tr -d '"'"'")
+  if [ -z "$effort" ]; then
+    fail "Missing effort: $rel"
+  elif ! contains "$allowed_efforts" "$effort"; then
+    fail "Unknown effort: $rel: $effort (allowed: $allowed_efforts)"
+  fi
+
+  # 7. 읽기 전용 역할의 도구 권한
   if contains "$(printf '%s' "$read_only_roles" | tr '\n' ' ')" "$base"; then
     tools=$(printf '%s\n' "$fm" | sed -n 's/^tools:[[:space:]]*//p' | head -n 1)
     if [ -z "$tools" ]; then

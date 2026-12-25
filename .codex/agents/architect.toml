@@ -4,7 +4,7 @@ description = """
 Senior read-only architect for cross-module design, large refactors, distributed systems, security architecture, and complex performance decisions.
 """
 
-# 추론 강도는 파일에 고정하지 않는다. dev-orchestrator가 T0–T3에 맞춰 spawn 시 지정한다.
+# 추론 강도는 파일에 고정하지 않는다. orchestrator가 T0–T3에 맞춰 spawn 시 지정한다.
 model = "gpt-6-astra"
 sandbox_mode = "read-only"
 
