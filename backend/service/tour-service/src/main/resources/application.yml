@@ -42,6 +42,18 @@ resilience4j:
       kma-warning:
         base-config: default
         slow-call-duration-threshold: 2s
+      # Redis (캐시 · 절약용 락). 응답이 없으면 명령마다 1초를 기다리는데 추천은 예보 키 54개를 차례로 읽는다 (#1568).
+      # 최근 4번 중 2번을 못 받으면 5초 동안 건너뛴다. 창을 작게 둬야 몇 초 안에 열린다.
+      redis:
+        base-config: default
+        sliding-window-size: 4
+        minimum-number-of-calls: 2
+        wait-duration-in-open-state: 5s
+        permitted-number-of-calls-in-half-open-state: 1
+        # 타임아웃과 연결 실패만 센다. 쓰기 거부(READONLY)로 열리면 읽을 수 있는 낡은 캐시까지 버린다.
+        record-exceptions:
+          - org.springframework.dao.QueryTimeoutException
+          - org.springframework.data.redis.RedisConnectionFailureException
 
 # 기상청 예보. serviceKey 는 공공데이터포털 "디코딩(원문)" 키를 그대로 넣는다 -
 # 인코딩은 어댑터가 한다. 관광공사(B551011) 키와 같은 키를 쓸 수 있음이 실호출로 확인되어 있다.

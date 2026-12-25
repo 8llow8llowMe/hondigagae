@@ -47,6 +47,9 @@ infra:
     port: 6379
     password:
     key-prefix: ${REDIS_KEY_PREFIX:hondigagae:local}
+    # 응답 없는 Redis 를 60초(Lettuce 기본) 기다리지 않게 짧게 끊는다. 게이트웨이와 같은 값이다 (#1568).
+    command-timeout: 1s
+    connect-timeout: 2s
 
 # 장소 추천 예열(#1388)은 로컬에서 끈다 — 하루 8번 기상청 쿼터를 개발자 노트북이 태우지 않게 한다.
 # 확인이 필요하면 INSIGHT_RECOMMENDATION_PREWARM_ENABLED=true 로 켠다.

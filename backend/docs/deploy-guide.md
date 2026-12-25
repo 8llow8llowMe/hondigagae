@@ -120,7 +120,7 @@ Redis 는 dev 에서 BossPickSeoul dev 와 같은 `redis-node1`(192.168.0.11:637
 넘겨야 살고, 둘 중 하나가 비면 기동 시점에 어떤 env 를 넣어야 하는지 적힌 예외로 죽는다.
 
 Redis 명령·연결 타임아웃(`infra.redis.command-timeout` · `connect-timeout`, #1253)은 **env 가 아니라 yml 고정값**이라
-Vault 에 넣을 키가 없다. 게이트웨이만 세 프로파일에 `1s` · `2s` 를 적었고, 나머지 서비스는 비워 Lettuce 기본
+Vault 에 넣을 키가 없다. 게이트웨이와 tour-service(#1568)가 세 프로파일에 `1s` · `2s` 를 적었고, 나머지 서비스는 비워 Lettuce 기본
 (명령 60초 · 연결 10초)을 쓴다. 바꾸려면 해당 서비스의 `application-{env}.yml` 을 고쳐 배포한다 — 이유는 `modules.md` redis-core 절.
 
 ## DB 스키마 준비
