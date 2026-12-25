@@ -57,6 +57,9 @@ infra:
     master-name: ${REDIS_MASTER_NAME:}
     sentinel-nodes: ${REDIS_SENTINEL_NODES:}
     key-prefix: ${REDIS_KEY_PREFIX}
+    # 응답 없는 Redis 를 60초(Lettuce 기본) 기다리지 않게 짧게 끊는다. 게이트웨이와 같은 값이다 (#1568).
+    command-timeout: 1s
+    connect-timeout: 2s
 
 snowflake:
   datacenter-id: ${SNOWFLAKE_DATACENTER_ID}

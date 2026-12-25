@@ -80,7 +80,7 @@ yml 목록(`infra.redis.sentinels`)도 계속 받지만 로컬용 탈출구다 �
 돌다가 페일오버 때만 못 따라가고, 그때가 되어서야 드러난다.
 
 **명령·연결 타임아웃 (선택, #1253)**: `infra.redis.command-timeout` · `infra.redis.connect-timeout` 에 `1s` 같은
-Duration 을 적는다. 지금 적은 곳은 **api-gateway 뿐**이다(`1s` · `2s`). 다른 서비스가 적을지는 서비스별로 판단한다.
+Duration 을 적는다. 지금 적은 곳은 **api-gateway 와 tour-service**(#1568)다(둘 다 `1s` · `2s`). 다른 서비스가 적을지는 서비스별로 판단한다.
 
 - **둘 다 비우면 예전 팩토리 그대로다** — 클라이언트 설정 없이 만들어 Lettuce 기본을 쓴다. 그 기본은 명령이
   **동기 60초**(Spring Data Redis 가 끊는다) · **리액티브·비동기 상한 없음**(Lettuce `TimeoutOptions` 꺼짐), 연결 10초다.
