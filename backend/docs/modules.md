@@ -82,7 +82,7 @@ yml 목록(`infra.redis.sentinels`)도 계속 받지만 로컬용 탈출구다 �
 **명령·연결 타임아웃 (선택, #1253)**: `infra.redis.command-timeout` · `infra.redis.connect-timeout` 에 `1s` 같은
 Duration 을 적는다. 지금 적은 곳은 **api-gateway 와 tour-service**(#1568)다(둘 다 `1s` · `2s`). 다른 서비스가 적을지는 서비스별로 판단한다.
 
-- **둘 다 비우면 예전 팩토리 그대로다** — 클라이언트 설정 없이 만들어 Lettuce 기본을 쓴다. 그 기본은 명령이
+- **둘 다 비우면 Lettuce 기본 시간을 쓴다.** 그 기본은 명령이
   **동기 60초**(Spring Data Redis 가 끊는다) · **리액티브·비동기 상한 없음**(Lettuce `TimeoutOptions` 꺼짐), 연결 10초다.
   Redis 가 연결을 거부하면 바로 실패하지만 먹통(패킷 드롭 · 응답 없음)이면 그만큼 기다린다
 - **하나라도 적으면** `LettuceClientConfiguration` 으로 넘긴다(standalone · sentinel 같다). 명령 타임아웃 감시
@@ -96,7 +96,11 @@ Duration 을 적는다. 지금 적은 곳은 **api-gateway 와 tour-service**(#1
 - 공유 연결을 **처음** 맺을 때는 호출 스레드가 연결 타임아웃(+ 핸드셰이크, 명령 타임아웃만큼)을 기다린다. 리액티브 연결도 같고,
   동기·리액티브 공유 연결이 `LettuceConnectionFactory` 의 **락 하나**를 쓴다 — 기동 시점부터 먹통이면 첫 연결 시도들이 그 락에서
   줄을 선다. 그래서 리액티브 체인(WebFlux)에서 Redis 를 부르는 곳은 리액티브 템플릿이라도 **이벤트 루프 밖에서 구독한다**(게이트웨이)
-- 고정: `RedisConfigurerClientTimeoutTest`(설정 · 바인딩), `RedisCommandTimeoutBehaviorTest`(가짜 Redis 로 실제 예외 타입과 시간)
+- **답 없는 연결은 5초 뒤 닫고 다시 맺는다** (#1570, `SilentConnectionCloser`, 네 서비스 모두). 마스터 호스트가 신호 없이
+  사라지면 소켓은 끊긴 줄 모르고, Lettuce 는 연결이 닫혀야 Sentinel 에 마스터를 새로 묻는다. 없으면 새 마스터가 떠도 OS 가 재전송을
+  포기할 때까지(약 15분) 옛 소켓에 명령을 보낸다. 5초 넘게 걸리는 블로킹 명령(`BLPOP` 등)은 이 연결로 쓸 수 없다. 보낸 것이 없는 구독
+  연결은 재지 않아, 구독만 하던 연결이 끊긴 것은 여전히 늦게 안다
+- 고정: `RedisDeadMasterFailoverTest`(가짜 Sentinel · 마스터 둘) · `SilentConnectionCloserTest`, `RedisConfigurerClientTimeoutTest`(설정 · 바인딩), `RedisCommandTimeoutBehaviorTest`(가짜 Redis 로 실제 예외 타입과 시간)
 
 **포함 기준**: Redis 연동 서비스가 import 해서 쓰는 공통 설정만.
 

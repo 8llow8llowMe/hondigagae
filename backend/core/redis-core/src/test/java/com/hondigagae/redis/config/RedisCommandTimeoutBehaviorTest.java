@@ -6,7 +6,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.hondigagae.redis.properties.RedisProperties;
 import com.hondigagae.redis.properties.enums.RedisMode;
 import io.lettuce.core.RedisCommandTimeoutException;
+import io.lettuce.core.resource.ClientResources;
 import java.time.Duration;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -31,6 +33,7 @@ class RedisCommandTimeoutBehaviorTest {
     private static final Duration UPPER_BOUND = Duration.ofSeconds(5);
 
     private UnresponsiveRedisServer server;
+    private ClientResources resources;
     private LettuceConnectionFactory factory;
 
     @BeforeEach
@@ -38,13 +41,16 @@ class RedisCommandTimeoutBehaviorTest {
         server = new UnresponsiveRedisServer();
         RedisProperties properties = new RedisProperties(RedisMode.STANDALONE, server.host(), server.port(),
             null, null, null, null, null, COMMAND_TIMEOUT, Duration.ofSeconds(1));
-        factory = (LettuceConnectionFactory) new RedisConfigurer().redisConnectionFactory(properties);
+        RedisConfigurer configurer = new RedisConfigurer();
+        resources = configurer.redisClientResources();
+        factory = (LettuceConnectionFactory) configurer.redisConnectionFactory(properties, resources);
         factory.afterPropertiesSet();
     }
 
     @AfterEach
     void tearDown() throws Exception {
         factory.destroy();
+        resources.shutdown(0, 0, TimeUnit.SECONDS);
         server.close();
     }
 
