@@ -5,8 +5,10 @@ import com.hondigagae.redis.properties.enums.RedisMode;
 import io.lettuce.core.ClientOptions;
 import io.lettuce.core.SocketOptions;
 import io.lettuce.core.TimeoutOptions;
+import io.lettuce.core.resource.ClientResources;
+import io.lettuce.core.resource.NettyCustomizer;
+import io.netty.channel.Channel;
 import java.time.Duration;
-import java.util.Optional;
 import org.springframework.context.annotation.Bean;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.connection.RedisPassword;
@@ -22,11 +24,27 @@ import org.springframework.data.redis.serializer.StringRedisSerializer;
 
 public class RedisConfigurer {
 
+    /** 답이 없는 연결을 버리는 시간. 정상 명령은 1ms 안팎이고, 짧게 끊는 서비스의 명령 타임아웃(1초)보다 넉넉히 길다. */
+    private static final Duration SILENT_CONNECTION_LIMIT = Duration.ofSeconds(5);
+
+    /** 모든 Redis 연결에 {@link SilentConnectionCloser} 를 단다 (#1570). */
+    @Bean(destroyMethod = "shutdown")
+    public ClientResources redisClientResources() {
+        return ClientResources.builder()
+            .nettyCustomizer(new NettyCustomizer() {
+                @Override
+                public void afterChannelInitialized(Channel channel) {
+                    channel.pipeline().addFirst(new SilentConnectionCloser(SILENT_CONNECTION_LIMIT));
+                }
+            })
+            .build();
+    }
+
     @Bean
-    public RedisConnectionFactory redisConnectionFactory(RedisProperties redisProperties) {
+    public RedisConnectionFactory redisConnectionFactory(RedisProperties redisProperties, ClientResources redisClientResources) {
         RedisMode mode = redisProperties.mode() != null ? redisProperties.mode() : RedisMode.STANDALONE;
         boolean hasPassword = redisProperties.password() != null && !redisProperties.password().isBlank();
-        Optional<LettuceClientConfiguration> clientConfiguration = createClientConfiguration(redisProperties);
+        LettuceClientConfiguration clientConfiguration = createClientConfiguration(redisProperties, redisClientResources);
 
         return switch (mode) {
             case SENTINEL -> createSentinelConnectionFactory(redisProperties, hasPassword, clientConfiguration);
@@ -62,7 +80,7 @@ public class RedisConfigurer {
      * 스택트레이스만 보면 원인이 설정 누락이라는 것이 드러나지 않는다.
      */
     private LettuceConnectionFactory createSentinelConnectionFactory(
-        RedisProperties redisProperties, boolean hasPassword, Optional<LettuceClientConfiguration> clientConfiguration
+        RedisProperties redisProperties, boolean hasPassword, LettuceClientConfiguration clientConfiguration
     ) {
         String masterName = redisProperties.masterName();
         if (masterName == null || masterName.isBlank()) {
@@ -87,13 +105,11 @@ public class RedisConfigurer {
             sentinelConfig.setPassword(RedisPassword.of(redisProperties.password()));
         }
 
-        return clientConfiguration
-            .map(configuration -> new LettuceConnectionFactory(sentinelConfig, configuration))
-            .orElseGet(() -> new LettuceConnectionFactory(sentinelConfig));
+        return new LettuceConnectionFactory(sentinelConfig, clientConfiguration);
     }
 
     private LettuceConnectionFactory createStandaloneConnectionFactory(
-        RedisProperties redisProperties, boolean hasPassword, Optional<LettuceClientConfiguration> clientConfiguration
+        RedisProperties redisProperties, boolean hasPassword, LettuceClientConfiguration clientConfiguration
     ) {
         RedisStandaloneConfiguration standaloneConfig = new RedisStandaloneConfiguration(redisProperties.host(), redisProperties.port());
 
@@ -101,16 +117,14 @@ public class RedisConfigurer {
             standaloneConfig.setPassword(RedisPassword.of(redisProperties.password()));
         }
 
-        return clientConfiguration
-            .map(configuration -> new LettuceConnectionFactory(standaloneConfig, configuration))
-            .orElseGet(() -> new LettuceConnectionFactory(standaloneConfig));
+        return new LettuceConnectionFactory(standaloneConfig, clientConfiguration);
     }
 
     /**
-     * 명령·연결 타임아웃을 적었을 때만 클라이언트 설정을 만든다 (#1253).
+     * 클라이언트 설정. 명령·연결 타임아웃은 적었을 때만 바꾼다 (#1253).
      *
-     * <p><b>둘 다 비었으면 만들지 않는다.</b> 팩토리를 예전처럼 클라이언트 설정 없이 만들어 Lettuce 기본(명령 60초,
-     * 연결 10초)을 그대로 쓴다 — 값을 적지 않은 서비스(auth · ai)는 이 설정이 생기기 전과 같아야 한다.
+     * <p><b>둘 다 비었으면 Lettuce 기본(명령 60초, 연결 10초, 감시 꺼짐)을 그대로 쓴다.</b> 빌더의 기본
+     * {@code ClientOptions} 는 감시가 켜져 있어 {@code ClientOptions.create()} 를 명시한다 — 값을 적지 않은 서비스(auth · ai)는 이 설정이 생기기 전과 같아야 한다.
      *
      * <p><b>명령 타임아웃 감시({@code TimeoutOptions.enabled()})를 함께 켠다.</b> 빌더의 기본 {@code ClientOptions} 에는
      * 이것이 켜져 있는데, 연결 타임아웃을 담으려고 {@code ClientOptions} 를 새로 넘기면 기본이 통째로 바뀌어 감시가
@@ -120,9 +134,10 @@ public class RedisConfigurer {
      * <p>끊긴 동안 명령을 쌓아 두는 기본({@code DisconnectedBehavior.DEFAULT})은 바꾸지 않는다. 감시는 명령을 쓰는
      * 시점부터 시간을 재므로 재연결을 기다리며 쌓인 명령도 명령 타임아웃에 끝난다.
      */
-    private Optional<LettuceClientConfiguration> createClientConfiguration(RedisProperties redisProperties) {
+    private LettuceClientConfiguration createClientConfiguration(RedisProperties redisProperties, ClientResources clientResources) {
+        LettuceClientConfigurationBuilder builder = LettuceClientConfiguration.builder().clientResources(clientResources);
         if (!redisProperties.hasClientTimeouts()) {
-            return Optional.empty();
+            return builder.clientOptions(ClientOptions.create()).build();
         }
 
         SocketOptions.Builder socketOptions = SocketOptions.builder();
@@ -134,11 +149,11 @@ public class RedisConfigurer {
             .socketOptions(socketOptions.build())
             .build();
 
-        LettuceClientConfigurationBuilder builder = LettuceClientConfiguration.builder().clientOptions(clientOptions);
+        builder.clientOptions(clientOptions);
         if (redisProperties.commandTimeout() != null) {
             builder.commandTimeout(requirePositive(redisProperties.commandTimeout(), "infra.redis.command-timeout"));
         }
-        return Optional.of(builder.build());
+        return builder.build();
     }
 
     /**
