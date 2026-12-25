@@ -70,6 +70,9 @@ git pull --ff-only origin develop
 git checkout -b feature/fe/12-place-detail
 ```
 
+`/issue-start <번호>` 가 이 과정을 대신한다. 작업 트리에 커밋되지 않은 변경이 있으면 저장소 밖
+`../hondigagae-wt/<번호>-<요약>` 에 워크트리를 만들어 분기한다.
+
 > **클론 직후 한 번은 훅을 켠다** — `git config core.hooksPath .githooks` (§8-3).
 > 저장소마다 한 번이면 되고, 켜 두면 프론트 검사를 빠뜨린 push 가 걸린다.
 
