@@ -40,10 +40,10 @@ import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.metadata.ChatResponseMetadata;
 import org.springframework.ai.chat.metadata.DefaultUsage;
+import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.Prompt;
-import org.springframework.ai.ollama.OllamaChatModel;
 import org.springframework.ai.ollama.api.OllamaChatOptions;
 
 /**
@@ -54,12 +54,12 @@ import org.springframework.ai.ollama.api.OllamaChatOptions;
  * 코드표로 채우므로, 그 채움이 실제로 일어나는지와 번호가 어긋났을 때 무엇을 버리는지를 여기서 고정한다.
  */
 @ExtendWith(MockitoExtension.class)
-class OllamaLlmAdapterTest {
+class SpringAiLlmAdapterTest {
 
     @Mock
-    private OllamaChatModel ollamaChatModel;
+    private ChatModel chatModel;
 
-    private OllamaLlmAdapter adapter;
+    private SpringAiLlmAdapter adapter;
 
     @BeforeEach
     void setUp() {
@@ -253,7 +253,7 @@ class OllamaLlmAdapterTest {
             .isInstanceOf(AiPlanException.class)
             .extracting(e -> ((AiPlanException) e).getErrorCode())
             .isEqualTo(AiPlanErrorCode.LLM_EMPTY_PLAN);
-        verify(ollamaChatModel, times(2)).call(any(Prompt.class));
+        verify(chatModel, times(2)).call(any(Prompt.class));
     }
 
     @Test
@@ -307,18 +307,18 @@ class OllamaLlmAdapterTest {
     @Test
     @DisplayName("단위 없는 정수 keep-alive 는 초 단위로 바꿔 보내고 단위 있는 값은 그대로 둔다 — Ollama 가 단위 없는 문자열을 400 으로 거부한다 (#1321)")
     void normalizesUnitlessKeepAlive() {
-        assertThat(OllamaLlmAdapter.ollamaKeepAlive("-1")).isEqualTo("-1s");
-        assertThat(OllamaLlmAdapter.ollamaKeepAlive(" 300 ")).isEqualTo("300s");
-        assertThat(OllamaLlmAdapter.ollamaKeepAlive("-1m")).isEqualTo("-1m");
-        assertThat(OllamaLlmAdapter.ollamaKeepAlive("24h")).isEqualTo("24h");
-        assertThat(OllamaLlmAdapter.ollamaKeepAlive("30m")).isEqualTo("30m");
-        assertThat(OllamaLlmAdapter.ollamaKeepAlive(null)).isNull();
+        assertThat(OllamaRequestOptions.ollamaKeepAlive("-1")).isEqualTo("-1s");
+        assertThat(OllamaRequestOptions.ollamaKeepAlive(" 300 ")).isEqualTo("300s");
+        assertThat(OllamaRequestOptions.ollamaKeepAlive("-1m")).isEqualTo("-1m");
+        assertThat(OllamaRequestOptions.ollamaKeepAlive("24h")).isEqualTo("24h");
+        assertThat(OllamaRequestOptions.ollamaKeepAlive("30m")).isEqualTo("30m");
+        assertThat(OllamaRequestOptions.ollamaKeepAlive(null)).isNull();
     }
 
     @Test
     @DisplayName("단위 없는 -1 을 설정해도 요청에는 -1s 로 실린다 (#1321)")
     void unitlessConfiguredKeepAliveIsSentWithSeconds() {
-        OllamaLlmAdapter pinned = adapter(new AiLlmProperties(null, null, null, null, null, null, null, null, null, null, null, "-1"));
+        SpringAiLlmAdapter pinned = adapter(new AiLlmProperties(null, null, null, null, null, null, null, null, null, null, null, "-1"));
         stubResponse("""
             {"items":[]}
             """);
@@ -331,7 +331,7 @@ class OllamaLlmAdapterTest {
     @Test
     @DisplayName("준비물 요청 옵션에도 설정한 keep-alive 가 실린다 — 두 호출이 같은 옵션 조립을 쓴다")
     void packingRequestCarriesConfiguredKeepAlive() {
-        OllamaLlmAdapter pinned = adapter(new AiLlmProperties(null, null, null, null, null, null, null, null, null, null, null, "10m"));
+        SpringAiLlmAdapter pinned = adapter(new AiLlmProperties(null, null, null, null, null, null, null, null, null, null, null, "10m"));
         stubResponse("""
             {"items":[]}
             """);
@@ -382,13 +382,13 @@ class OllamaLlmAdapterTest {
             .isInstanceOf(AiPlanException.class)
             .extracting(e -> ((AiPlanException) e).getErrorCode())
             .isEqualTo(AiPlanErrorCode.NO_PLACE_CANDIDATES);
-        verify(ollamaChatModel, never()).call(any(Prompt.class));
+        verify(chatModel, never()).call(any(Prompt.class));
     }
 
     @Test
     @DisplayName("모델 호출 실패는 LLM_UNAVAILABLE 로 올린다")
     void modelFailureIsUnavailable() {
-        when(ollamaChatModel.call(any(Prompt.class))).thenThrow(new IllegalStateException("connection refused"));
+        when(chatModel.call(any(Prompt.class))).thenThrow(new IllegalStateException("connection refused"));
 
         assertThatThrownBy(() -> adapter.generatePlanDraft(query(candidate(100L, "장소"))))
             .isInstanceOf(AiPlanException.class)
@@ -445,7 +445,7 @@ class OllamaLlmAdapterTest {
     void readTimeoutIsItsOwnCode() {
         // dev 에서 두 번 실패했는데 코드가 서로 달랐고(AIPLAN_007 / AIPLAN_010) 원인을 좁힐
         // 수 없었다(#232). 타임아웃은 "잠시 후 다시" 가 아니라 "조건을 줄여 보세요" 다.
-        when(ollamaChatModel.call(any(Prompt.class)))
+        when(chatModel.call(any(Prompt.class)))
             .thenThrow(new IllegalStateException("I/O error", new SocketTimeoutException("Read timed out")));
 
         assertThatThrownBy(() -> adapter.generatePlanDraft(query(candidate(100L, "장소"))))
@@ -459,7 +459,7 @@ class OllamaLlmAdapterTest {
     void findsTimeoutDeepInTheCauseChain() {
         // RestClient 가 ResourceAccessException 으로 감싸고 그 안에 SocketTimeoutException 이
         // 들어 있다. 실제 사슬은 여기보다 한두 겹 더 깊다.
-        when(ollamaChatModel.call(any(Prompt.class))).thenThrow(new IllegalStateException("outer",
+        when(chatModel.call(any(Prompt.class))).thenThrow(new IllegalStateException("outer",
             new IllegalStateException("middle", new SocketTimeoutException("Read timed out"))));
 
         assertThatThrownBy(() -> adapter.generatePlanDraft(query(candidate(100L, "장소"))))
@@ -608,7 +608,7 @@ class OllamaLlmAdapterTest {
             .keyValue("eval-duration", Duration.ofMillis(18_179))
             .usage(new DefaultUsage(5644, 342))
             .build();
-        when(ollamaChatModel.call(any(Prompt.class)))
+        when(chatModel.call(any(Prompt.class)))
             .thenReturn(new ChatResponse(List.of(new Generation(new AssistantMessage(ONE_ITEM_DRAFT))), metadata));
 
         adapter.generatePlanDraft(query(candidate(100L, "오설록")));
@@ -631,7 +631,7 @@ class OllamaLlmAdapterTest {
             .keyValue("eval-duration", 1_000_000_000L)
             .usage(new DefaultUsage(100, 10))
             .build();
-        when(ollamaChatModel.call(any(Prompt.class)))
+        when(chatModel.call(any(Prompt.class)))
             .thenReturn(new ChatResponse(List.of(new Generation(new AssistantMessage(ONE_ITEM_DRAFT))), metadata));
 
         adapter.generatePlanDraft(query(candidate(100L, "오설록")));
@@ -698,7 +698,7 @@ class OllamaLlmAdapterTest {
     @DisplayName("모든 날이 비면 한 번 다시 부르고 채워진 쪽을 낸다 — 빈 날과 원문 앞부분을 남긴다 (#1268)")
     void retriesOnceWhenEveryDayIsEmpty() {
         ListAppender<ILoggingEvent> appender = attachAppender();
-        when(ollamaChatModel.call(any(Prompt.class))).thenReturn(
+        when(chatModel.call(any(Prompt.class))).thenReturn(
             response("""
                 {"days":[{"day":1,"items":[],"lodging":null},{"day":2,"items":[],"lodging":null}],"reasons":[]}
                 """),
@@ -710,7 +710,7 @@ class OllamaLlmAdapterTest {
         AiPlanDraft draft = adapter.generatePlanDraft(query(candidate(100L, "오설록"), restaurant(200L, "N109")));
 
         assertThat(draft.days()).extracting(day -> day.items().get(0).title()).containsExactly("오설록", "N109");
-        verify(ollamaChatModel, times(2)).call(any(Prompt.class));
+        verify(chatModel, times(2)).call(any(Prompt.class));
         assertThat(appender.list).anyMatch(event -> event.getFormattedMessage()
             .contains("attempt=1 emptyDays=[1, 2] of=2")
             && event.getFormattedMessage().contains("rawHead={\"days\""));
@@ -719,7 +719,7 @@ class OllamaLlmAdapterTest {
     @Test
     @DisplayName("다시 불러도 방문할 곳이 하루도 없으면 AIPLAN_022 다 — 숙소만 있는 초안도 빈 초안이다 (#1268)")
     void failsAsEmptyPlanWhenTheRetryIsEmptyToo() {
-        when(ollamaChatModel.call(any(Prompt.class))).thenReturn(
+        when(chatModel.call(any(Prompt.class))).thenReturn(
             response("""
                 {"days":[{"day":1,"items":[],"lodging":1},{"day":2,"items":[],"lodging":null}],"reasons":[]}
                 """),
@@ -731,7 +731,7 @@ class OllamaLlmAdapterTest {
             .isInstanceOf(AiPlanException.class)
             .extracting(e -> ((AiPlanException) e).getErrorCode())
             .isEqualTo(AiPlanErrorCode.LLM_EMPTY_PLAN);
-        verify(ollamaChatModel, times(2)).call(any(Prompt.class));
+        verify(chatModel, times(2)).call(any(Prompt.class));
     }
 
     @Test
@@ -746,7 +746,7 @@ class OllamaLlmAdapterTest {
         AiPlanDraft draft = adapter.generatePlanDraft(query(candidate(100L, "오설록")));
 
         assertThat(draft.days()).hasSize(2);
-        verify(ollamaChatModel).call(any(Prompt.class));
+        verify(chatModel).call(any(Prompt.class));
         assertThat(appender.list).anyMatch(event ->
             event.getFormattedMessage().contains("attempt=1 emptyDays=[2] of=2"));
     }
@@ -759,9 +759,9 @@ class OllamaLlmAdapterTest {
         {"days":[{"day":1,"items":[{"place":1,"note":"실내"}],"lodging":null}],"reasons":[]}
         """;
 
-    private OllamaLlmAdapter adapter(AiLlmProperties properties) {
-        return new OllamaLlmAdapter(
-            ollamaChatModel, new AiPlanPromptFactory(), properties, CircuitBreakerRegistry.ofDefaults(),
+    private SpringAiLlmAdapter adapter(AiLlmProperties properties) {
+        return new SpringAiLlmAdapter(
+            chatModel, new OllamaRequestOptions(properties), new AiPlanPromptFactory(), properties, CircuitBreakerRegistry.ofDefaults(),
             new LlmCallGate(properties));
     }
 
@@ -772,7 +772,7 @@ class OllamaLlmAdapterTest {
     /** 모델에 실제로 보낸 요청 옵션. 어댑터가 Prompt 에 실은 OllamaChatOptions 그대로다. */
     private OllamaChatOptions sentOptions() {
         ArgumentCaptor<Prompt> captor = ArgumentCaptor.forClass(Prompt.class);
-        verify(ollamaChatModel).call(captor.capture());
+        verify(chatModel).call(captor.capture());
         return (OllamaChatOptions) captor.getValue().getOptions();
     }
 
@@ -788,7 +788,7 @@ class OllamaLlmAdapterTest {
     private ListAppender<ILoggingEvent> attachAppender() {
         ListAppender<ILoggingEvent> appender = new ListAppender<>();
         appender.start();
-        ((Logger) LoggerFactory.getLogger(OllamaLlmAdapter.class)).addAppender(appender);
+        ((Logger) LoggerFactory.getLogger(SpringAiLlmAdapter.class)).addAppender(appender);
         return appender;
     }
 
@@ -806,7 +806,7 @@ class OllamaLlmAdapterTest {
             .keyValue("eval-duration", Duration.ofNanos(evalNanos))
             .usage(new DefaultUsage(7400, 820))
             .build();
-        when(ollamaChatModel.call(any(Prompt.class)))
+        when(chatModel.call(any(Prompt.class)))
             .thenReturn(new ChatResponse(List.of(new Generation(new AssistantMessage(text))), metadata));
     }
 
@@ -816,7 +816,7 @@ class OllamaLlmAdapterTest {
     }
 
     private void stubResponse(String text) {
-        when(ollamaChatModel.call(any(Prompt.class)))
+        when(chatModel.call(any(Prompt.class)))
             .thenReturn(new ChatResponse(List.of(new Generation(new AssistantMessage(text)))));
     }
 

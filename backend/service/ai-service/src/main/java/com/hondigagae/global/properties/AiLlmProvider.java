@@ -12,5 +12,9 @@ package com.hondigagae.global.properties;
  */
 public enum AiLlmProvider {
 
-    OLLAMA
+    /** 공유 인프라의 로컬 LLM. 기본값이다. */
+    OLLAMA,
+
+    /** OpenAI API(외부). {@code ai-llm.api-key} 가 필요하고, 프롬프트가 서비스 밖으로 나간다 (#1560). */
+    OPENAI
 }

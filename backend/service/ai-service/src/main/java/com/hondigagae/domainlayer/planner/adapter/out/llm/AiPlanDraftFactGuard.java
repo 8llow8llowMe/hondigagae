@@ -50,7 +50,7 @@ import lombok.extern.slf4j.Slf4j;
  * 통째로 버리면 맞는 말까지 잃는다. 남는 문장이 없으면 근거는 버리고, 메모는 후보 데이터로
  * 만든 서버 문구로 바꾼다. 장소가 없는 항목(식사 자리 · 이동)은 메모를 비운다 — 지어 채울 사실이 없다.
  *
- * <p>항목 종류는 {@link OllamaLlmAdapter} 가 후보 분류로 정해 둔다(숙박 → {@code LODGING}, #1128). 그날 밤
+ * <p>항목 종류는 {@link SpringAiLlmAdapter} 가 후보 분류로 정해 둔다(숙박 → {@code LODGING}, #1128). 그날 밤
  * 숙소(모델이 적은 {@code lodging} 번호)도 어댑터가 그날 끝에 {@code LODGING} 항목으로 붙여 넘긴다.
  * 이 클래스는 그 결과를 믿고 {@code itemType} 으로 숙박을 가른다 — <b>마지막 날 숙박을 빼는 규칙은 여기 하나다.</b>
  */

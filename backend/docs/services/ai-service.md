@@ -61,13 +61,24 @@ Controller → Facade → *JobProcessor → *Worker(@Async("aiPlanTaskExecutor")
 
 ## 구현 주의점
 
-- LLM 호출은 `AiLlmPort` 뒤에 캡슐화한다. 구현은 `OllamaLlmAdapter`(**Spring AI**,
-  공유 인프라의 로컬 LLM) 하나다. on/off 스위치나 스텁 어댑터는 두지 않는다 — BossPickSeoul 과
+- LLM 호출은 `AiLlmPort` 뒤에 캡슐화한다. 구현은 `SpringAiLlmAdapter`(**Spring AI**)
+  하나이고 Ollama(공유 인프라의 로컬 LLM)와 OpenAI API 가 함께 쓴다 (#1560). on/off 스위치나 스텁 어댑터는 두지 않는다 — BossPickSeoul 과
   같은 구조이고, 프론트 개발자가 백엔드를 로컬에 띄우지 않고 dev 서버에 붙기로 해서 LLM 없는
   환경을 위한 분기가 필요 없다. Spring AI 는 첫 호출 때 연결하므로 Ollama 가 없어도 기동은 된다.
+- **provider 는 `AI_LLM_PROVIDER` 로 고른다** (`OLLAMA` 기본 · `OPENAI`). provider 마다 갈리는 것은 모델 빈
+  (`AiLlmModelConfig`)과 요청 옵션(`LlmRequestOptions` 구현)뿐이다.
+  - `OPENAI` 는 `AI_LLM_API_KEY` 가 비면 기동에 실패한다. `AI_LLM_BASE_URL` 을 비우면 `https://api.openai.com` 이다.
+    **Ollama 주소가 남아 있으면 그쪽으로 요청하므로 provider 와 함께 바꾼다.**
+  - `temperature` · `max_tokens` 는 보내지 않는다. OpenAI 추론 모델이 400 으로 거부한다(2026-12-25 실측).
+    `AI_LLM_MAX_TOKENS` 는 `max_completion_tokens` 로 나가고 추론 토큰을 포함한다.
+  - `AI_LLM_TEMPERATURE` · `AI_LLM_KEEP_ALIVE` · `AI_LLM_CONTEXT_TOKENS` 는 Ollama 요청에만 실린다.
+  - `LLM timing` 의 `totalMs` · `loadMs` · `decodeMs` 등은 Ollama 지표라 OpenAI 에서는 null 이다. `elapsedMs` 를 본다.
+  - **프롬프트가 서비스 밖으로 나간다.** 여행 기간 · 예산 · 요청 문구(자유 입력) · 반려견 특성이 실린다. 개인정보
+    처리방침(제5조 · 제13조)이 이 사실과 맞아야 운영에서 켤 수 있다.
+  - 동시성 1(`LlmCallGate` · `aiPlanTaskExecutor`)은 Ollama GPU 1대 기준이고 OpenAI 에서도 그대로다.
 - **모델 교체는 `AI_LLM_MODEL` 값 하나로 끝난다** (gpt-oss:20b / qwen2.5:7b-instruct / llama3.1:8b 등,
-  Infra/ollama 참고). provider 교체(예: ANTHROPIC)는 spring-ai-{provider} 의존 + 모델 빈 +
-  어댑터를 더하는 것으로 끝난다 — application 계층은 손대지 않는다 (BossPickSeoul 동일 구조).
+  Infra/ollama 참고). 새 provider(예: ANTHROPIC)는 spring-ai-{provider} 의존 + 모델 빈 +
+  `LlmRequestOptions` 구현을 더하는 것으로 끝난다 — application 계층은 손대지 않는다 (BossPickSeoul 동일 구조).
 - 구조화 출력은 `BeanOutputConverter` 가 응답 DTO 에서 JSON 스키마를 유도해 프롬프트에 싣고
   파싱까지 맡는다. Ollama `format=json` 이 "JSON 만"을, 스키마 지시가 "어떤 JSON 인지"를 강제한다.
   마크다운 코드 펜스로 감싼 응답도 관용 처리된다(로컬 모델이 자주 내는 형태).
@@ -118,7 +129,7 @@ Controller → Facade → *JobProcessor → *Worker(@Async("aiPlanTaskExecutor")
       `1일차 · 3일차`), 풀에 아예 없으면 #1170 문구 그대로다. `REQUEST_UNMET` 이면 넣었다고 말하는 모델 근거(카페 · 실내 · 휴식
       장소)를 빼고, 나머지 모델 근거를 이어 3개에서 자른다. 로그 `AI plan requested place filled day= placeId= meters=
       anchorPlaceId=` · `AI plan requested place not filled - no unused candidate nearby`. 응답 계약은 `AiPlanReasonItem` 의
-      코드 설명, 모델이 같은 코드를 적었을 때의 화면 이름은 `OllamaLlmAdapter.REASON_NAMES`(둘 다 `요청 반영`)다.
+      코드 설명, 모델이 같은 코드를 적었을 때의 화면 이름은 `SpringAiLlmAdapter.REASON_NAMES`(둘 다 `요청 반영`)다.
 - **지역을 명시한 요청은 그 권역 위주로 고른다 (#1423).** "성산 쪽 위주로" 라고 적어도 권역 순서 제안(#1257)이 1일차
   북서부 → 2일차 남서부 고정 순서를 실어 요청을 덮었고, 후보 풀도 6권역에 고르게 깔렸다(#1312). 실내 · 카페처럼 **장소
   데이터로 확인되는 낱말만** 읽는다 — 지명 사전의 낱말과 그 권역이다(`RequestedRegion`).
@@ -176,7 +187,7 @@ Controller → Facade → *JobProcessor → *Worker(@Async("aiPlanTaskExecutor")
   - **ai-service 는 산책 코스를 본 적이 없다.** 후보 목록은 tour-service 의 장소뿐이라
     `walk_course.id` 를 알 방법이 없다. 그래서 초안에는 `WALK` 가 나오지 않는다 —
     산책 일정은 장소 항목으로 내려가고 그 성격은 `note` 에 담긴다.
-  - **종류는 모델이 아니라 후보 분류가 정한다** (#1128, `OllamaLlmAdapter#itemTypeOf`). 숙박 → `LODGING`,
+  - **종류는 모델이 아니라 후보 분류가 정한다** (#1128, `SpringAiLlmAdapter#itemTypeOf`). 숙박 → `LODGING`,
     음식점 → `MEAL`, 그 밖 → `PLACE` — 셋 다 `targetId` 가 `place.id` 인 유형이다. 모델이 종류를 고르던 때는
     `WALK` 에 장소를 실어 오거나 `"CAFE"` 같은 모르는 코드를 적는 것을 뒤에서 `PLACE` 로 바로잡아야 했는데,
     이제 모델이 종류를 쓰지 않아 그 보정 자리가 없다(옛 필드를 섞어 써도 무시된다).
@@ -646,10 +657,10 @@ Controller → Facade → *JobProcessor → *Worker(@Async("aiPlanTaskExecutor")
 | 하루 재생성이 전체 일정을 다시 출력 | 7일치 | **그날 하루만 출력**시키고 어댑터도 대상 일자만 남긴다 — 화면은 그날만 쓴다 |
 
 **모델이 쓰는 것** — `days[{day, items[{place, note}], lodging}]`, `reasons[{code, description}]`
-(`LlmPlanDraftResponse`). 나머지는 `OllamaLlmAdapter` 가 채운다.
+(`LlmPlanDraftResponse`). 나머지는 `SpringAiLlmAdapter` 가 채운다.
 
 - **번호가 계약이다.** `place` · `lodging` 은 `query.safeCandidates()` 순서의 1부터 시작하는 번호다. 프롬프트
-  (`AiPlanPromptFactory#userPrompt`)와 어댑터(`OllamaLlmAdapter#candidateAt`)가 같은 목록 순서를 쓴다.
+  (`AiPlanPromptFactory#userPrompt`)와 어댑터(`SpringAiLlmAdapter#candidateAt`)가 같은 목록 순서를 쓴다.
   후보 줄은 `- 12. [필수 포함] 수월봉 | 관광지 | 실외 | 분류: … | 권역: 남서부 · 한경면` 처럼 번호가 맨 앞이다
   (#1246 부터 주소 대신 권역 · 읍면동, `동반 가능` 은 목록 머리에 한 번).
 - **서버가 채우는 것** — `placeId` · `title` 은 그 번호의 후보 값, `itemType` 은 후보 분류(숙박 → `LODGING`,
@@ -696,7 +707,7 @@ Controller → Facade → *JobProcessor → *Worker(@Async("aiPlanTaskExecutor")
 **keep-alive (`ai-llm.keep-alive`, 기본 `-1m` 상주).** 첫 시도가 더 느린 것은 Ollama 기본 keep_alive(5분)가 지나 모델이
 내려가고 다음 요청에 로드가 붙기 때문으로 본다(`LLM timing` 의 `loadMs` 가 0 이 아니다). **요청마다 싣는다** —
 keep_alive 는 요청 단위 값이라 빠뜨린 요청 하나가 서버 기본으로 되돌린다. 일정 · 준비물 호출이 같은 옵션 조립
-(`OllamaLlmAdapter#buildRequestOptions`)을 쓴다. **요청 값이 서버 `OLLAMA_KEEP_ALIVE` 를 덮는다** (#1246) — dev 의
+(`OllamaRequestOptions`)을 쓴다. **요청 값이 서버 `OLLAMA_KEEP_ALIVE` 를 덮는다** (#1246) — dev 의
 Ollama 는 전용 호스트(ollama-01, 서버 24h)인데 요청이 30분을 실어 30분 쉬면 모델이 내려갔고, 다음 첫 요청에 로드
 6~8초가 붙었다. **기본을 `-1m`(상주)로 둔다** (#1321). 단위 없는 문자열 `"-1"` 은 Ollama 가 HTTP 400(`missing unit in duration`)으로 거부한다(dev 2026-10-10 실측; `"-1m"` · 숫자 `-1` · `"24h"` 는 200) — Spring AI 는 문자열로 보내므로 기본이 `-1m` 이고, 어댑터가 단위 없는 정수(`-1` · `300`)는 `s` 를 붙여 보낸다(`ollamaKeepAlive`) — Ollama 가 전용 호스트라 메모리 트레이드오프가 없고, 24h 는
 하루 넘게 쉬면 첫 요청에 모델 로드 약 60초가 붙는다(dev 2026-10-10 실측, `loadMs=61584`). Ollama 가 다른 서비스와 같은
@@ -704,7 +715,7 @@ Ollama 는 전용 호스트(ollama-01, 서버 24h)인데 요청이 30분을 실�
 
 **단계별 시간은 `Duration` 으로 온다 (#1235).** Spring AI 1.1.x 의 `OllamaChatModel` 은 Ollama 의 나노초 지표
 (`total-duration` · `load-duration` · `prompt-eval-duration` · `eval-duration`)를 `java.time.Duration` 으로 바꿔
-`ChatResponseMetadata` 에 싣는다. `OllamaLlmAdapter#durationMillis` 가 나노초 숫자만 읽던 동안 dev 의 `LLM timing` 은
+`ChatResponseMetadata` 에 싣는다. `SpringAiLlmAdapter#durationMillis` 가 나노초 숫자만 읽던 동안 dev 의 `LLM timing` 은
 `totalMs` · `loadMs` · `prefillMs` · `decodeMs` 가 **전부 null** 이었다 — 테스트가 가짜 응답에 나노초 `Long` 을 넣어
 통과했다. 이제 `Duration` 을 읽고 숫자는 호환으로 남긴다. 고치기 전 dev 실측(2026-10-07)은 합계만 남았다 — 3일 일정
 58.9초(입력 5,614 · 출력 301 토큰, 재시작 뒤 첫 호출), 준비물 37.2초(입력 1,699 · 출력 148 토큰, 직전 호출 5시간 뒤).

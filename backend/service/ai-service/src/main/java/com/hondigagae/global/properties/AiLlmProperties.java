@@ -14,14 +14,14 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * 예산이다. {@code timeoutMs} 와 함께 읽어야 잡 1건의 최악 소요가 나오므로 여기 같이 둔다.
  *
  * <p>provider 는 Spring AI 모듈 스위치다({@link AiLlmProvider}). 기본은 공유 인프라의
- * Ollama(로컬 LLM)이고, 모델 교체는 {@code model} 값만 바꾸면 된다 — 어댑터는
+ * Ollama(로컬 LLM)이고 {@code OPENAI} 로 바꾸면 OpenAI API 를 쓴다. 모델 교체는 {@code model} 값만 바꾸면 된다 — 어댑터는
  * {@code AiLlmPort} 뒤에 있어 application 계층에 provider 가 드러나지 않는다.
  */
 @ConfigurationProperties(prefix = "ai-llm")
 public record AiLlmProperties(
     AiLlmProvider provider,
     String baseUrl,
-    // Ollama 는 키가 없다. 키가 필요한 provider 를 붙일 때를 위해 자리만 둔다.
+    // OPENAI 에서만 쓴다(없으면 기동 실패). Ollama 는 키가 없다.
     String apiKey,
     String model,
     // 모델 호출 read timeout(ms). 외부 호출은 타임아웃을 반드시 명시한다 (coding-conventions §10).
@@ -55,12 +55,12 @@ public record AiLlmProperties(
             provider = AiLlmProvider.OLLAMA;
         }
         if (baseUrl == null || baseUrl.isBlank()) {
-            baseUrl = "http://localhost:11434";
+            baseUrl = provider == AiLlmProvider.OPENAI ? "https://api.openai.com" : "http://localhost:11434";
         }
         if (model == null || model.isBlank()) {
             // 8GB UMA 안에 들어가는 로컬 기본. 설정이 비었을 때 조용히 다른 모델로
             // 떨어지는 것보다 기본값이 코드에 보이는 편이 낫다.
-            model = "qwen2.5:7b-instruct";
+            model = provider == AiLlmProvider.OPENAI ? "gpt-6-luna" : "qwen2.5:7b-instruct";
         }
         if (timeoutMs == null || timeoutMs <= 0) {
             // 일정 생성은 리포트보다 출력이 길다. 로컬 LLM 기준 여유를 둔다.

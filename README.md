@@ -219,7 +219,7 @@ PR ─▶ GitHub Actions (backend-ci · frontend-ci · 라벨 자동 부여) ─
 | Frontend | Next.js 16 (App Router), React 19, TypeScript, TanStack Query, Zustand, Tailwind CSS, 카카오 지도 SDK, Vitest, pnpm |
 | Backend | Java 21, Spring Boot 3.4.5, Spring Cloud 2024.0.0 (Gateway · Eureka · OpenFeign), Spring Security / OAuth2 Resource Server, Spring Data JPA, QueryDSL, MapStruct, Spring Batch |
 | Data | MySQL, Redis, MinIO |
-| AI | Spring AI + Ollama `gpt-oss:20b` (`AiLlmPort` 뒤 `OllamaLlmAdapter` 단일 구현) · 비동기 job + SSE/폴링 |
+| AI | Spring AI + Ollama `gpt-oss:20b` (`AiLlmPort` 뒤 `SpringAiLlmAdapter` 단일 구현) · 비동기 job + SSE/폴링 |
 | Infra | Docker Compose, Nginx, Certbot, fail2ban, HashiCorp Vault, Jenkins, GitHub Actions, Prometheus, Grafana |
 | 기타 | Resilience4j, Jasypt, Snowflake ID, SpringDoc OpenAPI, Quartz, Playwright |
 

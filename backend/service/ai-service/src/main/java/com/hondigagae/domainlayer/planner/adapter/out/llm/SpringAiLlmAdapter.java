@@ -40,36 +40,35 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.metadata.Usage;
+import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.converter.BeanOutputConverter;
-import org.springframework.ai.ollama.OllamaChatModel;
-import org.springframework.ai.ollama.api.OllamaChatOptions;
 import org.springframework.stereotype.Component;
 
 /**
- * Spring AI(Ollama) 기반 일정 생성 어댑터.
+ * Spring AI 기반 일정 생성 어댑터. Ollama 와 OpenAI 가 함께 쓴다.
  *
  * <p>provider 세부사항은 전부 이 클래스 안에 있고, application 계층은 {@link AiLlmPort} 와
- * {@link AiPlanDraft} 만 안다. 모델 교체는 {@code ai-llm.model} 값 하나로 끝나고,
- * provider 교체는 이 어댑터와 모델 빈을 갈아 끼우는 것으로 끝난다 — BossPickSeoul 과 같은 구조다.
+ * {@link AiPlanDraft} 만 안다. 모델 교체는 {@code ai-llm.model}, provider 교체는 {@code ai-llm.provider} 값으로
+ * 끝난다 — provider 마다 갈리는 것은 {@link ChatModel} 빈과 {@link LlmRequestOptions} 둘뿐이다 (#1560).
  *
  * <p>설계에서 신경 쓴 지점 넷:
  * <ul>
  *   <li><b>구조화 출력</b> - {@link BeanOutputConverter} 가 {@link LlmPlanDraftResponse} 에서
- *       JSON 스키마를 유도해 프롬프트에 싣고, 응답 파싱까지 맡는다. Ollama 의 {@code format=json}
- *       과 함께 걸어 모델이 낸 문자열을 정규식으로 뜯는 코드가 없게 한다</li>
+ *       JSON 스키마를 유도해 프롬프트에 싣고, 응답 파싱까지 맡는다. provider 의 JSON 출력 모드와
+ *       함께 걸어 모델이 낸 문자열을 정규식으로 뜯는 코드가 없게 한다</li>
  *   <li><b>환각 방지</b> - 후보 장소에 번호를 붙여 주고 모델은 번호만 적는다. 아이디 · 이름 · 종류는
  *       서버가 그 번호의 후보에서 채우므로 지어낼 자리가 없고, 목록 밖 번호는 버린다 (#1128)</li>
  *   <li><b>서킷</b> - 인스턴스 {@code llm}. 정상 응답이 수십 초라 slow-call 임계를 read
  *       timeout 과 연동해 사실상 끈다</li>
- *   <li><b>토큰 카운터</b> - 로컬 LLM 이라 비용은 없지만 GPU 점유의 근거 데이터로 남긴다</li>
+ *   <li><b>토큰 카운터</b> - OpenAI 는 과금, Ollama 는 GPU 점유의 근거 데이터로 남긴다</li>
  * </ul>
  */
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class OllamaLlmAdapter implements AiLlmPort {
+public class SpringAiLlmAdapter implements AiLlmPort {
 
     /** 서킷 인스턴스명. provider 와 무관한 단일 인스턴스다 (coding-conventions §10). */
     public static final String CIRCUIT_NAME = "llm";
@@ -119,7 +118,8 @@ public class OllamaLlmAdapter implements AiLlmPort {
     private static final String OPERATION_PLAN = "plan";
     private static final String OPERATION_PACKING = "packing";
 
-    private final OllamaChatModel ollamaChatModel;
+    private final ChatModel chatModel;
+    private final LlmRequestOptions llmRequestOptions;
     private final AiPlanPromptFactory aiPlanPromptFactory;
     private final AiLlmProperties aiLlmProperties;
     private final CircuitBreakerRegistry circuitBreakerRegistry;
@@ -130,7 +130,7 @@ public class OllamaLlmAdapter implements AiLlmPort {
     private final BeanOutputConverter<LlmPackingListResponse> packingConverter =
         new BeanOutputConverter<>(LlmPackingListResponse.class);
 
-    // 누적 사용량. 로컬 LLM 은 과금이 없지만 GPU 점유·모델 교체 판단의 근거로 남긴다.
+    // 누적 사용량. OpenAI 과금과 Ollama GPU 점유·모델 교체 판단의 근거로 남긴다.
     private final AtomicLong totalInputTokens = new AtomicLong();
     private final AtomicLong totalOutputTokens = new AtomicLong();
 
@@ -183,7 +183,7 @@ public class OllamaLlmAdapter implements AiLlmPort {
 
     /** 방문 항목(장소 · 식사)이 하나라도 있는가. 숙소만 있는 초안은 일정이 아니다. */
     private static boolean hasVisitItem(AiPlanDraft draft) {
-        return safeList(draft.days()).stream().anyMatch(OllamaLlmAdapter::hasVisitItem);
+        return safeList(draft.days()).stream().anyMatch(SpringAiLlmAdapter::hasVisitItem);
     }
 
     private static boolean hasVisitItem(AiPlanDraftDay day) {
@@ -201,7 +201,7 @@ public class OllamaLlmAdapter implements AiLlmPort {
             ? List.of(query.regenerateDay())
             : IntStream.rangeClosed(1, aiPlanPromptFactory.resolveDayCount(query)).boxed().toList();
         Set<Integer> madeDays = safeList(draft.days()).stream()
-            .filter(OllamaLlmAdapter::hasVisitItem)
+            .filter(SpringAiLlmAdapter::hasVisitItem)
             .map(AiPlanDraftDay::day)
             .collect(Collectors.toSet());
         List<Integer> emptyDays = expectedDays.stream().filter(day -> !madeDays.contains(day)).toList();
@@ -256,7 +256,7 @@ public class OllamaLlmAdapter implements AiLlmPort {
             + "\n\n" + packingConverter.getFormat();
         ChatResponse response = call(OPERATION_PACKING, new Prompt(
             List.of(new SystemMessage(aiPlanPromptFactory.packingSystemPrompt()), new UserMessage(userPrompt)),
-            buildRequestOptions()));
+            llmRequestOptions.create()));
 
         String text = extractText(response);
         LlmPackingListResponse packing;
@@ -289,7 +289,7 @@ public class OllamaLlmAdapter implements AiLlmPort {
 
         return call(OPERATION_PLAN, new Prompt(
             List.of(new SystemMessage(aiPlanPromptFactory.systemPrompt()), new UserMessage(userPrompt)),
-            buildRequestOptions()));
+            llmRequestOptions.create()));
     }
 
     /**
@@ -313,7 +313,7 @@ public class OllamaLlmAdapter implements AiLlmPort {
         long startedAt = System.nanoTime();
         try {
             ChatResponse response = circuitBreakerRegistry.circuitBreaker(CIRCUIT_NAME)
-                .executeSupplier(() -> ollamaChatModel.call(prompt));
+                .executeSupplier(() -> chatModel.call(prompt));
             // 성공 경로에도 소요를 남긴다. 전에는 실패했을 때만 남아서, 정상인데 느린 것을
             // 로그로 볼 수 없었다 (#489).
             logTiming(operation, prompt, response, elapsedMillis(startedAt));
@@ -348,39 +348,6 @@ public class OllamaLlmAdapter implements AiLlmPort {
             cause = cause.getCause() == cause ? null : cause.getCause();
         }
         return false;
-    }
-
-    /**
-     * 단위 없는 정수 문자열은 초 단위({@code s})를 붙여 보낸다 (#1321). Ollama 는 문자열 keep_alive 에서 단위가 없으면
-     * HTTP 400({@code time: missing unit in duration "-1"})으로 거부한다(dev 2026-10-10 실측). Spring AI 는 값을 문자열로
-     * 보내므로 {@code -1} 을 그대로 두면 모든 생성이 실패한다. 숫자 keep_alive 는 초 단위이고 음수는 상주라 뜻이 같다.
-     * 단위 있는 값({@code -1m} · {@code 24h} · {@code 30m})은 그대로 보낸다. 비면 기존 동작(값 그대로).
-     */
-    static String ollamaKeepAlive(String keepAlive) {
-        if (keepAlive == null) {
-            return null;
-        }
-        String trimmed = keepAlive.trim();
-        return trimmed.matches("-?\\d+") ? trimmed + "s" : trimmed;
-    }
-
-    private OllamaChatOptions buildRequestOptions() {
-        OllamaChatOptions.Builder builder = OllamaChatOptions.builder().format("json")
-            // 요청마다 싣는다 — Ollama 의 keep_alive 는 요청 단위 값이라, 빠뜨린 요청 하나가 서버 기본(5분)으로
-            // 되돌려 놓는다. 그러면 뜸한 dev 에서 첫 요청마다 모델 로드가 붙는다 (#1128).
-            .keepAlive(ollamaKeepAlive(aiLlmProperties.keepAlive()));
-        // gpt-oss 계열은 low/medium/high 추론 강도를 지원한다. 미지원 모델로 교체해도
-        // 기동이 깨지지 않도록 알 수 없는 값은 모델 기본값에 맡긴다.
-        String reasoningEffort = aiLlmProperties.reasoningEffort();
-        if (reasoningEffort != null) {
-            switch (reasoningEffort.toLowerCase(Locale.ROOT)) {
-                case "low" -> builder.thinkLow();
-                case "medium" -> builder.thinkMedium();
-                case "high" -> builder.thinkHigh();
-                default -> { }
-            }
-        }
-        return builder.build();
     }
 
     /**
