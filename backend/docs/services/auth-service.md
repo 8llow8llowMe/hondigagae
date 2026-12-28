@@ -374,7 +374,7 @@
 실제 약관/방침 본문과 버전은 `frontend/src/lib/legal/terms-of-service.ts` 와
 `privacy-policy.ts` 의 `version` 에 있고, 백엔드는 본문을 갖고 있지 않다. 백엔드는 그 값을
 `legal.terms-version` / `legal.privacy-version` 설정(환경변수 `LEGAL_TERMS_VERSION` /
-`LEGAL_PRIVACY_VERSION`, 기본 `1.0`)으로 따라 적을 뿐이다.
+`LEGAL_PRIVACY_VERSION`, 기본은 약관 `1.0` · 처리방침 `2.0`)으로 따라 적을 뿐이다.
 
 **개정할 때는 프론트 상수와 이 설정을 같은 배포에 함께 올린다.** 어긋나면 화면에 보여준 버전과
 이력에 남는 버전이 달라져, 남긴 증거가 오히려 틀린 증거가 된다.

@@ -88,8 +88,14 @@ describe('LegalDocumentView — 핵심 조문이 빠지지 않는다 (#610)', ()
     expect(terms).toContain('수의학적 판단을 대체하지 않습니다')
   })
 
-  it('AI 입력이 외부 사업자로 나가지 않는다고 말한다', () => {
-    expect(privacy).toContain('외부 인공지능 사업자에게 전송되지 않습니다')
+  /* 국외 이전은 받는 자·항목·보유 기간·거부 방법을 알려야 한다 (보호법 제28조의8, #1561) */
+  it('AI 입력이 OpenAI 로 나간다는 것과 국외 이전 사항을 말한다', () => {
+    expect(privacy).toContain('OpenAI OpCo, LLC')
+    expect(privacy).toContain('privacy@openai.com')
+    for (const label of ['이전되는 항목', '이전 국가', '보유 기간', '거부 방법과 효과']) {
+      expect(privacy).toContain(label)
+    }
+    expect(privacy).not.toContain('외부 인공지능 사업자에게 전송되지 않습니다')
   })
 })
 
