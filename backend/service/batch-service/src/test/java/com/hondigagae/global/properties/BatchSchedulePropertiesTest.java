@@ -9,6 +9,7 @@ import org.springframework.boot.autoconfigure.context.ConfigurationPropertiesAut
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.StandardEnvironment;
 
 /**
  * 배포에서 들어오는 값이 늘 불리언 리터럴은 아니다. compose 의 {@code ${BATCH_SCHEDULE_ENABLED:-}} 는
@@ -20,6 +21,9 @@ class BatchSchedulePropertiesTest {
 
     private final ApplicationContextRunner contextRunner = new ApplicationContextRunner()
         .withConfiguration(AutoConfigurations.of(ConfigurationPropertiesAutoConfiguration.class))
+        // 운영 Jenkins 는 BATCH_SCHEDULE_ENABLED=true 를 빌드 환경에 싣는다. "값을 주지 않은 경우" 가 그 값에 덮이지 않게 뺀다 (#1577).
+        .withInitializer(context -> context.getEnvironment().getPropertySources()
+            .remove(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME))
         .withUserConfiguration(TestConfig.class);
 
     @Test
