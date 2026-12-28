@@ -20,16 +20,12 @@
 
 ### 문화정보원 파일이 갱신됐는지 아는 법 (#379)
 
-**포털 상세 페이지를 긁는다.** `https://www.data.go.kr/data/15111389/fileData.do` 는 서버
-렌더링이고, 그 안 `<script type="application/ld+json">` 블록의 schema.org `DataDownload` 에
-파일 주소가 그대로 들어 있다. 로그인도 인증키도 없이 200 으로 CSV 를 준다.
+**포털 상세 페이지의 다운로드 버튼을 따라간다.** `https://www.data.go.kr/data/15111389/fileData.do` 의
+버튼 인자로 티켓을 받아 파일 주소를 만든다. 로그인도 인증키도 없이 200 으로 CSV 를 준다. 올레와 같은
+경로이고 코드도 하나다(`DataGoKrFileLocator`, 5절 "포털 파일 주소").
 
-```
-contentUrl = .../cmm/cmm/fileDownload.do?atchFileId=FILE_000000003214426&fileDetailSn=1&insertDataPrcus=N
-```
-
-화면 DOM 이 아니라 **구조화 메타데이터**를 읽으므로 개편에 비교적 덜 흔들린다. 그래도 공개된
-오픈 API 는 아니다 — 끊길 수 있다는 전제로 실패 처리를 아래 5절에 적어 둔다.
+처음에는 페이지 JSON-LD 의 `DataDownload.contentUrl` 을 읽었다(#379). 포털이 그 항목을 없애 #1581 에서 바꿨다.
+공개된 오픈 API 는 아니다 — 끊길 수 있다는 전제로 실패 처리를 아래 5절에 적어 둔다.
 
 갱신 판정 키는 `import_source_snapshot` 테이블에 남긴다.
 
@@ -144,8 +140,7 @@ contentUrl = .../cmm/cmm/fileDownload.do?atchFileId=FILE_000000003214426&fileDet
 
 `olleCourseImportJob`(#383, #441)은 장소 파이프라인에 넣지 않는다. 적재 대상이 `place` 가 아니라
 `walk_course` 테이블이라 병합·delisting 어디에도 걸리지 않는다. 문화정보원과 같이 포털에서
-CSV 를 받고 `atchFileId`+바이트 수로 갱신을 감지한다 — 다만 주소는 JSON-LD 가 아니라 다운로드 버튼
-경로로 얻는다(5절 "올레 포털", #876). 스케줄만 따로 월 05:00 에 둔다.
+CSV 를 받고 `atchFileId`+바이트 수로 갱신을 감지한다(5절 "포털 파일 주소"). 스케줄만 따로 월 05:00 에 둔다.
 
 ### 스케줄러 — batch-service 프로세스 안 Quartz (#378)
 
@@ -288,7 +283,16 @@ UTF-8 로 되읽는다. 아니면 받은 그대로 둔다 — 진짜 latin1 이�
 라 옛 행은 깨진 채 남지만, "같은 파일인가" 판정(`SourceFileSnapshotRule.sameFile`)은 `file_id`·`content_length` 만 본다.
 `file_name` 은 사람이 판본을 알아보는 기록용이다. 다음 포털 적재가 남기는 행부터 이름이 바로 나온다.
 
-### 올레 포털 — JSON-LD 를 버리고 다운로드 버튼 경로로 갈아탔다 (#876)
+### 포털 파일 주소 — JSON-LD 를 버리고 다운로드 버튼 경로로 갈아탔다 (#876 올레 · #1581 문화정보원)
+
+두 원천이 `DataGoKrFileLocator` 하나를 같이 쓴다. 올레가 먼저 끊겨 #876 에서 바꿨고, 문화정보원은 #1581 에서 합쳤다.
+
+**문화정보원(#1581).** 2026-12-28 페이지의 JSON-LD 는 정상 JSON 이지만 `distribution` 이 없다. 운영은 우회 파일도 없어
+`cultureFacilityImportJob` 이 2026-11-03 부터 매주 `PLACE_IMPORT_018` 로 실패했고, dev 는 우회 파일로 돌았다. 버튼 경로가 주는
+`atchFileId`(`FILE_000000003214426`)와 크기(30,633,222바이트)는 옛 경로로 적재한 값과 같아 스냅샷 키가 이어진다. 우회 행이
+마지막인 환경은 배포 뒤 첫 실행이 같은 파일을 한 번 다시 적재하고, 그다음부터 건너뛴다.
+
+아래는 올레를 바꿀 때의 기록이다.
 
 2026-09-21 dev 재적재에서 `olleCourseImportJob` 이 포털 파싱에 실패해 **로컬 우회 파일로 돌았다.**
 
@@ -339,8 +343,8 @@ GET  /cmm/cmm/fileDownload.do?atchFileId=…&fileDetailSn=1 → CSV (CP949)
   경로가 되살아났으니 평소에는 읽히지 않지만, 우회 게이지가 1 이 되면 그 파일이 낡았을 수 있음을 함께 의심한다.
 - `check-limit.json`(다운로드 횟수 제한 → 캡차) 은 부르지 않는다. 주 1회 한 파일이라 제한에 걸릴 일이 없고,
   걸리면 `fileDownload.do` 가 CSV 가 아닌 것을 줄 텐데 그것은 첫 줄 `코스별` 검사가 거른다(→ 우회).
-- 문화정보원 어댑터(`DataGoKrCultureFacilitySourceAdapter`)는 **아직 JSON-LD 경로다.** 같은 포털이라 같은
-  방식으로 끊길 수 있다. 끊기면 `place_import_rows{source="CULTURE_PORTAL",result="fallback"}` 이 먼저 알려 준다.
+- 버튼 경로도 포털이 화면을 바꾸면 끊긴다. 두 원천이 같은 코드를 쓰므로 **함께 끊긴다.** 우회 파일이 있으면
+  `result="fallback"` 게이지가, 없으면 잡 실패와 `last_success` 정체가 알려 준다 (`observability-guide.md`).
 
 ## 6. 갱신 상태를 드러내기
 

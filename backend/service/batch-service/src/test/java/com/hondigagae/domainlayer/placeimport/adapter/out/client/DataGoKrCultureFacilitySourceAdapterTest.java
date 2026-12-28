@@ -7,17 +7,26 @@ import com.hondigagae.domainlayer.placeimport.application.exception.PlaceImportE
 import com.hondigagae.domainlayer.placeimport.application.exception.PlaceImportException;
 import com.hondigagae.domainlayer.placeimport.application.port.out.query.CultureFacilitySourceQueryResult;
 import com.hondigagae.global.properties.CultureFacilityProperties;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.reactive.function.client.ClientResponse;
+import org.springframework.web.reactive.function.client.WebClient;
+import reactor.core.publisher.Mono;
 
 /**
- * 포털 상세 페이지 파싱과 내려받은 파일의 최소 검증.
+ * 포털에서 파일 주소를 찾는 흐름과 내려받은 파일의 최소 검증.
  *
  * <p><b>실제 포털에 요청을 보내지 않는다.</b> 여기서 고정하는 것은 HTTP 가 아니라 "우리가 받은
  * 바이트를 어떻게 읽는가"다 — 파싱과 검증을 static/package-private 으로 떼어 둔 이유가 이것이다.
@@ -25,80 +34,94 @@ import org.junit.jupiter.api.io.TempDir;
  */
 class DataGoKrCultureFacilitySourceAdapterTest {
 
-    private static final String CONTENT_URL =
-        "https://www.data.go.kr/cmm/cmm/fileDownload.do?atchFileId=FILE_000000003214426&fileDetailSn=1&insertDataPrcus=N";
+    private static final String BASE_URL = "https://www.data.go.kr";
+    private static final String DATASET_ID = "15111389";
+    private static final String PAGE_URI = BASE_URL + "/data/15111389/fileData.do";
 
-    private static String pageWith(String jsonLd) {
-        return """
-            <!DOCTYPE html><html><head><title>한국문화정보원_전국 반려동물 동반 가능 문화시설 위치 데이터</title>
-            <script type="application/ld+json">
-            %s
-            </script>
-            </head><body><div id="contents">본문</div></body></html>
-            """.formatted(jsonLd);
+    /** 2026-12-28 실측. JSON-LD 는 정상 JSON 이지만 {@code distribution} 이 없다 — 옛 파서가 실패한 페이지다. */
+    private static final String PAGE = """
+        <!DOCTYPE html><html><head>
+        <script type="application/ld+json">
+        {"@context":"https://schema.org","@type":"Dataset","name":"한국문화정보원_전국 반려동물 동반 가능 문화시설 위치 데이터","encodingFormat":"CSV"}
+        </script></head><body>
+        <a href="#" onclick="fileDetailObj.fn_fileDataDown('15111389', 'uddi:41944402-8249-4e45-9e9d-a52d0a7db1cc', '','1', '6')">다운로드</a>
+        </body></html>
+        """;
+    private static final String TICKET = """
+        {"atchFileId":"FILE_000000003214426","fileDetailSn":"1","status":true,"dataSetFileDetailInfo":{"publicDataPk":"15111389"}}
+        """;
+
+    private static PlaceImportErrorCode errorCodeOf(Throwable exception) {
+        return ((PlaceImportException) exception).getErrorCode();
     }
 
     @Nested
-    @DisplayName("JSON-LD 파싱")
-    class ParseSource {
+    @DisplayName("resolveLatest — 페이지의 다운로드 버튼 → 티켓 (#1581)")
+    class ResolveLatest {
+
+        private final CircuitBreakerRegistry registry = CircuitBreakerRegistry.ofDefaults();
+        private final List<String> calls = new ArrayList<>();
+
+        private DataGoKrCultureFacilitySourceAdapter adapter(String page, HttpStatus ticketStatus, String ticket) {
+            WebClient webClient = WebClient.builder()
+                .exchangeFunction(request -> {
+                    calls.add(request.method() + " " + request.url() + " referer=" + request.headers().getFirst(HttpHeaders.REFERER));
+                    boolean isPage = request.method() == HttpMethod.GET;
+                    return Mono.just(ClientResponse.create(isPage ? HttpStatus.OK : ticketStatus)
+                        .header(HttpHeaders.CONTENT_TYPE, "text/html;charset=UTF-8")
+                        .body(isPage ? page : ticket)
+                        .build());
+                })
+                .build();
+            return new DataGoKrCultureFacilitySourceAdapter(webClient,
+                new CultureFacilityProperties(null, true, BASE_URL, DATASET_ID, null, 5_000, 1L), registry);
+        }
 
         @Test
-        @DisplayName("distribution 의 DataDownload 에서 atchFileId·fileDetailSn·contentUrl 을 뽑는다")
-        void extractsDownloadUrlFromDistribution() {
-            String html = pageWith("""
-                {"@context":"https://schema.org","@type":"Dataset","name":"전국 반려동물 동반 가능 문화시설 위치 데이터",
-                 "distribution":[{"@type":"DataDownload","encodingFormat":"CSV","contentUrl":"%s"}]}
-                """.formatted(CONTENT_URL));
+        @DisplayName("JSON-LD 에 배포 정보가 없어도 버튼과 티켓으로 파일을 찾고, 파일 ID 는 옛 경로와 같다")
+        void resolvesWithoutJsonLdDistribution() {
+            CultureFacilitySourceQueryResult source = adapter(PAGE, HttpStatus.OK, TICKET).resolveLatest();
 
-            CultureFacilitySourceQueryResult source = DataGoKrCultureFacilitySourceAdapter.parseSource(html);
-
+            // 직전 스냅샷에 남은 값이다. 달라지면 배포 뒤 같은 파일을 새 파일로 오판한다.
             assertThat(source.fileId()).isEqualTo("FILE_000000003214426");
             assertThat(source.fileDetailSn()).isEqualTo("1");
-            assertThat(source.contentUrl()).isEqualTo(CONTENT_URL);
+            assertThat(source.contentUrl())
+                .isEqualTo(BASE_URL + "/cmm/cmm/fileDownload.do?atchFileId=FILE_000000003214426&fileDetailSn=1");
+            assertThat(calls).containsExactly(
+                "GET " + PAGE_URI + " referer=null",
+                "POST " + BASE_URL + "/tcs/dss/selectFileDataDownload.do referer=" + PAGE_URI);
         }
 
         @Test
-        @DisplayName("CSV 아닌 배포본이 먼저 와도 encodingFormat 이 CSV 인 쪽을 고른다")
-        void prefersCsvDistribution() {
-            String jsonUrl = CONTENT_URL.replace("fileDetailSn=1", "fileDetailSn=2");
-            String html = pageWith("""
-                {"@context":"https://schema.org","@type":"Dataset",
-                 "distribution":[{"@type":"DataDownload","encodingFormat":"JSON","contentUrl":"%s"},
-                                 {"@type":"DataDownload","encodingFormat":"CSV","contentUrl":"%s"}]}
-                """.formatted(jsonUrl, CONTENT_URL));
-
-            assertThat(DataGoKrCultureFacilitySourceAdapter.parseSource(html).fileDetailSn()).isEqualTo("1");
-        }
-
-        @Test
-        @DisplayName("DataDownload 가 없으면 CULTURE_SOURCE_PAGE_INVALID — 조용히 넘어가지 않는다")
-        void failsWhenNoDataDownload() {
-            // 포털이 페이지를 개편해 JSON-LD 에서 배포 정보가 빠진 상황. 여기서 분명히 드러나야
-            // 파사드가 로컬 우회로 물러난다 — 못 찾은 채 진행하면 0건 적재가 된다.
-            String html = pageWith("""
-                {"@context":"https://schema.org","@type":"Dataset","name":"이름만 남은 메타데이터"}
-                """);
-
-            assertThatThrownBy(() -> DataGoKrCultureFacilitySourceAdapter.parseSource(html))
+        @DisplayName("버튼이 없으면 CULTURE_SOURCE_PAGE_INVALID — 조용히 넘어가지 않는다")
+        void failsWhenButtonMissing() {
+            assertThatThrownBy(() -> adapter("<html><body>점검 중입니다</body></html>", HttpStatus.OK, TICKET).resolveLatest())
                 .isInstanceOf(PlaceImportException.class)
-                .extracting(exception -> ((PlaceImportException) exception).getErrorCode())
+                .hasMessageContaining("fn_fileDataDown 호출 없음")
+                .extracting(DataGoKrCultureFacilitySourceAdapterTest::errorCodeOf)
                 .isEqualTo(PlaceImportErrorCode.CULTURE_SOURCE_PAGE_INVALID);
         }
 
         @Test
-        @DisplayName("JSON-LD 블록이 하나 깨져 있어도 나머지에서 찾는다")
-        void survivesBrokenJsonLdBlock() {
-            String html = """
-                <html><head>
-                <script type="application/ld+json">{ 깨진 JSON </script>
-                <script type="application/ld+json">
-                {"@context":"https://schema.org","@type":"Dataset",
-                 "distribution":{"@type":"DataDownload","encodingFormat":"CSV","contentUrl":"%s"}}
-                </script>
-                </head></html>
-                """.formatted(CONTENT_URL);
+        @DisplayName("티켓 요청이 5xx 면 CULTURE_SOURCE_PAGE_FAILED 이고 실패한 주소를 남긴다")
+        void failsWhenTicketServerError() {
+            assertThatThrownBy(() -> adapter(PAGE, HttpStatus.INTERNAL_SERVER_ERROR, "오류").resolveLatest())
+                .isInstanceOf(PlaceImportException.class)
+                .hasMessageContaining("selectFileDataDownload.do")
+                .extracting(DataGoKrCultureFacilitySourceAdapterTest::errorCodeOf)
+                .isEqualTo(PlaceImportErrorCode.CULTURE_SOURCE_PAGE_FAILED);
+        }
 
-            assertThat(DataGoKrCultureFacilitySourceAdapter.parseSource(html).fileId()).isEqualTo("FILE_000000003214426");
+        @Test
+        @DisplayName("서킷이 열려 있으면 포털을 부르지 않고 CULTURE_SOURCE_CIRCUIT_OPEN")
+        void failsFastWhenCircuitOpen() {
+            registry.circuitBreaker(DataGoKrCultureFacilitySourceAdapter.CIRCUIT_NAME).transitionToOpenState();
+
+            assertThatThrownBy(() -> adapter(PAGE, HttpStatus.OK, TICKET).resolveLatest())
+                .isInstanceOf(PlaceImportException.class)
+                .extracting(DataGoKrCultureFacilitySourceAdapterTest::errorCodeOf)
+                .isEqualTo(PlaceImportErrorCode.CULTURE_SOURCE_CIRCUIT_OPEN);
+            assertThat(calls).isEmpty();
         }
     }
 

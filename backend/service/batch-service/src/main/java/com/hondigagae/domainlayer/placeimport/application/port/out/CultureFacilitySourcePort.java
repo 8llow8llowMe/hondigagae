@@ -6,7 +6,7 @@ import com.hondigagae.domainlayer.placeimport.application.port.out.query.Culture
 /**
  * 문화정보원 CSV 원천 조회·내려받기 계약.
  *
- * <p>원천이 "공공데이터포털 상세 페이지의 JSON-LD 를 긁어 파일 주소를 찾는" 방식이라는 사실은
+ * <p>원천이 "공공데이터포털 상세 페이지의 다운로드 버튼을 따라 파일 주소를 찾는" 방식이라는 사실은
  * adapter 안에 갇힌다. 나중에 포털이 오픈 API 를 열면 이 계약은 그대로 두고 어댑터만 바꾼다.
  *
  * <p>두 단계로 나눈 이유가 갱신 감지다. 먼저 주소만 확인해 파일 식별자를 얻고, 직전 적재와
