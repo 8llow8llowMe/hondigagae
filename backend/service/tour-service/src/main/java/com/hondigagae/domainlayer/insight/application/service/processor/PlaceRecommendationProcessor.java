@@ -13,6 +13,7 @@ import com.hondigagae.domainlayer.insight.application.port.out.PlaceProfileQuery
 import com.hondigagae.domainlayer.insight.application.port.out.PlaceRecommendationCachePort;
 import com.hondigagae.domainlayer.insight.application.port.out.query.CachedPlaceRecommendationQueryResult;
 import com.hondigagae.domainlayer.insight.domain.enums.ForecastCoverage;
+import com.hondigagae.domainlayer.insight.domain.enums.MidTermRegion;
 import com.hondigagae.domainlayer.insight.domain.model.CongestionSnapshot;
 import com.hondigagae.domainlayer.insight.domain.model.DailyWeather;
 import com.hondigagae.domainlayer.insight.domain.model.PetCondition;
@@ -28,12 +29,18 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import lombok.RequiredArgsConstructor;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.Executor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
 /**
@@ -57,7 +64,6 @@ import org.springframework.stereotype.Component;
  */
 @Slf4j
 @Component
-@RequiredArgsConstructor
 public class PlaceRecommendationProcessor {
 
     // 동반 구분 순위. ALLOWED 가 조건 없이 들어가는 곳이라 같은 점수면 앞에 둔다.
@@ -82,6 +88,25 @@ public class PlaceRecommendationProcessor {
     private final PlaceSuitabilityProcessor placeSuitabilityProcessor;
     private final InsightMapper insightMapper;
     private final InsightProperties insightProperties;
+    private final Executor insightRecommendationTaskExecutor;
+
+    public PlaceRecommendationProcessor(
+        PlaceProfileQueryPort placeProfileQueryPort, CongestionForecastPort congestionForecastPort,
+        PlaceRecommendationCachePort placeRecommendationCachePort, WeatherForecastProcessor weatherForecastProcessor,
+        WeatherWarningProcessor weatherWarningProcessor, PlaceSuitabilityProcessor placeSuitabilityProcessor,
+        InsightMapper insightMapper, InsightProperties insightProperties,
+        @Qualifier("insightRecommendationTaskExecutor") Executor insightRecommendationTaskExecutor
+    ) {
+        this.placeProfileQueryPort = placeProfileQueryPort;
+        this.congestionForecastPort = congestionForecastPort;
+        this.placeRecommendationCachePort = placeRecommendationCachePort;
+        this.weatherForecastProcessor = weatherForecastProcessor;
+        this.weatherWarningProcessor = weatherWarningProcessor;
+        this.placeSuitabilityProcessor = placeSuitabilityProcessor;
+        this.insightMapper = insightMapper;
+        this.insightProperties = insightProperties;
+        this.insightRecommendationTaskExecutor = insightRecommendationTaskExecutor;
+    }
 
     public PlaceRecommendationInfo recommend(PlaceRecommendationQuery query) {
         LocalDate targetDate = query.resolvedDate();
@@ -138,6 +163,7 @@ public class PlaceRecommendationProcessor {
         Map<Long, CongestionSnapshot> congestions = congestionForecastPort.findByPlacesAndDate(
             candidates.stream().map(RecommendationCandidate::placeId).toList(), targetDate);
         WeatherMemo weatherMemo = new WeatherMemo();
+        weatherMemo.prefetch(candidates.stream().map(RecommendationCandidate::place).toList());
 
         List<ScoredCandidate> scoredCandidates = candidates.stream()
             .map(candidate -> score(candidate, pet, targetDate, warning, congestions, weatherMemo))
@@ -281,8 +307,48 @@ public class PlaceRecommendationProcessor {
 
         private final Map<String, Optional<List<DailyWeather>>> byKey = new HashMap<>();
 
+        /**
+         * 격자별 예보를 함께 받아 둔다 (#1575). 차례로 받으면 기상청이 느린 날 격자 수만큼 시간이 쌓인다(실측 53곳 51.5초).
+         *
+         * <p>중기예보 구역마다 첫 격자는 먼저 혼자 받는다. 구역의 중기예보는 격자들이 함께 쓰므로, 비어 있는 채로 한꺼번에
+         * 시작하면 서로의 갱신 락을 기다리거나 같은 구역을 겹쳐 부른다.
+         */
+        void prefetch(List<PlaceCondition> places) {
+            Set<MidTermRegion> warmedRegions = EnumSet.noneOf(MidTermRegion.class);
+            Map<String, PlaceCondition> rest = new LinkedHashMap<>();
+            for (PlaceCondition place : places) {
+                if (warmedRegions.add(MidTermRegion.of(place.sigunguCode(), place.lat()))) {
+                    dailiesFor(place);
+                } else {
+                    rest.putIfAbsent(keyOf(place), place);
+                }
+            }
+            rest.keySet().removeAll(byKey.keySet());
+
+            Map<String, CompletableFuture<Optional<List<DailyWeather>>>> futures = new LinkedHashMap<>();
+            rest.forEach((key, place) -> futures.put(key,
+                CompletableFuture.supplyAsync(() -> fetch(place, key), insightRecommendationTaskExecutor)));
+            futures.forEach((key, future) -> byKey.put(key, joined(future)));
+        }
+
+        /** 작업 안의 예외(설정 오류 등)를 차례로 부를 때와 같은 모양으로 올린다. */
+        private Optional<List<DailyWeather>> joined(CompletableFuture<Optional<List<DailyWeather>>> future) {
+            try {
+                return future.join();
+            } catch (CompletionException exception) {
+                if (exception.getCause() instanceof RuntimeException cause) {
+                    throw cause;
+                }
+                throw exception;
+            }
+        }
+
+        private String keyOf(PlaceCondition place) {
+            return weatherForecastProcessor.dailyForecastKey(place.lat(), place.lng(), place.sigunguCode());
+        }
+
         Optional<List<DailyWeather>> dailiesFor(PlaceCondition place) {
-            String key = weatherForecastProcessor.dailyForecastKey(place.lat(), place.lng(), place.sigunguCode());
+            String key = keyOf(place);
             return byKey.computeIfAbsent(key, ignored -> fetch(place, key));
         }
 

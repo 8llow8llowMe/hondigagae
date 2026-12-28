@@ -14,9 +14,12 @@ import com.hondigagae.domainlayer.insight.domain.model.WeatherForecast;
 import com.hondigagae.global.properties.KmaApiProperties;
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
+import io.github.resilience4j.ratelimiter.RateLimiter;
+import io.github.resilience4j.ratelimiter.RateLimiterConfig;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -70,6 +73,16 @@ public class KmaVillageForecastAdapter implements WeatherObservationPort {
     private final ObjectMapper objectMapper;
     private final KmaApiProperties kmaApiProperties;
     private final CircuitBreakerRegistry circuitBreakerRegistry;
+
+    /**
+     * 초당 25건. 추천이 여러 격자를 동시에 받으면(#1575) 기상청이 빠른 날 순간 호출이 몰린다. 공공데이터포털은 초당 한도를
+     * 넘긴 호출을 오류로 돌려주고, 그러면 그 격자의 장소가 추천에서 빠진다.
+     */
+    private final RateLimiter callRateLimiter = RateLimiter.of("kma-village-forecast", RateLimiterConfig.custom()
+        .limitRefreshPeriod(Duration.ofMillis(200))
+        .limitForPeriod(5)
+        .timeoutDuration(Duration.ofSeconds(5))
+        .build());
 
     @Override
     public WeatherObservationQueryResult fetchVillageForecast(KmaGridPoint grid) {
@@ -173,6 +186,8 @@ public class KmaVillageForecastAdapter implements WeatherObservationPort {
 
     private String requestRaw(URI uri) {
         try {
+            // 차례를 기다린 시간이 서킷의 느린 호출로 세어지지 않게 서킷 밖에서 기다린다.
+            RateLimiter.waitForPermission(callRateLimiter);
             return circuitBreakerRegistry.circuitBreaker(CIRCUIT_NAME).executeSupplier(() ->
                 openApiWebClient.get()
                     .uri(uri)
