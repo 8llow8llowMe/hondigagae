@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  closingMinutes,
   parseRestDays,
   parseWeeklyHours,
   summarizeTodayHours,
@@ -176,7 +177,7 @@ describe('summarizeTodayHours — 오늘 한 줄', () => {
     )
 
     expect(summary).toEqual({ kind: 'opensAt', dayOffset: 0, weekday: 3, at: '09:00' })
-    expect(todayHoursLabel(summary!)).toBe('오늘 09:00부터')
+    expect(todayHoursLabel(summary!)).toBe('오늘 9시부터')
   })
 
   it('오늘 문을 닫았으면 내일 여는 시각을 말한다', () => {
@@ -191,7 +192,7 @@ describe('summarizeTodayHours — 오늘 한 줄', () => {
     )
 
     expect(summary).toEqual({ kind: 'opensAt', dayOffset: 1, weekday: 4, at: '10:00' })
-    expect(todayHoursLabel(summary!)).toBe('내일 10:00부터')
+    expect(todayHoursLabel(summary!)).toBe('내일 10시부터')
   })
 
   /*
@@ -212,7 +213,7 @@ describe('summarizeTodayHours — 오늘 한 줄', () => {
     )
 
     expect(summary).toEqual({ kind: 'opensAt', dayOffset: 2, weekday: 1, at: '10:00' })
-    expect(todayHoursLabel(summary!)).toBe('월요일 10:00부터')
+    expect(todayHoursLabel(summary!)).toBe('월요일 10시부터')
   })
 
   it('휴무일 당일에는 다음 영업일을 말한다', () => {
@@ -347,9 +348,9 @@ describe('todayHoursLabel — 문구', () => {
   })
 
   it('나머지 세 갈래를 문장으로 만든다', () => {
-    expect(todayHoursLabel({ kind: 'openUntil', until: '24:00' })).toBe('오늘 24:00까지')
+    expect(todayHoursLabel({ kind: 'openUntil', until: '24:00' })).toBe('오늘 24시까지')
     expect(todayHoursLabel({ kind: 'opensAt', dayOffset: 1, weekday: 4, at: '10:00' })).toBe(
-      '내일 10:00부터',
+      '내일 10시부터',
     )
     expect(todayHoursLabel({ kind: 'closedToday' })).toBe('오늘은 쉬어요')
   })
@@ -478,6 +479,38 @@ describe('summarizeTodayHours — 다음 영업일은 엿새까지만 본다 (#6
     )
 
     expect(summary).toEqual({ kind: 'opensAt', dayOffset: 6, weekday: 2, at: '09:00' })
-    expect(todayHoursLabel(summary!)).toBe('화요일 09:00부터')
+    expect(todayHoursLabel(summary!)).toBe('화요일 9시부터')
+  })
+})
+
+describe('todayHoursLabel — 시각을 읽는 말로 적는다', () => {
+  it('분이 있으면 분까지 말한다', () => {
+    expect(todayHoursLabel({ kind: 'openUntil', until: '20:30' })).toBe('오늘 20시 30분까지')
+  })
+
+  it('앞자리 0 을 읽지 않는다', () => {
+    expect(todayHoursLabel({ kind: 'openUntil', until: '09:05' })).toBe('오늘 9시 5분까지')
+  })
+})
+
+describe('closingMinutes — 오늘 닫는 시각(분)', () => {
+  it('24시간은 가장 늦게 닫는 것으로 본다', () => {
+    expect(closingMinutes({ kind: 'open24' })).toBe(Number.POSITIVE_INFINITY)
+  })
+
+  it('마감 시각을 분으로 바꾼다', () => {
+    expect(closingMinutes({ kind: 'openUntil', until: '19:30' })).toBe(19 * 60 + 30)
+  })
+
+  it('새벽 6시까지의 마감은 전날 밤에서 이어진 것이라 하루를 더한다', () => {
+    expect(closingMinutes({ kind: 'openUntil', until: '02:00' })).toBe(26 * 60)
+    expect(closingMinutes({ kind: 'openUntil', until: '06:00' })).toBe(30 * 60)
+    expect(closingMinutes({ kind: 'openUntil', until: '06:01' })).toBe(6 * 60 + 1)
+  })
+
+  it('지금 열려 있지 않거나 읽을 수 없으면 null', () => {
+    expect(closingMinutes({ kind: 'closedToday' })).toBeNull()
+    expect(closingMinutes({ kind: 'opensAt', dayOffset: 1, weekday: 4, at: '10:00' })).toBeNull()
+    expect(closingMinutes({ kind: 'openUntil', until: '미정' })).toBeNull()
   })
 })

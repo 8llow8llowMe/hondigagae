@@ -83,7 +83,7 @@ export const walkCourseMessages = {
    * #735 의 결정이다.
    */
   activityGroupLabel: '활동량',
-  activityAll: '전체',
+  activityAll: '활동량 전체',
   sortGroupLabel: '정렬',
   sortCourseNo: '코스 순',
   /**
@@ -120,7 +120,7 @@ export const walkCourseMessages = {
    *
    * `{limit}` 은 `formatDuration` 결과라 언제나 `분`·`시간` 으로 끝난다 — 조사는 `이` 고정.
    */
-  activityBasis: '{pet} 활동량({level}) 기준으로 {limit}이 넘는 코스는 빼고 보여 줘요.',
+  activityBasis: '{pet} 활동량({level})에 맞춰 {limit}이 넘는 코스는 빼고 {count}개를 보여 줘요',
   /**
    * 반려견 이름을 붙이지 않는 기준 줄 — 사용자가 세그먼트로 **직접 고른** 경우와, 대표견
    * 조회가 실패했는데 URL 로 조건을 들고 들어온 경우다. **없는 이름을 지어내지 않는다.**
@@ -131,7 +131,7 @@ export const walkCourseMessages = {
    * 이름만 빠질 뿐 **약속의 세기는 위와 같다** (#776) — 두 문장이 갈리면 반려견 이름이
    * 있고 없고에 따라 화면이 다른 것을 약속하게 된다.
    */
-  activityBasisWithoutPet: '활동량({level}) 기준으로 {limit}이 넘는 코스는 빼고 보여 줘요.',
+  activityBasisWithoutPet: '{limit}이 넘는 코스는 빼고 {count}개를 보여 줘요',
 
   emptyTitle: '조건에 맞는 코스가 없어요',
   /**
@@ -170,10 +170,14 @@ export const walkCourseMessages = {
    * 있었던 것이 이유다 — 지금은 이 상수까지 함께 본다.
    */
   durationLabel: '걷는 시간',
-  startEndLabel: '시종점',
+  /** 시종점을 말로 푼 줄 (`lib/walk-course/spoken.ts`) */
+  route: '{start}에서 {end}까지',
+  routeLoop: '{start}에서 출발해 돌아와요',
+  durationUnknown: '시간 미정',
+  backHome: '홈으로',
   backToList: '코스 목록으로',
   /** `{provider}` · `{date}` 치환 — **둘 다 서버 값이다** */
-  source: '{provider} · {date} 기준',
+  source: '{provider}, {date} 기준',
 
   /** 404 에서 서버 `resultMessage` 가 비었을 때만 쓰는 대체 문구 */
   detailNotFoundTitle: '없는 코스예요',
@@ -196,7 +200,7 @@ export const walkCourseMessages = {
    * **반려견을 주어로 삼지 않는다** (D5-4 ③). 이 화면은 "내 아이에게 맞나" 를 판정하지
    * 않으므로 미로그인·반려견 없음에서도 같은 문장이 그대로 성립한다.
    */
-  activityFit: '활동량({levels}) 아이가 걸을 만한 코스예요.',
+  activityFit: '활동량이 {levels} 아이가 걸을 만해요.',
   /**
    * 걸을 만한 활동량 — **모르는 갈래**(`durationMaxMinutes === null`, #748).
    *
@@ -271,14 +275,6 @@ export const walkCourseMessages = {
    * 된다. 경로 좌표열은 계약에 없다 (인계 명세 §2-3).
    */
   nearbyPlacesHeading: '시작점 근처 가볼 만한 곳',
-  /**
-   * 상세 브레드크럼 `<nav>` 의 접근 이름. **장소 상세와 같은 문자열을 쓴다**
-   * (`messages.place.detailBreadcrumbLabel`) — 같은 일을 하는 자리가 화면마다 다른
-   * 이름으로 들리면 보조기기 사용자가 둘을 다른 것으로 읽는다.
-   *
-   * `코스 경로` 라고 쓰지 않는다 — 이 화면에서 그 말은 **걷는 경로**로 읽힌다.
-   */
-  detailBreadcrumbLabel: '현재 위치',
   /**
    * 지도 SDK 를 못 불러왔을 때 제목 아래 한 줄 (#782).
    *

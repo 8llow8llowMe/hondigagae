@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.redis.RedisConnectionFailureException;
+import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Component;
@@ -84,7 +84,7 @@ public class RedisAiPlanJobStoreAdapter implements AiPlanJobStorePort {
         } catch (JsonProcessingException exception) {
             log.warn("AI 일정 잡 데이터를 해석할 수 없어 없는 것으로 처리합니다. jobId={} reason={}", jobId, exception.getMessage());
             return Optional.empty();
-        } catch (RedisConnectionFailureException exception) {
+        } catch (DataAccessException exception) {
             throw new AiPlanException(AiPlanErrorCode.JOB_STORE_UNAVAILABLE, exception);
         }
     }
@@ -105,7 +105,7 @@ public class RedisAiPlanJobStoreAdapter implements AiPlanJobStorePort {
                 return secondTry;
             }
             throw new AiPlanException(AiPlanErrorCode.JOB_STORE_UNAVAILABLE);
-        } catch (RedisConnectionFailureException exception) {
+        } catch (DataAccessException exception) {
             throw new AiPlanException(AiPlanErrorCode.JOB_STORE_UNAVAILABLE, exception);
         }
     }
@@ -119,6 +119,10 @@ public class RedisAiPlanJobStoreAdapter implements AiPlanJobStorePort {
             return Optional.empty();
         }
         String existing = stringRedisTemplate.opsForValue().get(key);
+        if (newJobId.equals(existing)) {
+            // 연결이 끊겨 Lettuce 가 다시 보낸 선점이다. 첫 전송이 이미 잡아 둔 자기 키를 남의 것으로 보면 방금 만든 잡을 지운다 (#1570).
+            return Optional.empty();
+        }
         return existing == null ? null : Optional.of(existing);
     }
 
@@ -128,7 +132,7 @@ public class RedisAiPlanJobStoreAdapter implements AiPlanJobStorePort {
             stringRedisTemplate.execute(
                 DELETE_IF_VALUE_MATCHES_SCRIPT, List.of(buildIdempotencyKey(memberId, requestHash)), jobId
             );
-        } catch (RedisConnectionFailureException exception) {
+        } catch (DataAccessException exception) {
             log.warn("AI 일정 중복 방지 키 해제를 건너뜁니다. memberId={} hash={} reason={}", memberId, requestHash, exception.getMessage());
         }
     }
@@ -147,7 +151,7 @@ public class RedisAiPlanJobStoreAdapter implements AiPlanJobStorePort {
                 return job;
             }
             return objectMapper.readValue(winner, AiPlanJob.class);
-        } catch (JsonProcessingException | RedisConnectionFailureException exception) {
+        } catch (JsonProcessingException | DataAccessException exception) {
             throw new AiPlanException(AiPlanErrorCode.JOB_STORE_UNAVAILABLE, exception);
         }
     }
@@ -156,7 +160,7 @@ public class RedisAiPlanJobStoreAdapter implements AiPlanJobStorePort {
     public void deleteJob(String jobId) {
         try {
             stringRedisTemplate.delete(buildJobKey(jobId));
-        } catch (RedisConnectionFailureException exception) {
+        } catch (DataAccessException exception) {
             log.warn("AI 일정 잡 삭제를 건너뜁니다. jobId={} reason={}", jobId, exception.getMessage());
         }
     }

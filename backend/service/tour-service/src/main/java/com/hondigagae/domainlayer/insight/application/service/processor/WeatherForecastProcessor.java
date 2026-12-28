@@ -25,6 +25,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -68,6 +69,8 @@ public class WeatherForecastProcessor {
     private static final Duration LOCK_WAIT_TIMEOUT = Duration.ofMillis(1_500);
     /** 기다리는 동안 캐시를 다시 확인하는 간격. */
     private static final Duration LOCK_WAIT_POLL = Duration.ofMillis(150);
+    /** 최신 회차가 비어 직전 회차로 대신했을 때, 최신 회차를 다시 물어보기까지의 시간. */
+    private static final Duration FALLBACK_FRESHNESS = Duration.ofMinutes(30);
 
     private final WeatherObservationPort weatherObservationPort;
     private final WeatherForecastCachePort weatherForecastCachePort;
@@ -75,6 +78,11 @@ public class WeatherForecastProcessor {
     private final MidTermForecastCachePort midTermForecastCachePort;
     private final ForecastRefreshLockPort forecastRefreshLockPort;
     private final KmaApiProperties kmaApiProperties;
+
+    /** 중기예보를 못 받은 구역과, 다시 물어도 되는 시각. 구역이 둘뿐이라 자라지 않는다. */
+    private final Map<MidTermRegion, LocalDateTime> midTermRetryAt = new ConcurrentHashMap<>();
+    /** 테스트가 줄일 수 있게 상수로 두지 않는다. */
+    Duration midTermRetryDelay = Duration.ofMinutes(5);
 
     /**
      * 좌표가 속한 격자의 단기예보 전체(약 5일치)를 시각순으로 준다.
@@ -198,12 +206,25 @@ public class WeatherForecastProcessor {
      * 중기예보를 캐시-원천 순으로 가져온다. 단기예보와 같은 폴백 순서를 쓴다.
      *
      * <p>실패는 빈 목록이다. 오늘 날씨를 묻는 사용자에게 중기예보 장애는 상관이 없다.
+     *
+     * <p><b>못 받은 직후에는 원천을 다시 부르지 않는다</b> (#1572). 최신 · 직전 회차가 모두 비면 캐시에 넣을 값이 없는데,
+     * 구역은 둘이고 추천은 장소 수십 곳을 판정한다. 그대로 두면 요청 하나가 같은 구역을 장소마다 물어 일 한도를 태운다.
      */
     private List<DailyWeather> midTermDailies(MidTermRegion region) {
+        LocalDateTime retryAt = midTermRetryAt.get(region);
+        if (retryAt != null && LocalDateTime.now().isBefore(retryAt)) {
+            return midTermForecastCachePort.find(region).map(CachedMidTermQueryResult::dailies).orElseGet(List::of);
+        }
         return loadWithRefreshLock(
             "midterm:" + region.cacheKey(),
             () -> midTermForecastCachePort.find(region).map(WeatherForecastProcessor::asView),
-            () -> fetchMidTerm(region));
+            () -> {
+                List<DailyWeather> dailies = fetchMidTerm(region);
+                if (dailies.isEmpty()) {
+                    midTermRetryAt.put(region, LocalDateTime.now().plus(midTermRetryDelay));
+                }
+                return dailies;
+            });
     }
 
     /** 단기예보 원천 호출. 성공하면 캐시에 넣는다. 실패·빈 응답은 빈 목록이다. */
@@ -268,7 +289,8 @@ public class WeatherForecastProcessor {
      * <p>락을 못 잡았을 때의 처리가 이 메서드의 핵심이다.
      * <ol>
      *   <li>낡은 캐시라도 있으면 그것을 준다. 락 주인이 곧 새 값을 채우므로 낡음은 잠깐이다</li>
-     *   <li>캐시가 아예 없으면(콜드 스타트) 짧게 기다리며 캐시를 다시 본다</li>
+     *   <li>캐시가 아예 없으면(콜드 스타트) 짧게 기다리며 캐시를 다시 본다. 락 저장소가 고장이면 채워 줄 주인이
+     *       없으므로 기다리지 않는다</li>
      *   <li>그래도 없으면 <b>락 없이 원천을 부른다.</b> 중복 호출 한 건이 사용자에게 에러를
      *       내는 것보다 낫다 - 락은 절약 장치이지 정확성 장치가 아니다</li>
      * </ol>
@@ -286,15 +308,17 @@ public class WeatherForecastProcessor {
             return cached.get().values();
         }
 
-        Optional<String> token = forecastRefreshLockPort.tryAcquire(lockKey, refreshLockTtl());
-        if (token.isEmpty()) {
-            Optional<CachedView<T>> usable = cached.isPresent() ? cached : awaitCache(cacheFinder);
+        ForecastRefreshLockPort.Attempt attempt = forecastRefreshLockPort.tryAcquire(lockKey, refreshLockTtl());
+        if (attempt.status() != ForecastRefreshLockPort.Attempt.Status.ACQUIRED) {
+            // 락 저장소가 고장이면 캐시를 채워 줄 주인이 없다. 기다리지 않는다 (#1565).
+            boolean ownerWillFill = attempt.status() == ForecastRefreshLockPort.Attempt.Status.HELD_ELSEWHERE;
+            Optional<CachedView<T>> usable = cached.isPresent() || !ownerWillFill ? cached : awaitCache(cacheFinder);
             if (usable.isPresent()) {
                 log.debug("Refresh in progress elsewhere, serving cached value lockKey={} freshUntil={}",
                     lockKey, usable.get().freshUntil());
                 return usable.get().values();
             }
-            log.info("Refresh lock missed with no cache, calling origin unlocked lockKey={}", lockKey);
+            log.info("Refresh lock missed with no cache, calling origin unlocked lockKey={} status={}", lockKey, attempt.status());
             return originLoader.get();
         }
 
@@ -304,7 +328,7 @@ public class WeatherForecastProcessor {
                 return loaded;
             }
         } finally {
-            forecastRefreshLockPort.release(lockKey, token.get());
+            forecastRefreshLockPort.release(lockKey, attempt.token());
         }
 
         if (cached.isPresent()) {
@@ -346,12 +370,17 @@ public class WeatherForecastProcessor {
      * <p>발표 시각 정각에 만료시키면 그 순간 모든 격자가 동시에 낡아 호출이 몰리고, 게다가
      * 발표 직후에는 일부 category 가 비어 오는 일이 있어 부실한 값을 받게 된다.
      * 유예는 그 구간을 지나 보내면서 호출도 아낀다.
+     *
+     * <p><b>그 시각이 이미 지났으면 지금부터 {@link #FALLBACK_FRESHNESS} 를 준다</b> (#1572). 최신 회차가 비어 직전 회차로
+     * 대신한 값이 그렇다. 그대로 두면 저장하자마자 낡은 것이 되어, 같은 구역을 묻는 장소마다 원천을 다시 부른다.
      */
     private LocalDateTime withGrace(LocalDateTime nextPublishAt, int graceMinutes) {
         if (nextPublishAt == null) {
             return null;
         }
-        return nextPublishAt.plusMinutes(graceMinutes);
+        LocalDateTime freshUntil = nextPublishAt.plusMinutes(graceMinutes);
+        LocalDateTime now = LocalDateTime.now();
+        return freshUntil.isAfter(now) ? freshUntil : now.plus(FALLBACK_FRESHNESS);
     }
 
     /**

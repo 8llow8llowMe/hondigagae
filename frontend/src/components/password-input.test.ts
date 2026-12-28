@@ -42,7 +42,7 @@ describe('PasswordInput — 처음 그린 상태', () => {
   })
 
   it('입력란 안에 버튼 자리를 비운다 — 값이 눈 아이콘 밑으로 들어가지 않는다', () => {
-    expect(render()).toContain('pr-12')
+    expect(render()).toContain('pr-14')
   })
 
   it('값 · 자동완성 힌트는 그대로 넘긴다', () => {

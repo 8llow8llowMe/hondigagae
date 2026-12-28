@@ -10,6 +10,7 @@ import {
 } from '@/features/walk-course/walk-course-detail-section'
 import { mockWalkTimes } from '@/lib/api/mock/insight-data'
 import { messages } from '@/lib/messages'
+import { spokenList } from '@/lib/walk-course/spoken'
 import {
   WALK_COURSE_MIXED_START_END,
   WALK_COURSE_PLAIN,
@@ -47,7 +48,7 @@ describe('WalkCourseDetailSection — 성공', () => {
 
     expect(markup).toContain('1코스')
     expect(markup).toContain('시흥-광치기')
-    expect(markup).toContain(WALK_COURSE_PROVIDER)
+    expect(markup).toContain(spokenList(WALK_COURSE_PROVIDER))
     expect(markup).toContain(messages.walkCourse.backToList)
     expect(markup).toContain('/olle')
   })
@@ -90,19 +91,22 @@ describe('WalkCourseDetailSection — 성공', () => {
   })
 
   /**
-   * **히어로가 없으면 두 열로 가르지 않는다** (#730). 25/29 가 그 갈래라, 빈 좌측 열을
-   * 만들면 이 이슈가 고치려는 증상(절반이 빈 화면)을 데스크톱에서 다시 만든다.
+   * 옆단에는 시작점과 `일정에 담기` 가 늘 선다 — 사진이 없어도 빈 열이 생기지 않는다.
+   * 사진은 본문 열 안에 선다 (#730).
    */
-  it('히어로가 없으면 1024 이상에서도 1열이다', () => {
-    expect(render({ course: walkCourseDetail(WALK_COURSE_PLAIN) })).not.toContain('lg:grid-cols-2')
+  it('사진 유무와 상관없이 1024 부터 본문과 340 옆단이다', () => {
+    for (const course of [WALK_COURSE_PLAIN, WALK_COURSE_WITH_COORDS]) {
+      const markup = render({ course: walkCourseDetail(course), authed: true })
+
+      expect(markup).toContain('lg:grid-cols-[1fr_340px]')
+      expect(markup).toContain(messages.plan.addToPlanAction)
+    }
   })
 
-  /** 히어로가 있는 4개는 좌표가 있는 바로 그 4개다 — 우측에 세울 것이 실제로 있다 */
-  it('히어로가 있으면 1024 이상에서 2열로 가른다', () => {
+  it('사진이 있으면 상세에 그린다', () => {
     const markup = render({ course: walkCourseDetail(WALK_COURSE_WITH_COORDS) })
 
     expect(markup).toContain('<img')
-    expect(markup).toContain('lg:grid-cols-2')
   })
 
   /** 16:9 상한 — 390 에서 ≈220px 이라 머리와 함께 접힘선 안에 든다 (#730) */
@@ -117,21 +121,9 @@ describe('WalkCourseDetailSection — 성공', () => {
   it('출처 줄이 담기 버튼보다 뒤에 온다', () => {
     const markup = render({ authed: true })
 
-    expect(markup.indexOf(WALK_COURSE_PROVIDER)).toBeGreaterThan(
+    expect(markup.indexOf(spokenList(WALK_COURSE_PROVIDER))).toBeGreaterThan(
       markup.indexOf(messages.plan.addToPlanAction),
     )
-  })
-
-  /**
-   * **거리·소요시간은 고정 2열이다** (#730). `flex-wrap` 이던 동안에는 열 폭이 값의
-   * 길이를 따라가 `19.0km` 옆에 `소요시간` 라벨이 바로 붙어 섰다.
-   */
-  it('지표 두 칸이 고정 2열 그리드다', () => {
-    const markup = render()
-    const at = markup.indexOf('<dl')
-
-    expect(at).toBeGreaterThan(-1)
-    expect(markup.slice(at, markup.indexOf('>', at))).toContain('grid-cols-2')
   })
 
   /** `19` 를 `19km` 로 줄이지 않는다 (공통명세 S3) */
@@ -139,10 +131,9 @@ describe('WalkCourseDetailSection — 성공', () => {
     expect(render({ course: walkCourseDetail(WALK_COURSE_ROUND_DISTANCE) })).toContain('19.0km')
   })
 
-  /** `제주민속촌주차장 입구-남원포구` 를 갈라 재조립하지 않는다 (D4-2) */
-  it('시종점을 원문 그대로 그린다', () => {
+  it('시종점을 출발·도착으로 읽되 지명을 바꾸지 않는다', () => {
     expect(render({ course: walkCourseDetail(WALK_COURSE_MIXED_START_END) })).toContain(
-      '제주민속촌주차장 입구-남원포구',
+      '제주민속촌주차장 입구에서 남원포구까지',
     )
   })
 
@@ -245,11 +236,11 @@ describe('WalkCourseDetailSection — 5xx·무응답에는 재시도가 있다',
 })
 
 describe('WalkCourseDetailSection — 접근성 계약 (D6)', () => {
-  it('h1 이 하나이고 그 내용이 courseLabel 이다', () => {
+  it('h1 이 하나이고 그 내용이 courseLabel 과 구간명이다', () => {
     const markup = render()
 
     expect(markup.match(/<h1/g)).toHaveLength(1)
-    expect(markup).toMatch(/<h1[^>]*>1코스<\/h1>/)
+    expect(markup).toMatch(/<h1[^>]*>1코스 시흥-광치기<\/h1>/)
   })
 
   it('dl 안에 거리·소요시간 라벨이 글자로 있다', () => {
@@ -260,10 +251,10 @@ describe('WalkCourseDetailSection — 접근성 계약 (D6)', () => {
     expect(markup).toContain(messages.walkCourse.durationLabel)
   })
 
-  /** `2025-04-28` 은 `Date` 로 읽으면 KST 기준 하루 밀린다 — 문자열 그대로 쓴다 (D4-3) */
-  it('baseDate 를 원문 그대로 time 으로 감싼다', () => {
+  /** `2025-04-28` 은 `Date` 로 읽으면 KST 기준 하루 밀린다 — 문자열에서 바로 읽는다 (D4-3) */
+  it('baseDate 를 time 으로 감싸고 같은 날짜를 말로 적는다', () => {
     // HTML 속성명은 대소문자를 가리지 않는다 — React 가 내는 그대로 단언한다
-    expect(render()).toContain('<time dateTime="2025-04-28">2025-04-28</time>')
+    expect(render()).toContain('<time dateTime="2025-04-28">2025년 4월 28일</time>')
   })
 
   /** 상태 화면에도 제목은 있어야 한다 — 없는 코스 이름을 지어내지는 않는다 */
@@ -286,18 +277,16 @@ describe('WalkCourseDetailSection — 로딩', () => {
     expect(markup).not.toContain(messages.walkCourse.noCoordinates)
   })
 
-  /*
-    **완료 화면과 같은 폭 · 같은 2열이다** (#1037 후속). 29/29 가 사진을 가져 완료 화면은
-    언제나 2열인데, 예전 골격은 760 한 열이라 로딩이 끝나는 순간 폭이 넓어지며 카드가 갈라졌다.
-  */
+  /* 완료 화면과 같은 폭 · 같은 옆단이라야 로딩이 끝날 때 칸이 옮겨 앉지 않는다 */
   it('완료 화면과 같은 폭 · 같은 2열 grid 다', () => {
-    const markup = render({ course: null, loading: true })
+    const loading = render({ course: null, loading: true })
+    const done = render()
 
-    expect(markup).toContain('content-container')
-    expect(markup).not.toContain('reading-container')
-    expect(markup).toContain('lg:grid lg:grid-cols-2 lg:items-start')
-    expect(markup).toContain(messages.walkCourse.startMapHeading)
-    expect(markup).toContain(messages.walkCourse.nearbyPlacesHeading)
+    for (const markup of [loading, done]) {
+      expect(markup).toContain('content-container')
+      expect(markup).toContain('lg:grid lg:grid-cols-[1fr_340px] lg:items-start')
+    }
+    expect(loading).toContain(messages.walkCourse.nearbyPlacesHeading)
   })
 })
 

@@ -18,7 +18,7 @@ import { Textarea } from '@/components/textarea'
   둘 다 없으면 속성 자체를 걸지 않는다 — 없는 id 를 가리키면 안 된다.
 */
 
-const HINT = '8~20자, 영문 · 숫자 · 특수문자 각 1자 이상'
+const HINT = '8~20자, 영문·숫자·특수문자 각 1자 이상'
 const ERROR = '비밀번호 규칙에 맞지 않습니다.'
 
 function describedByOf(markup: string, id: string): string | null {

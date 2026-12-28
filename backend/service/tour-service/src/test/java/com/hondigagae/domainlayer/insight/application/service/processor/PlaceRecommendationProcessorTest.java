@@ -27,6 +27,7 @@ import com.hondigagae.domainlayer.insight.application.port.out.PlaceProfileQuery
 import com.hondigagae.domainlayer.insight.application.port.out.PlaceRecommendationCachePort;
 import com.hondigagae.domainlayer.insight.application.port.out.query.CachedPlaceRecommendationQueryResult;
 import com.hondigagae.domainlayer.insight.application.service.processor.PlaceRecommendationProcessor.ScoredCandidate;
+import com.hondigagae.domainlayer.insight.domain.enums.ForecastCoverage;
 import com.hondigagae.domainlayer.insight.domain.enums.PrecipitationType;
 import com.hondigagae.domainlayer.insight.domain.enums.WeatherWarningLevel;
 import com.hondigagae.domainlayer.insight.domain.enums.WeatherWarningType;
@@ -39,6 +40,7 @@ import com.hondigagae.domainlayer.insight.domain.model.SuitabilityScore;
 import com.hondigagae.domainlayer.insight.domain.model.WeatherWarning;
 import com.hondigagae.global.properties.InsightProperties;
 import com.hondigagae.shared.travel.insight.ForecastSource;
+import com.hondigagae.shared.travel.insight.SuitabilityLevel;
 import com.hondigagae.shared.travel.place.PetAllowanceType;
 import java.time.Duration;
 import java.time.LocalDate;
@@ -47,6 +49,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -76,7 +81,8 @@ class PlaceRecommendationProcessorTest {
         placeProfileQueryPort, congestionForecastPort, weatherForecastProcessor, insightMapper, insightProperties, weatherWarningProcessor);
     private final PlaceRecommendationProcessor processor = new PlaceRecommendationProcessor(
         placeProfileQueryPort, congestionForecastPort, cachePort, weatherForecastProcessor, weatherWarningProcessor,
-        placeSuitabilityProcessor, insightMapper, insightProperties);
+        placeSuitabilityProcessor, insightMapper, insightProperties,
+        Executors.newFixedThreadPool(4, Thread.ofPlatform().daemon().factory()));
 
     private final LocalDate today = LocalDate.now();
 
@@ -122,6 +128,35 @@ class PlaceRecommendationProcessorTest {
 
         verify(weatherForecastProcessor, times(1)).dailyForecastsAt(eq(33.40d), anyDouble(), any());
         verify(weatherForecastProcessor, times(1)).dailyForecastsAt(eq(33.50d), anyDouble(), any());
+    }
+
+    @Test
+    @DisplayName("구역의 첫 격자를 받은 뒤 나머지 격자는 함께 받는다 (#1575)")
+    void fetchesGridsTogether() {
+        givenCandidates(candidate(1L, TOURIST_SPOT, 33.40d), candidate(2L, CULTURE, 33.41d), candidate(3L, LEPORTS, 33.42d),
+            candidate(4L, TOURIST_SPOT, 33.43d));
+        givenWeather(33.40d, mild(today));
+        // 셋이 동시에 들어와야 풀린다. 차례로 부르면 첫 호출이 시간 초과로 실패한다.
+        CyclicBarrier together = new CyclicBarrier(3);
+        for (double lat : new double[] {33.41d, 33.42d, 33.43d}) {
+            when(weatherForecastProcessor.dailyForecastsAt(eq(lat), anyDouble(), any())).thenAnswer(invocation -> {
+                together.await(3, TimeUnit.SECONDS);
+                return List.of(mild(today));
+            });
+        }
+
+        assertThat(processor.recommend(query(today, 4)).places()).hasSize(4);
+    }
+
+    @Test
+    @DisplayName("함께 받는 격자의 설정 오류도 그대로 올린다 (#1575)")
+    void configurationFaultInParallelFetchPropagates() {
+        givenCandidates(candidate(1L, TOURIST_SPOT, 33.40d), candidate(2L, CULTURE, 33.41d));
+        givenWeather(33.40d, mild(today));
+        when(weatherForecastProcessor.dailyForecastsAt(eq(33.41d), anyDouble(), any()))
+            .thenThrow(new InsightException(InsightErrorCode.WEATHER_SERVICE_KEY_MISSING));
+
+        assertThatThrownBy(() -> processor.recommend(query(today, 3))).isInstanceOf(InsightException.class);
     }
 
     @Test
@@ -193,6 +228,7 @@ class PlaceRecommendationProcessorTest {
         assertThat(first.headline()).isEqualTo("오늘 가기 좋아요");
         assertThat(first.contentTypeId()).isEqualTo(CULTURE);
         assertThat(first.firstImage()).isEqualTo("https://img/2.jpg");
+        assertThat(first.cpyrhtDivCd()).isEqualTo("Type3");
         assertThat(first.weather()).isNotNull();
     }
 
@@ -209,6 +245,29 @@ class PlaceRecommendationProcessorTest {
 
         assertThat(info.places()).hasSize(2);
         verify(placeProfileQueryPort, times(2)).findIndoorAlternatives(any());
+    }
+
+    /**
+     * 대안 변환은 적합도 한 곳 판정과 같은 {@code PlaceSuitabilityProcessor.findIndoorAlternativesIfRainy} 다 — 여기서 찍으면
+     * 두 응답(적합도 · 추천)이 같이 고정된다. 프론트는 이 값으로 음식점 대안을 식사로 담는다 (#1447, #1461).
+     */
+    @Test
+    @DisplayName("실내 대안이 장소 유형 코드와 원본 분류를 싣는다 (#1461)")
+    void indoorAlternativeCarriesContentTypeAndSourceCategory() {
+        givenCandidates(candidate(1L, TOURIST_SPOT, 33.40d));
+        givenWeather(33.40d, rainy(today));
+        when(placeProfileQueryPort.findIndoorAlternatives(any())).thenReturn(List.of(PlaceCondition.builder()
+            .placeId(9L).title("오설록 티뮤지엄").lat(33.41d).lng(126.53d)
+            .petAllowanceType(PetAllowanceType.ALLOWED).indoor(true)
+            .contentTypeId("39").sourceCategory("카페")
+            .build()));
+
+        PlaceRecommendationInfo info = processor.recommend(query(today, 1));
+
+        assertThat(info.places().getFirst().indoorAlternatives()).singleElement().satisfies(alternative -> {
+            assertThat(alternative.contentTypeId()).isEqualTo("39");
+            assertThat(alternative.sourceCategory()).isEqualTo("카페");
+        });
     }
 
     @Test
@@ -296,12 +355,54 @@ class PlaceRecommendationProcessorTest {
 
         verify(weatherWarningProcessor, times(1)).heaviestWarning();
         assertThat(info.weatherWarning()).isEqualTo(typhoon);
-        // 경보는 점수를 0 으로 누른다(적합도와 같은 규칙). 0 은 점수가 있는 것이라 추천에서 빠지지 않는다.
-        assertThat(info.places()).isNotEmpty().allSatisfy(place -> {
-            assertThat(place.score().score()).isZero();
-            assertThat(place.headline()).isEqualTo("기상특보가 있어 오늘은 바깥 활동을 줄이는 게 좋아요");
-        });
+        // 경보는 점수를 0 으로 누른다(적합도와 같은 규칙). 0점은 '주의 필요' 라 추천에서 빠진다(#1434) — 특보는 응답 머리가 말한다.
+        assertThat(info.places()).isEmpty();
         verify(cachePort).find(argThat(key -> key.today() && typhoon.equals(key.warning())));
+        // 점수는 냈으니(0점) 원천 문제로 빈 것이 아니라 그날의 답이다 — 캐시해서 특보 날 홈마다 다시 계산하지 않는다.
+        verify(cachePort).put(argThat(key -> typhoon.equals(key.warning())), any(), any());
+    }
+
+    @Test
+    @DisplayName("주의보 날은 특보 감점을 뺀 등급으로 가른다 — 목록이 비지 않고, 장소 자체가 주의 필요인 곳만 빠진다 (#1434)")
+    void advisoryDoesNotEmptyRecommendations() {
+        WeatherWarning windWave = WeatherWarning.builder()
+            .type(WeatherWarningType.WIND_WAVE).level(WeatherWarningLevel.ADVISORY).sourceText("풍랑주의보").build();
+        when(weatherWarningProcessor.heaviestWarning()).thenReturn(Optional.of(windWave));
+        RecommendationCandidate good = candidate(1L, TOURIST_SPOT, 33.40d);
+        RecommendationCandidate caution = candidate(2L, CULTURE, 33.50d, PetAllowanceType.PARTIALLY_ALLOWED);
+        givenCandidates(good, caution);
+        givenWeather(33.40d, mild(today));
+        givenWeather(33.50d, rainy(today));
+
+        PlaceRecommendationInfo info = processor.recommend(query(today, 3));
+
+        // 주의보는 추천을 막지 않는다(§6-4) — 감점 45 로 표시 점수는 60 아래지만 장소 자체는 좋은 곳이라 남는다.
+        assertThat(info.weatherWarning()).isEqualTo(windWave);
+        assertThat(info.places()).extracting(RecommendedPlaceInfo::placeId).containsExactly(1L);
+        // 카드의 점수 · 결론은 특보를 반영한 그대로다.
+        assertThat(info.places().get(0).score().score()).isLessThan(60);
+        assertThat(info.places().get(0).headline()).isEqualTo("기상특보가 있어 오늘은 바깥 활동을 줄이는 게 좋아요");
+    }
+
+    @Test
+    @DisplayName("'주의 필요'(60점 미만)는 점수가 있어도 추천하지 않는다 (#1434)")
+    void excludesCautionLevel() {
+        RecommendationCandidate good = candidate(1L, TOURIST_SPOT, 33.40d);
+        RecommendationCandidate caution = candidate(2L, CULTURE, 33.50d, PetAllowanceType.PARTIALLY_ALLOWED);
+        givenCandidates(good, caution);
+        givenWeather(33.40d, mild(today));
+        givenWeather(33.50d, rainy(today));
+        // 전제: 부분 허용 + 비 예보는 점수가 있는 '주의 필요' 다 — 점수 없음(null)으로 빠지는 경우와 구분한다.
+        SuitabilityScore cautionScore = placeSuitabilityProcessor.score(caution.place(), PetCondition.unspecified(),
+            rainy(today), ForecastCoverage.AVAILABLE, CongestionSnapshot.unknown(today), null);
+        assertThat(cautionScore.score()).isNotNull();
+        assertThat(cautionScore.level()).isEqualTo(SuitabilityLevel.LOW);
+
+        PlaceRecommendationInfo info = processor.recommend(query(today, 3));
+
+        // 정렬이 점수 내림차순이라 limit 이 남는 날에만 '주의 필요' 가 끼어들었다 — 자리가 남아도 넣지 않는다.
+        assertThat(info.places()).extracting(RecommendedPlaceInfo::placeId).containsExactly(1L);
+        verify(cachePort).put(any(), any(), any());
     }
 
     @Test
@@ -388,7 +489,8 @@ class PlaceRecommendationProcessorTest {
             CongestionSnapshot congestion = congestionRate == null
                 ? CongestionSnapshot.unknown(today)
                 : CongestionSnapshot.of(today, congestionRate);
-            return new ScoredCandidate(candidate, SuitabilityScore.scored(score, List.of(), true, congestion.isKnown()), null, congestion);
+            SuitabilityScore scored = SuitabilityScore.scored(score, List.of(), true, congestion.isKnown());
+            return new ScoredCandidate(candidate, scored, null, congestion, scored.level());
         }
     }
 
@@ -401,6 +503,10 @@ class PlaceRecommendationProcessorTest {
     }
 
     private static RecommendationCandidate candidate(long id, String contentTypeId, double lat) {
+        return candidate(id, contentTypeId, lat, PetAllowanceType.ALLOWED);
+    }
+
+    private static RecommendationCandidate candidate(long id, String contentTypeId, double lat, PetAllowanceType allowance) {
         return RecommendationCandidate.builder()
             .place(PlaceCondition.builder()
                 .placeId(id)
@@ -408,12 +514,13 @@ class PlaceRecommendationProcessorTest {
                 .sigunguCode("4")
                 .lat(lat)
                 .lng(126.53d)
-                .petAllowanceType(PetAllowanceType.ALLOWED)
+                .petAllowanceType(allowance)
                 .outdoor(true)
                 .build())
             .contentTypeId(contentTypeId)
             .addr1("제주특별자치도 제주시")
             .firstImage("https://img/" + id + ".jpg")
+            .cpyrhtDivCd("Type3")
             .build();
     }
 

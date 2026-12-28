@@ -3,7 +3,6 @@ import { renderToStaticMarkup } from 'react-dom/server'
 
 import { describe, expect, it } from 'vitest'
 
-import { PET_AVATAR_DEFAULT } from '@/components/pet-avatar'
 import { AccountSection } from '@/features/member/account-section'
 import { MyPageSections, type MyPageSectionsProps } from '@/features/member/my-page-sections'
 import { LEGAL_LINKS } from '@/lib/legal/links'
@@ -51,7 +50,7 @@ function pet(overrides: Partial<Pet> = {}): Pet {
  * 마크업 전체에 클래스를 단언하면 다른 요소의 클래스로 초록이 된다. 없으면 빈 문자열.
  */
 function actionButton(markup: string, label: string): string {
-  const at = markup.indexOf(`>${label}</span></button>`)
+  const at = markup.indexOf(`>${label}</button>`)
   if (at === -1) return ''
   const start = markup.lastIndexOf('<button', at)
   return markup.slice(start, markup.indexOf('</button>', at) + '</button>'.length)
@@ -65,7 +64,6 @@ function render(overrides: Partial<MyPageSectionsProps> = {}) {
       errorStatus: null,
       pets: [pet()],
       petsLoading: false,
-      petsTotalCount: 1,
       favoritesTotalCount: 3,
       favoritesLoading: false,
       onRetry: () => undefined,
@@ -118,36 +116,22 @@ describe('MyPageSections — 상태별 화면 (D5)', () => {
   })
 
   it('반려견 0마리는 행을 남기고 문구만 바꾼다 — 실패(null)와 다르다', () => {
-    const markup = render({ pets: [], petsTotalCount: 0 })
+    const markup = render({ pets: [] })
 
     expect(markup).toContain(messages.member.myPets)
     expect(markup).toContain(messages.member.petsEmpty)
   })
 
-  it('반려견 이름과 N/5 를 함께 보여준다', () => {
+  it('반려견 이름을 모두 보여준다', () => {
     const markup = render({
       pets: [pet(), pet({ petId: '123456789012000002', name: '초코' })],
-      petsTotalCount: 2,
     })
 
-    expect(markup).toContain('몽실이 · 초코')
-    expect(markup).toContain('2/5')
+    expect(markup).toContain('몽실이, 초코')
   })
 
-  it('프로필 이미지가 없으면 img 대신 이니셜 자리(아이콘)를 그린다 — 빈 원형을 남기지 않는다', () => {
-    const markup = render({ member: member({ profileImageUrl: null }) })
-
-    /*
-      **반려견 행의 기본 그림은 세지 않는다** (#1022). 같은 화면의 `내 반려견` 행이 사진 없는
-      반려견에게 기본 그림(`<img>`)을 그리므로, 마크업 전체에서 `<img` 를 찾으면 회원 아바타와
-      무관하게 깨진다.
-    */
-    const images = (markup.match(/<img [^>]*>/g) ?? []).filter(
-      (tag) => !tag.includes(PET_AVATAR_DEFAULT.src),
-    )
-
-    expect(images).toEqual([])
-    expect(markup).toContain('<svg')
+  it('프로필 이미지가 없으면 이미지 자리를 만들지 않는다 — 빈 원형을 남기지 않는다', () => {
+    expect(render({ member: member({ profileImageUrl: null }) })).not.toContain('<img')
   })
 
   it('프로필 이미지가 있으면 그 URL 을 렌더한다', () => {
@@ -170,14 +154,15 @@ describe('MyPageSections — 상태별 화면 (D5)', () => {
   })
 
   /*
-    **회원탈퇴만 붉은 글자다.** 되돌릴 수 없는 유일한 행이라 한눈에 갈려야 한다. 로그아웃은
-    되돌릴 수 있어 중립 글자 — 둘이 같은 경고색이면 무게가 같아진다.
+    **탈퇴는 로그아웃보다 물러난다.** 붉게 칠하면 가장 드문 동작이 가장 먼저 읽힌다 — 되돌릴 수
+    없다는 말은 확인창이 한다.
   */
-  it('회원탈퇴는 danger 글자색, 로그아웃은 아니다', () => {
+  it('회원탈퇴는 회색 글자, 로그아웃은 진한 글자다', () => {
     const markup = render()
 
-    expect(actionButton(markup, messages.member.withdraw)).toContain('text-danger-700')
-    expect(actionButton(markup, messages.member.logout)).not.toMatch(/danger/)
+    expect(actionButton(markup, messages.member.withdraw)).toContain('text-fg-muted')
+    expect(actionButton(markup, messages.member.withdraw)).not.toMatch(/danger/)
+    expect(actionButton(markup, messages.member.logout)).not.toContain('text-fg-muted')
   })
 
   /** 이동이 아니라 동작이라 꺾쇠가 없다 — 꺾쇠는 "다른 화면으로 간다" 는 신호다 */
@@ -287,52 +272,27 @@ describe('AccountSection — 계정 상태 3종이 다르게 그려진다 (D5)',
  * 카드 수, 무엇이 카드 안이고 무엇이 밖인지, 선을 누가 긋는지.
  */
 /**
- * **두 행의 리딩 슬롯이 같은 폭이어야 글줄이 한 세로선에 선다** — 이슈 #468.
- *
- * 예전에는 `내 반려견` 이 아바타 N개를 겹쳐 폭이 `32 + 24(N-1)` 로 변했고 0마리면 블록
- * 자체가 사라졌다. 390 실측에서 글줄이 16(0마리) · 60(1) · 84(2) · 156(5) 으로 움직여
- * **어느 마릿수에서도** 바로 아래 `저장한 장소`(68)와 맞지 않았다.
- *
- * **여기서 재는 것은 좌표가 아니라 구조다** — node 환경이라 레이아웃이 없다
- * (`testing-guide.md` §1). 두 행의 리딩이 **같은 `size-10` 원형 하나**이고 마릿수에
- * 따라 개수가 변하지 않는다는 것을 본다. 실제 좌표는 `e2e/surface.spec.ts` 가 잰다.
+ * 두 진입 행의 글줄이 한 세로선에 선다 (#468). 앞에 그림을 세우지 않아 마릿수와 상관없이
+ * 글이 행의 첫 요소다.
  */
-describe('마이페이지 첫 카드의 리딩 슬롯 (#468)', () => {
-  const COUNTS = [0, 1, 2, 5] as const
-
-  function leadingCircles(markup: string): number {
-    return (markup.match(/size-10/g) ?? []).length
-  }
-
-  it.each(COUNTS)('반려견 %i마리에서도 리딩 원형은 둘뿐이다 — 두 행이 하나씩', (count) => {
+describe('나와 아이들 — 두 행의 시작선 (#468)', () => {
+  it.each([0, 1, 2, 5])('반려견 %i마리에서도 행은 글자로 시작한다', (count) => {
     const pets = Array.from({ length: count }, (_, index) =>
       pet({ petId: `12345678901200000${index + 1}`, name: `개${index + 1}` }),
     )
+    const markup = render({ pets })
 
-    expect(leadingCircles(render({ pets, petsTotalCount: count }))).toBe(2)
+    for (const label of [messages.member.myPets, messages.favorite.entryLabel]) {
+      expect(markup).toMatch(new RegExp(`<a [^>]*><span [^>]*><h3 [^>]*>${label}</h3>`))
+    }
   })
 
-  /*
-    **0마리에서 슬롯이 사라지지 않는다.** 그때 글줄이 16 까지 당겨지던 것이 이 이슈에서
-    가장 크게 벌어진 자리(52px)였다. 등록하러 가는 행이 되므로 채움은 `PlusIcon` 이다.
-  */
-  it('0마리면 슬롯에 PlusIcon 이 선다 — 비우지 않는다', () => {
-    const markup = render({ pets: [], petsTotalCount: 0 })
+  it('저장한 장소가 몇 곳인지 말하고, 못 세면 그 줄만 뺀다', () => {
+    expect(render()).toContain('3곳')
 
-    expect(markup).toContain('bg-band')
-    expect(leadingCircles(markup)).toBe(2)
-  })
-
-  /*
-    **개수를 세는 일은 부제가 한다.** 아바타를 하나로 줄인 근거라, 부제가 실제로 이름과
-    `N/5` 를 내는지 함께 잠근다 — 한쪽이 사라지면 슬롯 결정의 전제가 깨진다.
-  */
-  it('부제가 이름 전부와 N/5마리 를 낸다 — 아바타를 하나로 줄인 전제다', () => {
-    const pets = [pet({ name: '몽실이' }), pet({ petId: '123456789012000002', name: '보리' })]
-    const markup = render({ pets, petsTotalCount: 2 })
-
-    expect(markup).toContain('몽실이 · 보리')
-    expect(markup).toContain(messages.pet.countOfMax.replace('{count}', '2').replace('{max}', '5'))
+    const failed = render({ favoritesTotalCount: null })
+    expect(failed).toContain(messages.favorite.entryLabel)
+    expect(failed).not.toMatch(/\d곳/)
   })
 })
 
@@ -346,22 +306,23 @@ describe('MyPageSections — 3층 표면 (#466)', () => {
     return [...markup.matchAll(new RegExp(`<${name}\\b[^>]*>`, 'g'))].map((match) => match[0])
   }
 
-  it('카드가 둘이다 — 내 정보(프로필·반려견·저장한 장소)와 계정', () => {
+  it('구획이 셋이다 — 머리 · 나와 아이들 · 계정', () => {
     const markup = render()
 
-    expect(tags(markup, 'section')).toHaveLength(2)
-    expect(markup).toMatch(new RegExp(`<h2[^>]*>${messages.member.myPageTitle}</h2>`))
+    expect(tags(markup, 'section')).toHaveLength(3)
+    expect(markup).toContain('aria-labelledby="my-page-heading"')
+    expect(markup).toMatch(/<h2 id="my-page-heading"[^>]*>제주댕댕<\/h2>/)
+    expect(markup).toMatch(new RegExp(`<h2[^>]*>${messages.member.myThingsSection}</h2>`))
     expect(markup).toMatch(new RegExp(`<h2[^>]*>${messages.member.accountSection}</h2>`))
   })
 
-  /** 프로필은 혼자 카드가 되지 못한다 (판정 ①③) — 반려견·저장한 장소와 같은 카드에 든다 */
-  it('프로필과 두 진입점이 같은 카드 안에 있다', () => {
+  it('두 진입점이 나와 아이들 구획 안에 있다', () => {
     const markup = render()
-    const firstCardEnd = markup.indexOf('</section>')
+    const start = markup.indexOf('aria-labelledby="my-things-heading"')
+    const things = markup.slice(start, markup.indexOf('</section>', start))
 
-    expect(markup.indexOf('김제주')).toBeLessThan(firstCardEnd)
-    expect(markup.indexOf(messages.member.myPets)).toBeLessThan(firstCardEnd)
-    expect(markup.indexOf(messages.favorite.entryLabel)).toBeLessThan(firstCardEnd)
+    expect(things).toContain(messages.member.myPets)
+    expect(things).toContain(messages.favorite.entryLabel)
   })
 
   it('반려견·저장한 장소는 목록 항목(li)이고 항목이 자기 구분선을 긋지 않는다', () => {
@@ -379,9 +340,8 @@ describe('MyPageSections — 3층 표면 (#466)', () => {
   })
 
   /*
-    **로그아웃·회원탈퇴는 `계정` 카드의 마지막 두 행이다.** 카드 밖 L0 에 버튼 하나와 링크
-    하나로 떠 있을 때는 어느 묶음에도 속하지 않은 것처럼 보였다 — `버전` 행 아래에 같은 행
-    모양으로 선다.
+    **로그아웃·회원탈퇴는 `계정` 구획의 끝이다.** 구획 밖에 떠 있으면 어느 묶음에도 속하지
+    않은 것처럼 보인다 — `버전` 아래에 나란히 선다.
   */
   it('로그아웃·회원탈퇴는 계정 카드 안, 버전 행 아래에 있다', () => {
     const markup = render()
@@ -435,11 +395,12 @@ describe('MyPageSections — 3층 표면 (#466)', () => {
   })
 
   /** 제목까지 스켈레톤으로 지우면 조회가 끝나는 순간 카드 높이와 경계가 함께 뛴다 (#451) */
-  it('로딩 중에도 카드 둘과 그 제목이 서 있다', () => {
+  it('로딩 중에도 구획 셋과 그 제목이 서 있다', () => {
     const markup = render({ loading: true })
 
-    expect(tags(markup, 'section')).toHaveLength(2)
+    expect(tags(markup, 'section')).toHaveLength(3)
     expect(markup).toContain(messages.member.myPageTitle)
+    expect(markup).toContain(messages.member.myThingsSection)
     expect(markup).toContain(messages.member.accountSection)
     expect(markup).toContain('aria-busy')
   })
@@ -477,7 +438,7 @@ describe('AccountSection — 카드 안 내용만 낸다 (#466)', () => {
     for (const link of LEGAL_LINKS) {
       expect(markup).toContain(`href="${link.href}"`)
     }
-    expect(/<dl\b[^>]*>/.exec(markup)?.[0]).toContain('border-t')
+    expect(/<dl\b[^>]*><div [^>]*>/.exec(markup)?.[0]).toContain('border-t')
   })
 
   /** 항목이 있을 때는 버전 줄이 목록과 갈리는 선을 스스로 든다 (목록 선은 자기 li 사이에만 걸린다) */
@@ -485,6 +446,6 @@ describe('AccountSection — 카드 안 내용만 낸다 (#466)', () => {
     const markup = account('general', null)
 
     expect(markup).toContain('<ul')
-    expect(/<dl\b[^>]*>/.exec(markup)?.[0]).toContain('border-t')
+    expect(/<dl\b[^>]*><div [^>]*>/.exec(markup)?.[0]).toContain('border-t')
   })
 })

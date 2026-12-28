@@ -6,8 +6,11 @@ import { Button } from '@/components/button'
 import { FormAlert } from '@/components/form-alert'
 import { ChevronDownIcon } from '@/components/icons'
 import { Modal } from '@/components/modal'
+import { TEXT_ACTION_CLASS } from '@/features/plan/page-shell'
 import { messages } from '@/lib/messages'
 import { CLOCK_MAX, type ClockField, formatClockPart } from '@/lib/plan/clock-time'
+import { fillTemplate } from '@/lib/text/template'
+import { cn } from '@/lib/utils/cn'
 
 const FORM_ID = 'plan-item-time-form'
 
@@ -95,7 +98,7 @@ export function PlanItemTimeView({
     <Modal
       open={open}
       onClose={onClose}
-      title={messages.plan.itemTimeModalTitle.replace('{title}', title)}
+      title={fillTemplate(messages.plan.itemTimeModalTitle, { title })}
       /*
         **초기화 경고가 없다** (#1053). 저장이 단건 API 라 그 날의 `다녀옴` 체크가 남는다 —
         #1028 의 일괄 교체 시절에는 체크된 날에만 이 자리에 한 줄을 더 냈다.
@@ -105,21 +108,10 @@ export function PlanItemTimeView({
       size="sm"
       footer={
         <>
-          {hasTime && (
-            // 되돌릴 방향이 다른 행동이라 왼쪽 끝으로 뗀다 — 취소 · 저장과 한 무리로 읽히지 않게
-            <Button
-              variant="ghost"
-              onClick={onClear}
-              disabled={saving || blocked}
-              className="mr-auto"
-            >
-              {messages.plan.itemTimeClear}
-            </Button>
-          )}
-          <Button variant="secondary" onClick={onClose} disabled={saving}>
+          <Button size="lg" variant="secondary" onClick={onClose} disabled={saving}>
             {messages.plan.editCancel}
           </Button>
-          <Button type="submit" form={FORM_ID} loading={saving} disabled={blocked}>
+          <Button size="lg" type="submit" form={FORM_ID} loading={saving} disabled={blocked}>
             {messages.plan.itemTimeSave}
           </Button>
         </>
@@ -146,6 +138,16 @@ export function PlanItemTimeView({
           <ClockSpin field="minute" value={minute} inputRef={minuteRef} {...fieldProps} />
         </div>
 
+        {hasTime && (
+          <button
+            type="button"
+            onClick={onClear}
+            disabled={saving || blocked}
+            className={cn(TEXT_ACTION_CLASS, 'self-start')}
+          >
+            {messages.plan.itemTimeClear}
+          </button>
+        )}
         <FormAlert message={formError} />
       </form>
     </Modal>

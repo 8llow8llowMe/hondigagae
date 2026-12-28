@@ -5,16 +5,22 @@ import { EmptyState } from '@/components/empty-state'
 import { ErrorState } from '@/components/error-state'
 import { InfiniteScrollSentinel } from '@/components/infinite-scroll-sentinel'
 import { SurfaceList } from '@/components/surface'
-import { PlaceRow } from '@/features/place/place-row'
+import {
+  PLACE_CARD_SKELETON_COUNT,
+  PlaceCardList,
+  PlaceCardSkeleton,
+} from '@/features/place/place-card'
+import { PlaceRow, PlaceSummaryCard } from '@/features/place/place-row'
 import { PlaceRowSkeleton } from '@/features/place/place-row-skeleton'
 import { classify } from '@/lib/api/error'
 import { toMessage } from '@/lib/api/response'
 import { messages } from '@/lib/messages'
 import { searchEmptyCopy } from '@/lib/place/search-empty'
-import type { Inset } from '@/lib/ui/inset'
+import { type Inset, INSET_CLASS } from '@/lib/ui/inset'
+import { cn } from '@/lib/utils/cn'
 import type { PlaceSummary } from '@/types/place'
 
-const SKELETON_COUNT = 6
+const SKELETON_COUNT = PLACE_CARD_SKELETON_COUNT
 
 /**
  * 다음 페이지를 받는 동안 목록 끝에 세우는 행 수.
@@ -93,17 +99,15 @@ export type PlaceListSectionProps = {
    */
   headingLevel?: 2 | 3
   /**
-   * 목록을 `xl`(1280)+ 에서 2열로 접는다 (#531). 기본은 1열이다.
+   * 목록의 모양. **담는 곳이 정한다** — 폭을 아는 쪽이 바깥 레이아웃이기 때문이다.
    *
-   * **담는 곳이 정한다** — `inset`·`headingLevel` 과 같은 축이다. 2열이 답답하지 않으려면
-   * 한 칸이 충분히 넓어야 하는데 그 폭은 **이 목록이 아니라 바깥 레이아웃**이 정하기
-   * 때문이다: `/places` 는 좌측 280 레일을 뺀 나머지를 쓰고, 일정에 담는 시트는 그보다
-   * 훨씬 좁다. 여기서 켜 두면 좁은 사용처가 조용히 2열이 된다.
+   * - `1`(기본) — 어느 폭에서도 한 줄에 하나. 일정 담기처럼 좁은 자리
+   * - `2` — `xl` 부터 두 줄
+   * - `'cards'` — 태블릿 두 줄, 웹 사진 카드 셋 (`PlaceCardList`). 장소 찾기가 쓴다
    *
-   * 스켈레톤·`loadingMore` 스켈레톤도 같은 값을 받는다 — 로딩과 목록이 다른 열 수로 서면
-   * 응답이 오는 순간 행이 좌우로 튄다.
+   * 골격도 같은 모양을 받는다. 로딩과 목록의 열 수가 다르면 응답이 오는 순간 행이 튄다.
    */
-  columns?: 1 | 2
+  columns?: 1 | 2 | 'cards'
 }
 
 /**
@@ -126,22 +130,36 @@ export function PlaceListSection({
   inset = 'card',
   headingLevel = 2,
   columns = 1,
-  renderRow = (place, index) => (
-    <PlaceRow
-      key={place.placeId}
-      place={place}
-      inset={inset}
-      priority={index < PLACE_PRIORITY_ROW_COUNT}
-    />
-  ),
+  renderRow = (place, index) =>
+    columns === 'cards' ? (
+      <PlaceSummaryCard
+        key={place.placeId}
+        place={place}
+        headingLevel={2}
+        priority={index < PLACE_PRIORITY_ROW_COUNT}
+      />
+    ) : (
+      <PlaceRow
+        key={place.placeId}
+        place={place}
+        inset={inset}
+        priority={index < PLACE_PRIORITY_ROW_COUNT}
+      />
+    ),
 }: PlaceListSectionProps) {
+  const cards = columns === 'cards'
+
   if (loading) {
     return (
-      <SurfaceList columns={columns}>
-        {Array.from({ length: SKELETON_COUNT }, (_, index) => (
-          <PlaceRowSkeleton key={index} inset={inset} />
-        ))}
-      </SurfaceList>
+      <PlaceRows columns={columns}>
+        {Array.from({ length: SKELETON_COUNT }, (_, index) =>
+          cards ? (
+            <PlaceCardSkeleton key={index} />
+          ) : (
+            <PlaceRowSkeleton key={index} inset={inset} />
+          ),
+        )}
+      </PlaceRows>
     )
   }
 
@@ -158,8 +176,8 @@ export function PlaceListSection({
           title={toMessage(errorMessage, messages.place.emptyTitle)}
           description={messages.place.emptyDescription}
           action={
-            <Button variant="secondary" size="md" onClick={onResetFilters}>
-              {messages.place.resetFilters}
+            <Button variant="primary" size="lg" onClick={onResetFilters}>
+              {messages.place.clearConditions}
             </Button>
           }
         />
@@ -173,7 +191,7 @@ export function PlaceListSection({
           headingLevel={headingLevel}
           title={messages.common.validationErrorTitle}
           description={toMessage(errorMessage, messages.place.emptyDescription)}
-          retryLabel={messages.place.resetFilters}
+          retryLabel={messages.place.clearConditions}
           onRetry={onResetFilters}
         />
       )
@@ -182,6 +200,7 @@ export function PlaceListSection({
     // 5xx · 무응답 — 재시도를 제공한다
     return (
       <ErrorState
+        full
         inset={inset}
         headingLevel={headingLevel}
         title={messages.place.errorTitle}
@@ -196,12 +215,13 @@ export function PlaceListSection({
       <EmptyState
         inset={inset}
         headingLevel={headingLevel}
+        {...(cards && { character: 'sitLookup' as const })}
         /*
           **검색어가 걸렸으면 그 말을 되돌려 준다** (#431). 입력은 화면 위에 남아 있지만,
           결과가 비었을 때 사용자가 확인하는 것은 "내가 뭘로 찾았지" 다.
 
           **설명은 검색어만 탓하지 않는다** — 필터가 함께 걸려 있을 수 있어 둘 다 짚고,
-          `초기화` 버튼은 그대로다 (그 버튼이 검색어까지 지우고 이 화면의 기본 조건으로 돌아간다 — `usePlaceFilterNav`).
+          `조건 지우기` 버튼은 그대로다 (그 버튼이 검색어까지 지우고 이 화면의 기본 조건으로 돌아간다 — `usePlaceFilterNav`).
         */
         title={keyword === null ? messages.place.emptyTitle : searchEmptyCopy(keyword).title}
         description={withNote(
@@ -209,8 +229,8 @@ export function PlaceListSection({
           emptyNote,
         )}
         action={
-          <Button variant="secondary" size="md" onClick={onResetFilters}>
-            {messages.place.resetFilters}
+          <Button variant="primary" size="lg" onClick={onResetFilters}>
+            {messages.place.clearConditions}
           </Button>
         }
       />
@@ -224,13 +244,17 @@ export function PlaceListSection({
         붙이면 새 목록의 첫 항목에는 `[&>li+li]` 가 걸리지 않아 **이어붙는 자리에만
         구분선이 빠진다.** 스켈레톤도 같은 목록의 항목이라 `li` 로 두는 것이 맞다.
       */}
-      <SurfaceList columns={columns}>
+      <PlaceRows columns={columns}>
         {places.map((place, index) => renderRow(place, index))}
         {loadingMore &&
-          Array.from({ length: LOAD_MORE_SKELETON_COUNT }, (_, index) => (
-            <PlaceRowSkeleton key={`load-more-${index}`} inset={inset} />
-          ))}
-      </SurfaceList>
+          Array.from({ length: LOAD_MORE_SKELETON_COUNT }, (_, index) =>
+            cards ? (
+              <PlaceCardSkeleton key={`load-more-${index}`} />
+            ) : (
+              <PlaceRowSkeleton key={`load-more-${index}`} inset={inset} />
+            ),
+          )}
+      </PlaceRows>
 
       {hasNext ? (
         /*
@@ -252,7 +276,7 @@ export function PlaceListSection({
           )}
         </>
       ) : (
-        <p className="text-caption text-fg-muted py-4 text-center font-medium">
+        <p className={cn('text-body-2 text-fg-muted pt-8 pb-4', INSET_CLASS[inset])}>
           {messages.common.listEnd}
         </p>
       )}
@@ -263,4 +287,9 @@ export function PlaceListSection({
 /** 문장 뒤에 한 문장을 잇는다 — 둘 다 마침표로 끝나는 문장이라 공백 하나로 붙인다 */
 function withNote(description: string, note: string | undefined): string {
   return note === undefined ? description : `${description} ${note}`
+}
+
+function PlaceRows({ columns, children }: { columns: 1 | 2 | 'cards'; children: ReactNode }) {
+  if (columns === 'cards') return <PlaceCardList>{children}</PlaceCardList>
+  return <SurfaceList columns={columns}>{children}</SurfaceList>
 }

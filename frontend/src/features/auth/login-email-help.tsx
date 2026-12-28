@@ -31,7 +31,7 @@ export function LoginEmailHelp() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="text-body-2 text-fg-muted focus-visible:ring-brand-500 inline-flex min-h-11 items-center rounded-md px-3 focus-visible:ring-2 focus-visible:outline-none"
+        className="text-body-2 text-fg-muted focus-visible:ring-brand-500 inline-flex min-h-11 items-center rounded-md focus-visible:ring-2 focus-visible:outline-none"
       >
         {messages.auth.emailHelpTrigger}
       </button>
@@ -44,7 +44,7 @@ export function LoginEmailHelp() {
 export function LoginEmailHelpSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
     <BottomSheet open={open} onClose={onClose} title={messages.auth.emailHelpTitle}>
-      <div className="flex flex-col gap-4 px-4 pt-1 pb-5">
+      <div className="flex flex-col gap-4 px-6 pt-1 pb-5">
         <LoginEmailHelpBody />
         <Button variant="secondary" size="lg" onClick={onClose}>
           {messages.auth.emailHelpClose}

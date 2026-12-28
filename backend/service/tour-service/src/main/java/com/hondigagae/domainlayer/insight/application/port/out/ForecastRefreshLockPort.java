@@ -1,7 +1,6 @@
 package com.hondigagae.domainlayer.insight.application.port.out;
 
 import java.time.Duration;
-import java.util.Optional;
 
 /**
  * 예보 갱신 락 계약. <b>같은 격자를 여러 인스턴스가 동시에 조회하는 것을 막는다.</b>
@@ -26,10 +25,36 @@ public interface ForecastRefreshLockPort {
      * 풀린 뒤 다른 요청이 같은 키를 잡았는데, 늦게 끝난 앞 요청이 키만 보고 지우면 그 요청의
      * 보호가 사라진다.
      *
-     * @return 잡았으면 토큰, 이미 누가 잡고 있으면 비어 있음
+     * @return 잡았는지, 남이 잡고 있는지, 락 저장소를 쓸 수 없는지
      */
-    Optional<String> tryAcquire(String key, Duration ttl);
+    Attempt tryAcquire(String key, Duration ttl);
 
     /** {@code tryAcquire} 가 준 토큰이 아직 그 키의 주인일 때만 해제한다. */
     void release(String key, String token);
+
+    /**
+     * 락 시도 결과. <b>"남이 잡고 있다" 와 "락 저장소가 고장났다" 를 가른다</b> (#1565).
+     *
+     * <p>앞은 락 주인이 곧 캐시를 채우므로 기다릴 값어치가 있고, 뒤는 채울 사람이 없어 기다려도 오지 않는다.
+     * 둘을 같은 값으로 주던 때는 Redis 쓰기가 막히자 예보 키마다 끝까지 기다려, 키 54개를 읽는 장소 추천이
+     * 45초 넘게 응답하지 않았다.
+     *
+     * @param token {@code ACQUIRED} 일 때만 있는 해제용 토큰
+     */
+    record Attempt(Status status, String token) {
+
+        public enum Status { ACQUIRED, HELD_ELSEWHERE, UNAVAILABLE }
+
+        public static Attempt acquired(String token) {
+            return new Attempt(Status.ACQUIRED, token);
+        }
+
+        public static Attempt heldElsewhere() {
+            return new Attempt(Status.HELD_ELSEWHERE, null);
+        }
+
+        public static Attempt unavailable() {
+            return new Attempt(Status.UNAVAILABLE, null);
+        }
+    }
 }

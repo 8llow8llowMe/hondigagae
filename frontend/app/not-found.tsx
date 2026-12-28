@@ -47,11 +47,10 @@ export default async function GlobalNotFound() {
 
   return (
     <AppShell authed={session !== null}>
-      <Canvas as="main" id="main-content">
-        <SurfaceStack className="content-container">
-          <h1 className="sr-only">{messages.common.notFoundTitle}</h1>
-
+      <Canvas as="main" id="main-content" className="flex flex-col">
+        <SurfaceStack className="content-container flex-1 justify-center">
           <EmptyState
+            headingLevel={1}
             title={messages.common.notFoundTitle}
             character="sitLookup"
             description={messages.common.notFoundDescription}
@@ -63,9 +62,11 @@ export default async function GlobalNotFound() {
                 재시도 버튼은 두지 않는다: 없는 주소는 다시 눌러도 없다
                 (`api-integration-guide.md` §3 · `EmptyState` 에 `onRetry` 슬롯이 없다).
               */
-              <div className="flex flex-wrap gap-2">
-                <ButtonLink href="/">{messages.common.notFoundHomeAction}</ButtonLink>
-                <ButtonLink href="/places" variant="secondary">
+              <div className="flex w-45 flex-col gap-3">
+                <ButtonLink href="/" size="lg" className="w-full">
+                  {messages.common.notFoundHomeAction}
+                </ButtonLink>
+                <ButtonLink href="/places" variant="secondary" size="lg" className="w-full">
                   {messages.common.notFoundPlacesAction}
                 </ButtonLink>
               </div>

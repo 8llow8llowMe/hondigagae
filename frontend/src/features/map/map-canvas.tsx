@@ -240,7 +240,7 @@ const ROUTE_STROKE: Record<
  * 통째로 사라지는 것보다 한 톤 어긋난 초록이 낫다.
  */
 // eslint-disable-next-line no-restricted-syntax -- 위 주석 참고: 캔버스는 CSS 변수를 못 읽는다. `--brand-500` 의 값과 같게 유지한다
-const ROUTE_COLOR_FALLBACK = '#2e9b6b'
+const ROUTE_COLOR_FALLBACK = '#3D7A62'
 
 function routeColor(): string {
   if (typeof window === 'undefined') return ROUTE_COLOR_FALLBACK

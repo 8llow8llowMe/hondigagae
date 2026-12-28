@@ -6,6 +6,24 @@ import { parseDay, todayUtc, weekdayOf } from '@/lib/date/day'
  * **`today` 를 주입받는다** — 모듈 안에서 `new Date()` 를 부르면 테스트가 실행 시각에
  * 따라 흔들린다. 서버·클라이언트가 같은 값을 그려야 하이드레이션도 맞는다.
  *
+ * ### `today: Date` 의 입력 규약 (#1490)
+ *
+ * 이 파일과 같은 축의 판정 함수(`planPhaseOf` · `tripPhaseOf` · `isPastPlan` ·
+ * `formatPlanDateRangeCompact`, 그리고 `todayUtc` · `todayDay` 를 거치는 `lib/plan/*` 판정)는
+ * `today` 를 **로컬 getter(`getFullYear` · `getMonth` · `getDate`)로 읽는다.** 시각이 아니라
+ * 그 시각이 실행 환경의 시간대에서 떨어지는 **달력의 칸**만 본다.
+ *
+ * - **화면은 서버가 정한 칸을 로컬 정오로 세워 넘긴다** — 서버 페이지가 `serviceTodayDay(new Date())`
+ *   로 서울의 `YYYY-MM-DD` 를 만들어 내려보내고, 클라이언트가 `todayFromDay` (형식이 불확실하면
+ *   `dayToLocalNoon`)로 `Date` 를 세운다 (`lib/date/day.ts`). 홈 · 일정 목록 · 상세 · 일자
+ *   재생성이 이 경로다.
+ * - **서버가 만든 시각(`new Date()` · ISO 문자열)을 클라이언트로 넘기지 않는다.** 브라우저
+ *   시간대가 날짜를 다시 정한다 — 브라우저가 UTC 이고 KST 00–09시면 같은 일정이 홈에서는
+ *   `오늘 1일차`, 목록 · 상세에서는 `D-1` 이었다.
+ * - 자정이 아니라 **정오**인 이유는 `dayToLocalNoon` 주석에 있다 (±12시간 안에서 칸이 바뀌지 않는다).
+ * - 테스트는 `new Date(y, m, d)` 로 로컬 날짜를 직접 만들어 넘긴다. 시간대가 결과를 바꾸는지
+ *   볼 때는 `process.env.TZ` 를 테스트 안에서 바꾼다 (`date.test.ts` 의 #1490 묶음).
+ *
  * 날짜 문자열을 읽는 규칙 자체는 `lib/date/day.ts` 가 소유한다 — 달력 UI 가 같은 규칙을
  * 쓰게 되면서 밖으로 꺼냈다. **여기는 "일정 화면의 표기" 만 갖는다.**
  */
@@ -138,6 +156,26 @@ export function planPhaseOf(startDate: string, endDate: string, today: Date): Pl
   const days = Math.round((start - todayUtc(today)) / 86_400_000)
   // days < 0 이면 이미 출발했고, 위에서 아직 안 끝난 것이 확인됐다 — 오늘이 여행 기간 안이다
   return days >= 0 ? { kind: 'upcoming', days } : { kind: 'ongoing', day: 1 - days }
+}
+
+/**
+ * 일정 **목록 · 상세 개요 · 홈 일정 행과 섹션 제목**이 말할 시점 — 출발 당일부터 `여행 중 · 1일차` 다
+ * (#1433 · #1446 · #1458).
+ *
+ * `planPhaseOf` 는 출발 당일을 `upcoming`(`D-DAY`)에 남긴다. 그 판정에는 상세의 `여행 완료하기`
+ * 자리 · `다녀옴` 토글 · 준비물 승격이 걸려 있어(`status-action.ts` · `visit-toggle.ts` ·
+ * `packing-promotion.ts`) **판정 축은 건드리지 않는다.** 여기는 그 결과를 표기용으로
+ * 한 번 접을 뿐이다 — 날짜 축의 셈은 여전히 `planPhaseOf` 하나다.
+ *
+ * 목록이 당일을 `D-DAY` 로 부르면 같은 날 홈 배너(`pickTripBanner` 의 `TODAY`, `day: 1`)와
+ * 정면으로 어긋났다 — 10/13 에 시작한 10/13–15 여행이 홈에서는 1일차, 목록에서는 `D-DAY` 였다.
+ * 그래서 이 함수의 `ongoing.day` 는 **1 부터** 이고, 하루짜리 일정도 그날은 `여행 중` 이다.
+ */
+export function tripPhaseOf(startDate: string, endDate: string, today: Date): PlanPhase | null {
+  const phase = planPhaseOf(startDate, endDate, today)
+  if (phase?.kind === 'upcoming' && phase.days === 0) return { kind: 'ongoing', day: 1 }
+
+  return phase
 }
 
 /** 종료일이 오늘보다 이전이면 지난 일정이다. **상태(`COMPLETED`)와는 다른 축이다** */

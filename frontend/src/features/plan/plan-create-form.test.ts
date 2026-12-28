@@ -120,20 +120,18 @@ describe('만들기 폼 — 화면', () => {
     expect(render({ values: values({ budget: '300000' }) })).toContain('value="300,000"')
   })
 
-  it('라디오 그룹이 그룹 이름을 id 와 name 둘 다로 노출한다 — 포커스 이동이 닿는 조건', () => {
-    /*
-      **#538 에서 `RadioGroup` 이 `<fieldset>` 에 `id` 와 `tabIndex={-1}` 을 갖게 됐다.**
-      예전에는 `${id}-${value}` 가 개별 라디오에만 붙어 `#petId` 에 해당하는 요소가 없었고,
-      그래서 포커스 effect 가 `[name]` 을 함께 보는 우회로 열려 있었다.
+  /* `focusFirstError` 는 `[id="petId"], [name="petId"]` 를 찾는다 — 지금은 라디오의 name 이다 */
+  it('반려견 고르기에 포커스 이동이 닿는다 — 라디오가 필드 이름을 갖는다', () => {
+    expect(render()).toMatch(/<input type="radio"[^>]*name="petId"/)
+  })
 
-      우회는 그대로 둔다 — 선택자가 `[id], [name]` 둘 다라 이제 문서 순서상 앞인
-      `<fieldset>` 을 잡는다. **그쪽이 더 낫다**: `aria-describedby` 가 fieldset 에 걸려
-      있어(`radio-group.tsx`) 포커스가 오는 순간 오류 문구가 함께 읽힌다. 개별 라디오에는
-      그 배선이 없다.
-    */
-    const html = render()
-    expect(html).toContain('name="petId"')
-    expect(html).toContain('<fieldset id="petId"')
+  /* 포커스가 오는 순간 오류 문구가 함께 읽혀야 한다 — 포커스를 받는 것은 라디오다 */
+  it('반려견 오류가 있으면 포커스를 받는 라디오가 오류 문구를 설명으로 갖는다', () => {
+    const html = render({ errors: { fields: { petId: '반려견을 골라 주세요.' }, form: null } })
+    const radio = /<input type="radio"[^>]*name="petId"[^>]*>/.exec(html)?.[0] ?? ''
+
+    expect(html).toContain('id="petId-error"')
+    expect(/aria-describedby="([^"]*)"/.exec(radio)?.[1]?.split(' ')).toContain('petId-error')
   })
 
   it('폼 전체 오류는 role="alert" 로 알린다', () => {

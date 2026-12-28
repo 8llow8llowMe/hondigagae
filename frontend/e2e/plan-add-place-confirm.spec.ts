@@ -16,7 +16,7 @@ import { messages } from '../src/lib/messages'
  * mock 데이터의 동반 미확인 장소는 `제주현대미술관` 이다 (`lib/api/mock/place-data.ts`).
  */
 const UNKNOWN_PLACE = '제주현대미술관'
-const ALLOWED_ONLY = '반려견 동반 가능만'
+const ALLOWED_ONLY = '반려견 동반 가능'
 const PLAN_TITLE = '시각 기본값 확인용 일정'
 
 /** 동반 가능 장소 하나를 10:00 에 둔 1일차 일정을 만든다 */

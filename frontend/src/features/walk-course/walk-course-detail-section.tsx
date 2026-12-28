@@ -5,14 +5,14 @@ import type { ReactNode } from 'react'
 import { BackLink } from '@/components/back-link'
 import { EmptyState } from '@/components/empty-state'
 import { ErrorState } from '@/components/error-state'
-import { ChevronRightIcon } from '@/components/icons'
 import { Skeleton } from '@/components/skeleton'
-import { Surface, SurfaceStack } from '@/components/surface'
+import { PageShell } from '@/features/plan/page-shell'
 import { WalkCourseAddAction } from '@/features/walk-course/walk-course-add-action'
 import { WalkCourseGoldenSlot } from '@/features/walk-course/walk-course-golden-slot'
 import { WalkCourseNearbyPlaces } from '@/features/walk-course/walk-course-nearby-places'
 import { WalkCourseStartMap } from '@/features/walk-course/walk-course-start-map'
 import {
+  WalkCourseFacts,
   WalkCourseHero,
   WalkCourseSourceLine,
   WalkCourseSummaryHeader,
@@ -103,32 +103,14 @@ export function WalkCourseDetailSection({
   backHref = '/olle',
 }: WalkCourseDetailSectionProps) {
   if (loading) {
-    /*
-      **완료 화면과 같은 폭 · 같은 2열이다** (#1037 후속). 예전에는 `DetailShell`(760 한 열)
-      이었다 — "29개 중 25개가 히어로 없는 갈래" 라는 실측이 근거였는데, 2026-09-29 dev 에서는
-      **29/29 가 사진과 좌표를 갖는다.** 그래서 로딩이 끝나는 순간 폭이 760 → 1434 로 넓어지며
-      카드가 두 열로 갈라졌다. 오류·404 는 히어로가 없으므로 읽는 폭(`wide` 없음) 그대로다.
-    */
     return (
-      <DetailShell heading={messages.walkCourse.pageTitle} wide>
-        {/* 브레드크럼 — `Breadcrumb` 과 같은 줄. 코스 이름 자리만 비운다 */}
-        <nav
-          aria-label={messages.walkCourse.detailBreadcrumbLabel}
-          className={cn('border-border flex items-center gap-1 border-b pb-2', INSET_CLASS.card)}
-        >
-          {/*
-            **로딩도 `backHref` 를 쓴다** (#783). 오류·404 를 제외한 근거는 *"어느 목록에서
-            왔는지 주장할 근거가 없다"* 인데, 로딩에는 그 근거가 성립하지 않는다 — 라우트가
-            이미 값을 갖고 있다. 같은 링크가 **누른 시점에 따라 다른 곳으로 가지 않게** 한다.
-          */}
-          <BackLink href={backHref} label={messages.walkCourse.backToList} />
-          <ChevronRightIcon size={16} aria-hidden className="text-fg-subtle shrink-0" />
-          <Skeleton className="h-4 w-32" />
-        </nav>
-        <DetailSkeleton />
-        {/* 주변 장소는 자기 로딩 갈래를 그대로 쓴다 — 같은 카드 · 같은 행 골격 */}
-        <WalkCourseNearbyPlaces places={[]} loading />
-      </DetailShell>
+      <PageShell aria-busy>
+        <h1 className="sr-only">{messages.walkCourse.pageTitle}</h1>
+        <DetailSkeleton backHref={backHref} />
+        <div className="mt-11 md:mt-14">
+          <WalkCourseNearbyPlaces places={[]} loading />
+        </div>
+      </PageShell>
     )
   }
 
@@ -148,7 +130,7 @@ export function WalkCourseDetailSection({
       return (
         <DetailShell heading={messages.walkCourse.detailNotFoundTitle}>
           <EmptyState
-            inset="card"
+            flush
             title={toMessage(errorMessage, messages.walkCourse.detailNotFoundTitle)}
             character="sitLookup"
             description={messages.walkCourse.pageDescription}
@@ -173,14 +155,12 @@ export function WalkCourseDetailSection({
     return (
       <DetailShell heading={messages.walkCourse.errorTitle}>
         <ErrorState
-          inset="card"
+          flush
           title={messages.walkCourse.errorTitle}
           description={messages.common.temporaryErrorDescription}
           onRetry={onRetry}
         />
-        <div className={INSET_CLASS.card}>
-          <BackToList />
-        </div>
+        <BackToList />
       </DetailShell>
     )
   }
@@ -189,49 +169,14 @@ export function WalkCourseDetailSection({
 
   const hero = imageSrc(course.firstImage)
 
-  /*
-    **캡을 갈래에 따라 고른다** ([#781](https://github.com/8llow8llowMe/hondigagae/issues/781)).
-
-    히어로가 없는 25/29 는 1440 을 그대로 채워 `거리 15.1km` 와 `소요시간 4~5시간` 이
-    689px 떨어져 있었다 — 한 묶음으로 읽혀야 하는 값 둘이 눈으로 이을 수 없는 거리였다.
-    글이 주인공인 단일 열이라 읽는 폭(760)에서 멈춘다.
-
-    **히어로가 있는 4개는 캡하지 않는다.** `lg:grid-cols-2` 로 이미 각 681px 이라 읽는 폭
-    안이고, 760 을 걸면 2열이 무너진다.
-
-    **두 클래스를 겹쳐 달지 않는다** — 같은 특정도라 순서로 이기는 모양이 되어 스타일시트
-    순서가 바뀌면 조용히 뒤집힌다 (`globals.css` 의 `.reading-container` 주석).
-  */
   return (
-    <SurfaceStack className={hero === null ? 'reading-container' : 'content-container'}>
-      <Breadcrumb href={backHref} course={course} />
+    <PageShell className="max-md:pb-6">
+      <WalkCourseSummaryHeader course={course} backHref={backHref} />
 
-      {/*
-        **1024 이상에서 히어로가 좌측 열로 간다** (#730). 그 아래에서는 예전처럼 한 줄로
-        쌓인다 — `gap` 값이 `SurfaceStack` 의 것과 같아(모바일 8 · 데스크톱 24) 열이
-        갈리든 말든 카드 사이 리듬이 바뀌지 않는다 (DESIGN.md §0).
-
-        **히어로가 없으면 두 열로 가르지 않는다.** 그 갈래가 25/29 이고, 빈 좌측 열을
-        만들면 이 이슈가 고치려는 바로 그 증상(절반이 빈 화면)을 데스크톱에서 다시 만든다.
-        `firstImage` 와 좌표는 **같은 4개**에만 있어(`types/walk-course.ts`) 두 열이 서는
-        날은 골든타임도 실제로 서는 날이다.
-      */}
-      <div
-        className={cn(
-          'flex flex-col gap-2 md:gap-6',
-          hero !== null && 'lg:grid lg:grid-cols-2 lg:items-start',
-        )}
-      >
-        {hero !== null && <WalkCourseHero image={hero} />}
-
-        {/*
-          **우측 묶음이 두 행을 걸친다.** 좌측은 사진(1행)과 지도(2행)로 쌓이고 우측은 그
-          둘에 나란히 선다 — `lg:row-span-2` 가 없으면 지도가 우측 묶음 **아래** 높이에서
-          시작해 사진과 사이가 벌어진다.
-        */}
-        <div className="flex flex-col gap-2 md:gap-6 lg:row-span-2">
-          <WalkCourseSummaryHeader course={course} />
-
+      {/* 1024 부터 본문과 340 옆단. 옆단은 시작점과 담기처럼 떠나기 전에 쓰는 것이다 */}
+      <div className="mt-6 flex flex-col gap-11 md:gap-14 lg:mt-8 lg:grid lg:grid-cols-[1fr_340px] lg:items-start lg:gap-16">
+        <div className="flex min-w-0 flex-col gap-11 md:gap-14">
+          <WalkCourseFacts course={course} />
           <WalkCourseGoldenSlot
             course={course}
             walkTimes={walkTimes}
@@ -241,67 +186,28 @@ export function WalkCourseDetailSection({
             petRegistered={petRegistered}
             returnTo={courseHrefWithFilters(course.walkCourseId, backHref)}
           />
+          {hero !== null && <WalkCourseHero image={hero} />}
+        </div>
 
-          {/*
-            **담기는 골든타임 바로 다음이다** — 우측 묶음 **안**이다.
-
-            처음에는 그리드 자식으로 두고 `lg:col-start-2` 만 줬다. 우측 열에 가긴 했지만
-            우측 묶음이 1·2행을 걸치고 있어 **3행**으로 밀렸고, 그 3행은 좌측(사진 + 지도)이
-            끝나는 높이에서 시작한다 — 골든타임 카드와 버튼 사이에 **빈칸 한 덩어리**가
-            생겼다. 자동 배치에 맡기면 우측이 먼저 끝날수록 그 틈이 커진다.
-
-            그래서 자리를 그리드가 아니라 **소속**으로 정한다: `일정에 담기` 는 "오늘 걸을
-            만한가" 를 읽고 내리는 결정이라, 그 답을 주는 골든타임에 붙는 것이 맞다.
-
-            **대가**: 1024 미만에서 담기가 시작점 지도보다 **앞**에 온다. 주 행동이
-            보조 자료보다 먼저 오는 것이라 받아들인다.
-
-            진입은 상세에만 둔다 — 목록 행은 이미 전체가 링크다 (`올레담기-세부명세.md` D8-1).
-          */}
-          <div className={INSET_CLASS.card}>
+        <div className="flex flex-col gap-6 lg:sticky lg:top-24">
+          <WalkCourseStartMap course={course} />
+          {/* 모바일은 탭바 위에 붙어 따라온다. 시간대 그래프를 보다가도 바로 담을 수 있다 */}
+          <div
+            className={cn(
+              'max-md:bg-bg bottom-tabbar max-md:sticky max-md:z-20 max-md:py-3',
+              INSET_CLASS.card,
+            )}
+          >
             <WalkCourseAddAction course={course} authed={authed} />
           </div>
         </div>
-
-        {/*
-          **시작점 지도는 마크업 순서상 마지막이다** ([#782](https://github.com/8llow8llowMe/hondigagae/issues/782)).
-
-          읽는 순서가 그래야 하기 때문이다 — 사진 → 어느 코스인지 → 오늘 걸을 만한지 →
-          **그래서 어디서 출발하나.** 1024 미만에서는 이 순서 그대로 쌓이고, 1024 이상에서는
-          그리드 자동 배치가 이것을 **좌측 열 2행**(사진 아래)으로 보낸다.
-
-          처음에는 사진과 한 `div` 로 묶었다. 데스크톱 그림은 같았지만 **모바일에서 지도가
-          코스 이름보다 먼저 나왔다** — 어느 코스인지 모르는 채로 지도를 먼저 보게 된다.
-
-          **좌측 열에 둔 이유**: 사진 하나만 두었더니 1024 실측에서 좌측이 266px 에서 끝나고
-          우측이 863px 까지 이어져 **사진 아래 597px 이 죽었고**, 그 공백 아래에
-          `일정에 담기` 만 떠 있어 버튼이 어디에도 속하지 않아 보였다.
-
-          **좌표가 없으면 스스로 사라진다.** 여기서 `hasCoordinates` 를 다시 묻지 않는다 —
-          같은 질문을 두 곳에서 하면 한쪽만 고쳐진다 (`lib/walk-course/coordinates.ts`).
-        */}
-        <WalkCourseStartMap course={course} />
       </div>
 
-      {/*
-        **나가는 길이다** ([#826](https://github.com/8llow8llowMe/hondigagae/issues/826)).
-
-        **그리드 밖 전폭이다.** 안에 넣으면 좌측 열(사진·시작점 지도)에 딸린 보조 자료로
-        읽히는데, 이것은 이 페이지를 다 읽은 뒤의 **다음 행동** 제안이다. 모바일에서는
-        어차피 시작점 지도 바로 다음에 온다.
-
-        **출처 각주보다는 위다.** 각주는 문서 끝이고, 그 아래에 링크를 두면 페이지가 끝난
-        뒤에 다시 시작하는 모양이 된다.
-      */}
-      <WalkCourseNearbyPlaces places={nearbyPlaces} loading={nearbyPlacesLoading} />
-
-      {/*
-        **출처는 CTA 아래다** (#730). 바로 위에 있던 동안에는 버튼에 딸린 설명처럼 읽혔다 —
-        `제주올레 · 2025-04-28 기준` 은 이 **페이지 데이터**의 출처이지 그 버튼이 무엇을
-        하는지에 대한 말이 아니다. 각주는 문서 끝에 선다.
-      */}
+      <div className="mt-11 empty:hidden md:mt-14">
+        <WalkCourseNearbyPlaces places={nearbyPlaces} loading={nearbyPlacesLoading} />
+      </div>
       <WalkCourseSourceLine course={course} />
-    </SurfaceStack>
+    </PageShell>
   )
 }
 
@@ -316,7 +222,7 @@ export function WalkCourseDetailInvalidId({ errorMessage }: { errorMessage?: unk
   return (
     <DetailShell heading={messages.common.validationErrorTitle}>
       <EmptyState
-        inset="card"
+        flush
         title={messages.common.validationErrorTitle}
         description={toMessage(errorMessage, messages.walkCourse.pageDescription)}
         action={<BackToList />}
@@ -327,34 +233,6 @@ export function WalkCourseDetailInvalidId({ errorMessage }: { errorMessage?: unk
 
 function BackToList() {
   return <BackLink href="/olle" label={messages.walkCourse.backToList} />
-}
-
-/**
- * 돌아가기 + `› {코스}` — 장소 상세 `Breadcrumb` 과 같은 자리다.
- *
- * **카드가 아니다** (`DESIGN.md` §0). 머리를 카드로 올리면서 이 줄도 같이 올릴까 물었는데,
- * 그러면 **내비게이션이 본문과 같은 무게**가 된다 — §0 이 "전부 카드면 전부 같은 무게가
- * 되어 위계가 다시 사라진다" 로 막아 둔 것이 정확히 그것이다. 대신 링크 하나가 바닥 위에
- * 허공에 뜨지 않도록 `border-b` 한 줄을 준다 (홈 특보 스트립 · 장소 상세와 같은 모양).
- *
- * **크럼을 함께 두는 이유**: 돌아가기만 있으면 이 줄이 "무엇으로부터" 돌아가는지 말하지
- * 않는다. 크럼은 지금 어디인지를 말하고 돌아가기는 나가는 길이다 — 다른 일이다.
- *
- * `content-container` 를 쓰지 않는다 — 이 줄은 `SurfaceStack` 안이라 폭을 이미 물려받는다.
- */
-function Breadcrumb({ href, course }: { href: string; course: WalkCourseDetail }) {
-  return (
-    <nav
-      aria-label={messages.walkCourse.detailBreadcrumbLabel}
-      className={cn('border-border flex items-center gap-1 border-b pb-2', INSET_CLASS.card)}
-    >
-      <BackLink href={href} label={messages.walkCourse.backToList} />
-      <ChevronRightIcon size={16} aria-hidden className="text-fg-subtle shrink-0" />
-      <span className="text-body-2 text-fg-muted min-w-0 truncate font-medium">
-        {course.courseLabel} {course.name}
-      </span>
-    </nav>
-  )
 }
 
 /**
@@ -370,100 +248,50 @@ function Breadcrumb({ href, course }: { href: string; course: WalkCourseDetail }
  * 오류·404 에는 히어로가 없고 문구가 짧아 760 이 맞는 쪽이다. **로딩은 `wide` 로 넓힌다** —
  * 완료 화면이 늘 2열(29/29 가 사진을 갖는다)이라 같은 폭으로 그린다 (위 로딩 갈래).
  */
-function DetailShell({
-  heading,
-  wide = false,
-  children,
-}: {
-  heading: string
-  /** 완료 화면과 같은 폭(`content-container`) — 로딩 갈래만 쓴다 */
-  wide?: boolean
-  children: ReactNode
-}) {
+function DetailShell({ heading, children }: { heading: string; children: ReactNode }) {
   return (
-    <SurfaceStack className={wide ? 'content-container' : 'reading-container'}>
+    <PageShell narrow>
       <h1 className="sr-only">{heading}</h1>
-      {children}
-    </SurfaceStack>
+      <div className="flex flex-col gap-4 pt-6">{children}</div>
+    </PageShell>
   )
 }
 
-/** 글줄 한 칸 — 칸은 실제 줄 높이(`box`), 막대만 가늘게(`bar`) 세워 위아래 줄과 붙지 않게 한다 */
-function Line({ box, bar }: { box: string; bar: string }) {
+/** 완료 화면과 같은 폭·같은 옆단 */
+function DetailSkeleton({ backHref }: { backHref: string }) {
   return (
-    <div className={cn('flex items-center', box)}>
-      <Skeleton className={bar} />
-    </div>
-  )
-}
-
-/**
- * 코스 상세의 대기 모양 — 완료 화면의 2열 grid 와 **같은 클래스 · 같은 카드**다.
- *
- * 치수는 실측이다 (`/olle/6844072848938676555`, 390 · 1280, 2026-09-29):
- * 히어로 16:9 · 요약 머리 250(제목 줄 58 · 거리/소요 48 · 설명 22 · 시종점 44) ·
- * 골든타임 373 · 담기 48 · 시작점 지도(지도 176/208 + 길찾기 44). 골든타임은 비로그인
- * 갈래(아래 안내 띠 94)의 높이다 — 로그인 상태마다 달라 한 벌로 잡는다.
- */
-function DetailSkeleton() {
-  return (
-    <div aria-busy className="flex flex-col gap-2 md:gap-6 lg:grid lg:grid-cols-2 lg:items-start">
-      {/* 히어로 — `WalkCourseHero` 와 같은 비율 · 모서리 */}
-      <Skeleton variant="card" className="aspect-video h-auto rounded-none md:rounded-lg" />
-
-      <div className="flex flex-col gap-2 md:gap-6 lg:row-span-2">
-        <Surface>
-          <div aria-hidden className={cn('flex flex-col gap-3 py-4 md:py-5', INSET_CLASS.card)}>
-            <div className="flex flex-col gap-1">
-              <div className="flex h-7.5 items-center">
-                <Skeleton className="h-6 w-28" />
-              </div>
-              <div className="flex h-6 items-center">
-                <Skeleton className="h-4.5 w-44" />
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-x-8 gap-y-2">
-              {Array.from({ length: 2 }, (_, index) => (
-                <div key={index} className="flex flex-col gap-1">
-                  <Line box="h-4.5" bar="h-3.5 w-12" />
-                  <Line box="h-6.5" bar="h-5 w-20" />
-                </div>
-              ))}
-            </div>
-            <Line box="h-5.5" bar="h-4 w-3/4" />
-            <div className="flex flex-col gap-1">
-              <Line box="h-4.5" bar="h-3.5 w-16" />
-              <Line box="h-5.5" bar="h-4 w-1/2" />
-            </div>
+    <>
+      <div className={INSET_CLASS.card}>
+        <div className="flex h-12 items-center">
+          <BackLink href={backHref} label={messages.walkCourse.backToList} variant="titleRow" />
+        </div>
+        <Skeleton className="h-9 w-64 max-w-full" />
+        <Skeleton className="mt-2 h-5 w-52" />
+      </div>
+      <div
+        aria-hidden
+        className="mt-6 flex flex-col gap-11 md:gap-14 lg:mt-8 lg:grid lg:grid-cols-[1fr_340px] lg:items-start lg:gap-16"
+      >
+        <div className="flex min-w-0 flex-col gap-11 md:gap-14">
+          <div className={cn('flex flex-col gap-2', INSET_CLASS.card)}>
+            <Skeleton className="h-7 w-40" />
+            <Skeleton className="h-5 w-64 max-w-full" />
           </div>
-        </Surface>
-
-        <Surface>
-          <div aria-hidden className={cn('flex flex-col gap-3 py-4 md:py-5', INSET_CLASS.card)}>
-            <Line box="h-7.5" bar="h-6 w-40" />
-            <Skeleton className="h-14.5 w-full" />
-            <Skeleton className="h-18.5 w-full" />
-            <Line box="h-4.5" bar="h-3.5 w-48" />
+          <div className={cn('flex flex-col gap-3', INSET_CLASS.card)}>
+            <Skeleton className="h-7 w-56" />
+            <Skeleton className="h-6 w-48" />
+            <Skeleton className="h-28 w-full" />
+            <Skeleton className="h-11 w-32 rounded-full" />
           </div>
-          <div aria-hidden className={cn('pb-4 md:pb-5', INSET_CLASS.card)}>
-            <Skeleton className="h-23.5 w-full rounded-md" />
-          </div>
-        </Surface>
-
-        {/* `일정에 담기` 자리 */}
-        <div aria-hidden className={INSET_CLASS.card}>
-          <Skeleton className="h-12 w-full rounded-md" />
+        </div>
+        <div className={cn('flex flex-col gap-4', INSET_CLASS.card)}>
+          <Skeleton className="h-7 w-28" />
+          <Skeleton className="h-60 w-full rounded-lg" />
+          <Skeleton className="h-11 w-full rounded-md md:w-28" />
+          <Skeleton className="h-13 w-full rounded-md" />
         </div>
       </div>
-
-      {/* 시작점 지도 — 제목은 고정 문구라 실제로 그린다 */}
-      <Surface title={messages.walkCourse.startMapHeading}>
-        <div aria-hidden className={cn('flex flex-col gap-2 pb-4 md:pb-5', INSET_CLASS.card)}>
-          <Skeleton variant="card" className="h-44 rounded-md md:h-52" />
-          <Skeleton className="h-11 w-full rounded-md" />
-        </div>
-      </Surface>
-    </div>
+    </>
   )
 }
 

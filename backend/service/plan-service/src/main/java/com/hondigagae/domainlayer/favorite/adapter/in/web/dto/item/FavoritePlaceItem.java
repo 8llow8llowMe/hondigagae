@@ -18,6 +18,10 @@ public record FavoritePlaceItem(
     @Schema(description = "장소명. tour-service 요약 조회 실패 시 null", example = "협재해수욕장", nullable = true)
     String title,
 
+    @Schema(description = "관광 타입 코드. 장소 API 의 contentType.code 와 같은 값이다. 유형이 없거나 요약 조회 실패 시 null",
+        example = "TOURIST_SPOT", nullable = true)
+    String contentTypeCode,
+
     @Schema(description = "관광 타입 표시명. 요약 조회 실패 시 null", example = "관광지", nullable = true)
     String contentTypeName,
 
@@ -32,6 +36,10 @@ public record FavoritePlaceItem(
 
     @Schema(description = "대표 이미지 URL. 없거나 요약 조회 실패 시 null", example = "http://tong.visitkorea.or.kr/cms/resource/1.jpg", nullable = true)
     String firstImage,
+
+    @Schema(description = "대표 이미지의 이용 조건(공공누리 유형 코드). 장소 상세의 cpyrhtDivCd 와 같은 값이다. "
+        + "Type1 은 출처표시, Type3 은 출처표시·변경금지. null 이면 원천에 정보가 없다", example = "Type1", nullable = true)
+    String cpyrhtDivCd,
 
     @Schema(description = "즐겨찾기한 시각. 장소 정보의 수정일이 아니다. 목록은 이 순서(최근 저장순)로 내려간다", example = "2026-08-30T14:30:05")
     LocalDateTime savedAt

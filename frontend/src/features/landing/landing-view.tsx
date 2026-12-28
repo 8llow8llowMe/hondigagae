@@ -1,17 +1,19 @@
 import Link from 'next/link'
 
+import { ButtonLink } from '@/components/button'
 import { EmptyState } from '@/components/empty-state'
-import { Surface, SurfaceList, SurfaceStack } from '@/components/surface'
+import { ChevronRightIcon } from '@/components/icons'
+import { PlaceCardList } from '@/features/place/place-card'
 import { PLACE_PRIORITY_ROW_COUNT } from '@/features/place/place-list-section'
-import { PlaceRow } from '@/features/place/place-row'
+import {
+  PlacePageBack,
+  PlacePageNote,
+  PlacePageSection,
+  PlacePageTitle,
+} from '@/features/place/place-page-frame'
+import { PlaceSummaryCard } from '@/features/place/place-row'
 import { messages } from '@/lib/messages'
-import { INSET_CLASS } from '@/lib/ui/inset'
-import { cn } from '@/lib/utils/cn'
 import type { PlaceSummary } from '@/types/place'
-
-/** 링크 하나 — 랜딩 안 모든 텍스트 링크가 같은 모양·높이 44 를 쓴다 */
-const LINK_CLASS =
-  'text-body-2 text-link hover:text-link-hover focus-visible:ring-brand-500 inline-flex min-h-11 items-center font-semibold focus-visible:ring-2 focus-visible:outline-none'
 
 export type LandingLink = { href: string; label: string }
 
@@ -33,11 +35,11 @@ export type LandingViewProps = {
  * **props 만 받는 서버 컴포넌트다.** 조회는 라우트가 하고 여기는 그리기만 한다 — 테스트가
  * `renderToStaticMarkup` 으로 이 파일을 통째로 본다 (`testing-guide.md` §1).
  *
- * **보이는 `h1` 을 둔다.** 다른 목록 화면은 `sr-only` `h1` 이지만, 이 화면은 검색어 그대로의
- * 제목이 곧 내용이다 — 검색으로 들어온 사람이 "맞게 왔다" 를 첫 줄에서 확인한다.
+ * **칸은 장소 찾기와 같은 `PlaceSummaryCard` 다.** 여기서 본 장소가 목록에서도 같은 모양으로
+ * 보인다. 저장 버튼은 두지 않는다 — 검색으로 처음 온 사람이 보는 화면이라 로그인 상태를 묻지
+ * 않고 그린다. 앞 몇 칸만 먼저 받는 수(`PLACE_PRIORITY_ROW_COUNT`, #1132)도 목록과 같다.
  *
- * **행은 `PlaceRow` 그대로다.** `/places` 목록과 같은 행이라 랜딩에서 본 장소가 목록에서도
- * 같은 모양으로 보인다. 앞 몇 행만 먼저 받는 수(`PLACE_PRIORITY_ROW_COUNT`, #1132)도 목록과 같다.
+ * 안내 첫 문단은 제목 아래에, 나머지(예약 전 확인할 것)는 회색 면에 따로 세운다.
  */
 export function LandingView({
   heading,
@@ -49,24 +51,26 @@ export function LandingView({
   related,
 }: LandingViewProps) {
   const copy = messages.landing
+  const [lead, ...notes] = intro
+  const paged = places.length > 0 && (nextHref !== null || firstHref !== null)
 
   return (
-    <SurfaceStack className="content-container">
-      <Surface>
-        <div className={cn('flex flex-col gap-3 py-5 md:py-6', INSET_CLASS.card)}>
-          <h1 className="text-title-1 text-fg font-bold break-keep">{heading}</h1>
-          {intro.map((paragraph) => (
-            <p key={paragraph} className="text-body-2 text-fg-muted break-keep">
-              {paragraph}
-            </p>
-          ))}
-          <Link href={explorerHref} className={LINK_CLASS}>
-            {copy.explorerLink} ›
-          </Link>
-        </div>
-      </Surface>
+    <>
+      <PlacePageBack href="/" label={copy.backToHome} />
+      <PlacePageTitle title={heading} {...(lead !== undefined && { lead: <p>{lead}</p> })} />
 
-      <Surface title={copy.listTitle} titleId="landing-list-heading" description={copy.listSource}>
+      <div data-page-footer="" className="flex flex-col items-start gap-4 px-6 pt-4 md:px-0">
+        {notes.map((paragraph) => (
+          <div key={paragraph} className="w-full">
+            <PlacePageNote>{paragraph}</PlacePageNote>
+          </div>
+        ))}
+        <ButtonLink href={explorerHref} variant="outline">
+          {copy.explorerLink}
+        </ButtonLink>
+      </div>
+
+      <PlacePageSection title={copy.listTitle} titleId="landing-list-heading">
         {places.length === 0 ? (
           <EmptyState
             headingLevel={3}
@@ -75,69 +79,71 @@ export function LandingView({
             description={copy.emptyDescription}
             action={
               firstHref === null ? undefined : (
-                <Link href={firstHref} className={LINK_CLASS}>
-                  {copy.firstPage} ›
-                </Link>
+                <ButtonLink href={firstHref} variant="secondary">
+                  {copy.firstPage}
+                </ButtonLink>
               )
             }
           />
         ) : (
-          <SurfaceList aria-label={copy.listTitle}>
-            {places.map((place, index) => (
-              <PlaceRow
-                key={place.placeId}
-                place={place}
-                priority={index < PLACE_PRIORITY_ROW_COUNT}
-              />
-            ))}
-          </SurfaceList>
+          <div className="md:pt-3">
+            <PlaceCardList aria-label={copy.listTitle}>
+              {places.map((place, index) => (
+                <PlaceSummaryCard
+                  key={place.placeId}
+                  place={place}
+                  priority={index < PLACE_PRIORITY_ROW_COUNT}
+                />
+              ))}
+            </PlaceCardList>
+          </div>
         )}
-
-        {/*
-          **페이지는 `<a href>` 다** — 무한 스크롤이 아니다. 크롤러는 스크롤하지 않으니 다음
-          페이지가 링크로 있어야 끝까지 읽는다 (명세 D3).
-        */}
-        {(nextHref !== null || (firstHref !== null && places.length > 0)) && (
-          <nav
-            aria-label={copy.listTitle}
-            className={cn('border-border flex flex-wrap gap-x-6 border-t py-2', INSET_CLASS.card)}
-          >
-            {firstHref !== null && places.length > 0 && (
-              <Link href={firstHref} className={LINK_CLASS}>
+        {paged && (
+          <nav aria-label={copy.listTitle} className="flex flex-wrap gap-2 px-6 pt-4 md:px-0">
+            {firstHref !== null && (
+              <ButtonLink href={firstHref} variant="secondary">
                 {copy.firstPage}
-              </Link>
+              </ButtonLink>
             )}
             {nextHref !== null && (
-              <Link href={nextHref} className={LINK_CLASS}>
-                {copy.nextPage} ›
-              </Link>
+              <ButtonLink href={nextHref} variant="secondary">
+                {copy.nextPage}
+              </ButtonLink>
             )}
           </nav>
         )}
-      </Surface>
+        <p className="text-caption text-fg-muted px-6 pt-4 break-keep md:px-0">{copy.listSource}</p>
+      </PlacePageSection>
 
-      <Surface title={copy.faqTitle} titleId="landing-faq-heading">
-        <dl className={cn('flex flex-col gap-4 pb-5', INSET_CLASS.card)}>
+      <PlacePageSection title={copy.faqTitle} titleId="landing-faq-heading">
+        <dl className="divide-border divide-y px-6 md:px-0">
           {copy.faq.map((item) => (
-            <div key={item.question} className="flex flex-col gap-1">
-              <dt className="text-body-1 text-fg font-semibold break-keep">{item.question}</dt>
+            <div key={item.question} className="py-4">
+              <dt className="text-title-2 text-fg font-bold break-keep">{item.question}</dt>
               <dd className="text-body-2 text-fg-muted break-keep">{item.answer}</dd>
             </div>
           ))}
         </dl>
-      </Surface>
+      </PlacePageSection>
 
-      <Surface title={copy.relatedTitle} titleId="landing-related-heading">
-        <ul className={cn('flex flex-col pb-3', INSET_CLASS.card)}>
+      <PlacePageSection title={copy.relatedTitle} titleId="landing-related-heading">
+        <ul className="grid grid-cols-1 px-6 md:grid-cols-2 md:gap-x-10 md:px-0">
           {related.map((link) => (
-            <li key={link.href}>
-              <Link href={link.href} className={LINK_CLASS}>
-                {link.label} ›
+            <li
+              key={link.href}
+              className="border-border border-t first:border-t-0 md:nth-2:border-t-0"
+            >
+              <Link
+                href={link.href}
+                className="text-title-2 text-fg focus-visible:ring-brand-500 flex min-h-11 items-center justify-between gap-4 py-4 font-bold break-keep hover:underline focus-visible:ring-2 focus-visible:outline-none"
+              >
+                {link.label}
+                <ChevronRightIcon size={20} className="shrink-0" />
               </Link>
             </li>
           ))}
         </ul>
-      </Surface>
-    </SurfaceStack>
+      </PlacePageSection>
+    </>
   )
 }

@@ -5,14 +5,16 @@ import { useEffect, useId, useRef } from 'react'
 import { Button } from '@/components/button'
 import { FormAlert } from '@/components/form-alert'
 import { FormNotice } from '@/components/form-notice'
+import { ShareIcon } from '@/components/icons'
 import { messages } from '@/lib/messages'
 import {
   type PlanStatusActionKind,
   type PlanStatusActionSpec,
   type PlanStatusFailure,
   type PlanStatusResult,
-  statusResultOpensShare,
 } from '@/lib/plan/status-action'
+import { INSET_CLASS } from '@/lib/ui/inset'
+import { cn } from '@/lib/utils/cn'
 
 export type PlanStatusActionPanelProps = {
   /**
@@ -107,13 +109,14 @@ export function PlanStatusActionPanel({
     if (failure?.announce === 'focus') failureRef.current?.focus()
   }, [failure])
 
-  if (action === undefined && failure === null && result === null) return null
+  if (action === undefined && failure === null && result === null && onShare === undefined) {
+    return null
+  }
 
   const note = action === undefined ? undefined : notes[action.kind]
-  const share = result !== null && statusResultOpensShare(result.kind) ? onShare : undefined
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className={cn('flex flex-col gap-2', INSET_CLASS.card)}>
       {result !== null && (
         <FormNotice
           ref={resultRef}
@@ -121,27 +124,33 @@ export function PlanStatusActionPanel({
           announce={result.announce}
         />
       )}
-      {share !== undefined && (
-        <Button variant="secondary" onClick={share} className="w-full">
-          {messages.plan.shareAction}
-        </Button>
-      )}
       {action !== undefined && (
         <Button
+          size="lg"
           variant={action.variant}
           onClick={() => onAction(action)}
           loading={saving}
           className="w-full"
-          // 안내를 버튼의 설명으로 잇는다 — 스크린 리더가 버튼 이름과 함께 읽는다
           aria-describedby={note === undefined ? undefined : noteId}
         >
           {labels[action.kind]}
         </Button>
       )}
       {note !== undefined && (
-        <p id={noteId} className="text-caption text-fg-muted text-center">
+        <p id={noteId} className="text-body-2 text-fg-muted">
           {note}
         </p>
+      )}
+      {onShare !== undefined && (
+        <Button
+          variant="secondary"
+          size="lg"
+          onClick={onShare}
+          leading={<ShareIcon size={20} aria-hidden />}
+          className="w-full"
+        >
+          {messages.plan.shareAction}
+        </Button>
       )}
       <FormAlert ref={failureRef} message={failure?.message ?? null} announce={failure?.announce} />
     </div>

@@ -71,8 +71,7 @@ describe('PlaceMapFilterButton — 걸린 조건 없음 (#1314 D6)', () => {
   it('Chip sm(모바일 36 · ≥768 44)이고 끈 색이다', () => {
     expect(tag).toMatch(/(\s|")h-9(\s|")/)
     expect(tag).toContain('md:h-11')
-    expect(tag).not.toMatch(/(\s|")bg-band(\s|")/)
-    expect(tag).toContain('font-medium')
+    expect(tag).not.toMatch(/(\s|")bg-fg(\s|")/)
   })
 })
 
@@ -92,7 +91,8 @@ describe('PlaceMapFilterButton — 시트 축 2개 걸림', () => {
   })
 
   it('켠 색이고 열림을 말한다', () => {
-    expect(tag).toMatch(/(\s|")bg-band(\s|")/)
+    expect(tag).toMatch(/(\s|")bg-fg(\s|")/)
+    expect(tag).toContain('text-fg-inverse')
     expect(tag).toContain('font-semibold')
     expect(tag).toContain('aria-expanded="true"')
   })

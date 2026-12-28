@@ -33,12 +33,13 @@ ai:
 
 # LLM provider 설정 (Spring AI). on/off 스위치는 없다 - BossPickSeoul 과 같게 어댑터가 항상 뜬다.
 # Ollama 가 없으면 기동은 되고 첫 생성 요청이 timeout-ms 뒤 실패한다 (연결은 첫 호출 때 일어난다).
-# provider 는 Spring AI 모듈 스위치, 모델 교체는 model 값 하나로 끝난다.
+# provider 는 OLLAMA(기본) 또는 OPENAI(api-key 필수, 없으면 기동 실패). 모델 교체는 model 값 하나로 끝난다.
 ai-llm:
   provider: ${AI_LLM_PROVIDER:OLLAMA}
-  base-url: ${AI_LLM_BASE_URL:http://localhost:11434}
+  # base-url · model 이 비면 provider 별 기본값을 쓴다 (AiLlmProperties).
+  base-url: ${AI_LLM_BASE_URL:}
   api-key: ${AI_LLM_API_KEY:}
-  model: ${AI_LLM_MODEL:qwen2.5:7b-instruct}
+  model: ${AI_LLM_MODEL:}
   # 모델 호출 read timeout. LlmCallGate 에서 차례를 받은 뒤부터 잰다 - 남을 기다린 시간이
   # 섞이면 동시 제출이 서로의 예산을 깎아 둘 다 죽는다 (#508).
   timeout-ms: ${AI_LLM_TIMEOUT_MS:120000}
@@ -52,6 +53,7 @@ ai-llm:
   # 명시하지 않으면 Ollama 가 2,048 로 잡아 일정 프롬프트(실측 11,160자)가 조용히 잘린다.
   # 줄이려면 place-candidate-size 를 함께 줄인다 - 프롬프트의 대부분이 후보 목록이다.
   context-tokens: ${AI_LLM_CONTEXT_TOKENS:16384}
+  # OLLAMA 에만 보낸다 - OpenAI 추론 모델은 기본값이 아닌 temperature 를 400 으로 거부한다.
   temperature: ${AI_LLM_TEMPERATURE:0.2}
   reasoning-effort: ${AI_LLM_REASONING_EFFORT:low}
   place-candidate-size: ${AI_LLM_PLACE_CANDIDATE_SIZE:50}

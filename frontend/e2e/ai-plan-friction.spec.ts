@@ -78,8 +78,10 @@ test.describe('AI 일정 마찰 줄이기 (#1381)', () => {
 
     const chosenBox = page.getByRole('checkbox', { name: chosen.name, exact: false })
     await expect(chosenBox).toBeChecked()
-    // 선택 행 강조(테두리 · 배경)도 체크와 같은 행이다 — 서버 값에 남지 않는다
-    await expect(page.locator('label').filter({ has: chosenBox })).toHaveClass(/bg-row-selected/)
+    // 선택 칸의 굵은 테두리도 체크와 같은 행이다 — 서버 값에 남지 않는다
+    await expect(page.locator('label').filter({ has: chosenBox })).toHaveClass(
+      /(^| )inset-ring-fg( |$)/,
+    )
     expect(hydrationErrors).toEqual([])
     for (const other of pets.filter((pet) => pet.petId !== chosen.petId)) {
       await expect(page.getByRole('checkbox', { name: other.name, exact: false })).not.toBeChecked()
@@ -120,7 +122,7 @@ test.describe('AI 일정 마찰 줄이기 (#1381)', () => {
     ).toHaveCount(0)
   })
 
-  test('모바일 결과 화면은 담기 버튼이 탭바 위에 고정돼 있고, 누르면 담긴다', async ({ page }) => {
+  test('모바일 결과 화면은 담기 버튼이 바닥에 고정돼 있고, 누르면 담긴다', async ({ page }) => {
     await page.goto('/plans')
     const [first] = await petList(page)
     if (first === undefined) throw new Error('목 반려견이 없다')
@@ -133,10 +135,10 @@ test.describe('AI 일정 마찰 줄이기 (#1381)', () => {
     await expect(submit).toHaveCount(1, { timeout: 20_000 })
     await expect(submit).toBeVisible()
 
-    // 스크롤하지 않아도 화면 안, 탭바(64) 위에 있다
+    // 스크롤하지 않아도 화면 안에 있다. 이 화면에는 탭바가 없다
     const box = await submit.boundingBox()
     if (box === null) throw new Error('담기 버튼의 상자를 못 쟀다')
-    expect(box.y + box.height).toBeLessThanOrEqual(812 - 64)
+    expect(box.y + box.height).toBeLessThanOrEqual(812)
 
     await expect(page).toHaveTitle(`${messages.aiPlan.jobTitle} · 혼디가개`)
 

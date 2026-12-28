@@ -43,9 +43,9 @@ describe('ConfirmModal — 되돌릴 수 없는 일만', () => {
     expect(render()).toContain('삭제하기')
   })
 
-  it('destructive 면 danger 채움을 쓴다', () => {
-    expect(render({ destructive: true })).toContain('bg-danger-700')
-    expect(render()).not.toContain('bg-danger-700')
+  it('destructive 면 흰 면에 붉은 글자를 쓴다', () => {
+    expect(render({ destructive: true })).toContain('text-danger-900')
+    expect(render()).not.toContain('text-danger-900')
   })
 
   it('confirmLoading 이면 확인 버튼을 잠근다 — 연타로 두 번 지우지 않는다', () => {

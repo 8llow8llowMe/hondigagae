@@ -81,11 +81,11 @@ describe('RadioGroup', () => {
     expect(markup).not.toContain('aria-invalid')
   })
 
-  it('required 면 별표를 aria-hidden 으로 붙인다', () => {
+  it('required 면 `필수` 를 aria-hidden 으로 붙인다', () => {
     const markup = radio({ required: true })
 
     expect(markup).toContain('aria-hidden="true"')
-    expect(markup).toContain('*')
+    expect(markup).toContain('필수')
   })
 
   it('description 이 null 인 선택지는 설명을 렌더하지 않는다', () => {

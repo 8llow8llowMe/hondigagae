@@ -10,11 +10,15 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 public record FavoritePlaceClientResponse(
     Long placeId,
     String title,
+    // tour-service ContentType 의 enum 이름. 유형이 없으면 null.
+    String contentTypeCode,
     String contentTypeName,
     String addr,
     String petAllowanceName,
     Boolean indoor,
-    String firstImage
+    String firstImage,
+    // 대표 이미지의 이용 조건(Type1 · Type3). 원천에 없으면 null.
+    String cpyrhtDivCd
 ) {
 
 }

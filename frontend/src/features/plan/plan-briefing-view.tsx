@@ -1,6 +1,6 @@
 'use client'
 
-import { type ReactNode, useMemo } from 'react'
+import { useMemo } from 'react'
 
 import { useQuery } from '@tanstack/react-query'
 
@@ -8,26 +8,29 @@ import { ButtonLink } from '@/components/button'
 import { EmptyState } from '@/components/empty-state'
 import { ErrorState } from '@/components/error-state'
 import { Skeleton } from '@/components/skeleton'
-import { Surface, SurfaceStack } from '@/components/surface'
 import { usePetList } from '@/features/pet/use-pet-list'
 import type { BriefingDayPlan } from '@/features/plan/briefing-day-timeline'
+import { PageBack, PageShell } from '@/features/plan/page-shell'
+import { BriefingHospital, BriefingPacking } from '@/features/plan/plan-briefing-extras'
 import {
-  briefingHeadingOf,
   PlanBriefingHeader,
   PlanBriefingLayout,
   PlanBriefingSection,
 } from '@/features/plan/plan-briefing-section'
-import { planKeys } from '@/features/plan/queries'
+import { PLAN_QUERY_OPTIONS, planKeys } from '@/features/plan/queries'
 import { usePlanDetail } from '@/features/plan/use-plan-detail'
+import { usePackingCheck, usePlanPackingList } from '@/features/plan/use-plan-packing'
+import { usePlanVisit } from '@/features/plan/use-plan-visit'
 import { clientFetch } from '@/lib/api/client'
 import { ApiError } from '@/lib/api/error'
 import { toPetCondition, walkTimesPath } from '@/lib/api/insight'
-import { fetchPlanBriefing } from '@/lib/api/plan'
+import { fetchPlanBriefing, fetchPlanEmergency } from '@/lib/api/plan'
 import { toLatLng } from '@/lib/geo/coord'
 import { conditionKey, INSIGHT_QUERY_OPTIONS, insightKeys } from '@/lib/insight/queries'
 import { messages } from '@/lib/messages'
 import { basisPetNameOf } from '@/lib/plan/basis-pet'
 import { BRIEFING_REASON_LOOKUP_FAILED, type BriefingTarget } from '@/lib/plan/briefing'
+import { nearestHospital } from '@/lib/plan/briefing-extras'
 import { groupItemsByDay, lodgingBasisFor } from '@/lib/plan/detail'
 import { INSET_CLASS } from '@/lib/ui/inset'
 import { cn } from '@/lib/utils/cn'
@@ -146,88 +149,83 @@ export function PlanBriefingView({ planId, target }: { planId: string; target: B
     ...INSIGHT_QUERY_OPTIONS,
   })
 
+  const visit = usePlanVisit({ planId })
+  const packing = usePlanPackingList(planId)
+  const packingCheck = usePackingCheck(planId)
+  const emergency = useQuery({
+    queryKey: planKeys.emergency(planId),
+    queryFn: () => fetchPlanEmergency(planId),
+    ...PLAN_QUERY_OPTIONS,
+  })
+
   if (briefing.isPending) {
     return (
-      <PlanBriefingLayout
-        aside={
-          <>
-            <PlanBriefingHeader planId={planId} kind={target.kind} />
-            <Surface aria-label={briefingHeadingOf(target.kind)} aria-busy>
-              <PlanBriefingSkeleton />
-            </Surface>
-          </>
-        }
-        /* 골격도 두 열이다 — 응답이 오는 순간 머리 카드가 가운데에서 왼쪽으로 옮겨 가지 않게 */
-        main={
-          <Surface>
-            <PlanBriefingSkeleton />
-          </Surface>
-        }
-      />
+      <PageShell aria-busy>
+        <PlanBriefingHeader planId={planId} kind={target.kind} />
+        <PlanBriefingLayout main={<PlanBriefingSkeleton />} side={<PlanBriefingSkeleton />} />
+      </PageShell>
     )
   }
 
   if (briefing.isError || data === undefined) {
     return (
-      <StateColumn>
+      <PageShell>
         <PlanBriefingHeader planId={planId} kind={target.kind} />
-        <Surface aria-label={briefingHeadingOf(target.kind)}>
+        <div className="mt-6">
           <BriefingError
             planId={planId}
             error={briefing.error}
             onRetry={() => void briefing.refetch()}
           />
-        </Surface>
-      </StateColumn>
+        </div>
+      </PageShell>
     )
   }
 
   return (
-    <PlanBriefingSection
-      briefing={data}
-      /*
-        **`kind` 를 그대로 내려보낸다** (#733). 갈래 판정은 `pickBriefingDate` 하나가
-        갖고, 화면은 그 값을 문구·카드 노출에 쓴다 — 여기서 날짜를 다시 비교하면
-        판정 축이 둘이 된다.
-      */
-      kind={target.kind}
-      basisPetName={basisPetNameOf(
-        data.basisPetId,
-        data.petIds,
-        new Map((pets.data?.pets ?? []).map((pet) => [pet.petId, pet.name])),
-      )}
-      curve={{
-        hourly: curve.data?.hourly ?? null,
-        failed: curve.isError,
-        onRetry: () => void curve.refetch(),
-      }}
-      /*
-        **브리핑 응답을 다시 부른다** — `LOOKUP_FAILED` 는 브리핑이 원격 조회에 실패한
-        것이라 곡선만 다시 불러도 특보·골든타임은 비어 있다 (#716 · 명세 D9-2).
-      */
-      onRetry={() => void briefing.refetch()}
-      dayPlan={dayPlan}
-    />
+    <PageShell>
+      <PlanBriefingSection
+        briefing={data}
+        kind={target.kind}
+        basisPetName={basisPetNameOf(
+          data.basisPetId,
+          data.petIds,
+          new Map((pets.data?.pets ?? []).map((pet) => [pet.petId, pet.name])),
+        )}
+        curve={{
+          hourly: curve.data?.hourly ?? null,
+          failed: curve.isError,
+          onRetry: () => void curve.refetch(),
+        }}
+        onRetry={() => void briefing.refetch()}
+        dayPlan={dayPlan}
+        visitOf={(planItemId) => ({
+          pending: visit.pending.has(planItemId),
+          error: visit.failures.get(planItemId) ?? null,
+          onToggle: (next) => visit.toggle(planItemId, next),
+          compact: true,
+          // 전날에는 서버가 새 표시를 받지 않는다 (#983)
+          canMark: target.kind === 'TODAY',
+        })}
+        extras={
+          <>
+            <BriefingPacking
+              items={(packing.data?.items ?? []).filter((item) => !item.checked)}
+              onCheck={(packingItemId) => packingCheck.check({ packingItemId, checked: true })}
+              error={packingCheck.error}
+            />
+            <BriefingHospital
+              planId={planId}
+              hospital={nearestHospital(emergency.data, data.day)}
+            />
+          </>
+        }
+      />
+    </PageShell>
   )
 }
 
-/**
- * 오류 · 기간 밖의 한 줄 — `max-w-2xl` 가운데 (응급 브리핑 #460 · 일정 만들기 #453 과 같은 폭).
- */
-function StateColumn({ children }: { children: ReactNode }) {
-  return <SurfaceStack className="mx-auto w-full max-w-2xl">{children}</SurfaceStack>
-}
-
-/**
- * 조회 실패 갈래.
- *
- * **400(`PLAN_002`)에 재시도를 다는 것은 이 자리 한정이다.** 화면이 기간 안의 날짜만
- * 보내므로 이 코드는 "그 사이 기간이 수정됐다" 는 뜻이고 다시 열면 풀린다 — 입력 폼이
- * 아니라 고칠 필드가 없어 `일정 보기` 를 함께 준다 (명세 D5-0).
- *
- * `resultMessage` 는 백엔드 타입이 `Object` 라 `unknown` 으로 받고 렌더 직전 정규화한다 —
- * `ApiError.message` 가 그 일을 이미 한다.
- */
+/** 400 은 기간이 바뀐 것이라 일정으로 돌려보내는 길을 함께 준다 */
 function BriefingError({
   planId,
   error,
@@ -242,15 +240,14 @@ function BriefingError({
   return (
     <>
       <ErrorState
+        full={!badRequest}
         title={badRequest ? error.message : messages.plan.briefingErrorTitle}
         description={badRequest ? messages.plan.briefingStaleRangeDescription : undefined}
         onRetry={onRetry}
-        inset="card"
+        inset="main"
       />
-
-      {/* `ErrorState` 에는 액션 슬롯이 없다 — 링크는 아래 형제로 둔다 (400 에서만) */}
       {badRequest && (
-        <div className={cn('pb-6', INSET_CLASS.card)}>
+        <div className={INSET_CLASS.card}>
           <ButtonLink href={`/plans/${planId}`} variant="secondary">
             {messages.plan.briefingOutOfRangeAction}
           </ButtonLink>
@@ -262,37 +259,32 @@ function BriefingError({
 
 function PlanBriefingSkeleton() {
   return (
-    <div aria-hidden className={cn('flex flex-col gap-3 py-4', INSET_CLASS.card)}>
-      <Skeleton className="h-6 w-32" />
-      <Skeleton className="h-4 w-48" />
-      <Skeleton className="h-16 w-full" />
+    <div aria-hidden className={cn('flex flex-col gap-3', INSET_CLASS.card)}>
+      <Skeleton className="h-8 w-48" />
+      <Skeleton className="h-5 w-64 max-w-full" />
+      <Skeleton className="h-24 w-full" />
       <Skeleton className="h-16 w-full" />
     </div>
   )
 }
 
-/**
- * 기간 밖 — **요청을 아예 하지 않는다** (`pickBriefingDate` 가 `null`).
- *
- * 데이터 부재라 `EmptyState` 고 **재시도가 없다**. 출발 이틀 전에 직접 URL 로 오면 여기다.
- */
+/** 브리핑할 날이 아닐 때 — 서버를 부르지 않는다. 되돌아갈 일정으로 보낸다 */
 export function PlanBriefingOutOfRange({ planId }: { planId: string }) {
   return (
-    <StateColumn>
-      <PlanBriefingHeader planId={planId} />
-
-      <Surface aria-label={messages.plan.briefingHeading}>
-        <EmptyState
-          title={messages.plan.briefingOutOfRangeTitle}
-          description={messages.plan.briefingOutOfRangeDescription}
-          inset="card"
-          action={
-            <ButtonLink href={`/plans/${planId}`} variant="secondary">
-              {messages.plan.briefingOutOfRangeAction}
-            </ButtonLink>
-          }
-        />
-      </Surface>
-    </StateColumn>
+    <PageShell>
+      <PageBack back={{ label: messages.plan.briefingBack, href: `/plans/${planId}` }} />
+      <EmptyState
+        headingLevel={1}
+        character="sitLookup"
+        title={messages.plan.briefingOutOfRangeTitle}
+        description={messages.plan.briefingOutOfRangeDescription}
+        inset="main"
+        action={
+          <ButtonLink href={`/plans/${planId}`} variant="secondary">
+            {messages.plan.briefingOutOfRangeAction}
+          </ButtonLink>
+        }
+      />
+    </PageShell>
   )
 }

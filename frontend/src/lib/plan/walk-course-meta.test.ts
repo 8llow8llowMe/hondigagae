@@ -10,18 +10,18 @@ import { planItemWalkCourse } from '@/test/fixtures/plan'
  * 없다)을 검증한다.
  */
 describe('walkCourseMetaLine', () => {
-  it('값이 다 있으면 구간명 · 거리 · 소요시간을 붙인다', () => {
-    expect(walkCourseMetaLine(planItemWalkCourse())).toBe('시흥-광치기 · 15.1km · 4~5시간')
+  it('값이 다 있으면 구간명 · 거리 · 소요시간을 쉼표로 붙인다', () => {
+    expect(walkCourseMetaLine(planItemWalkCourse())).toBe('시흥-광치기, 15.1km, 4~5시간')
   })
 
-  it('durationText 만 없으면 끝에 가운뎃점이 남지 않는다', () => {
+  it('durationText 만 없으면 끝에 구분자가 남지 않는다', () => {
     expect(walkCourseMetaLine(planItemWalkCourse({ durationText: null }))).toBe(
-      '시흥-광치기 · 15.1km',
+      '시흥-광치기, 15.1km',
     )
   })
 
   it('name 만 없으면 거리 · 소요시간만 남는다', () => {
-    expect(walkCourseMetaLine(planItemWalkCourse({ name: null }))).toBe('15.1km · 4~5시간')
+    expect(walkCourseMetaLine(planItemWalkCourse({ name: null }))).toBe('15.1km, 4~5시간')
   })
 
   it('전부 null 이면 null 이다 — 줄을 렌더하지 않는다', () => {

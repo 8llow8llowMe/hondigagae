@@ -99,7 +99,7 @@ describe('목록은 조회한 자리를 센다 (#396)', () => {
 describe('버튼은 /emergency 와 같은 컨트롤이다 (#396)', () => {
   const button = mapView.slice(
     mapView.indexOf('{offerResearch &&'),
-    mapView.indexOf('pointer-events-none absolute inset-x-0 top-5'),
+    mapView.indexOf('pointer-events-none absolute inset-x-0 top-5 z-30 lg:top-6'),
   )
 
   it('문구·자리가 두 화면에서 같다', () => {
@@ -108,14 +108,13 @@ describe('버튼은 /emergency 와 같은 컨트롤이다 (#396)', () => {
 
     // 같은 일을 하는 컨트롤이 화면마다 다르게 생기면 안 된다 — 같은 컴포넌트를 쓴다 (#1278)
     expect(emergencyMapView).toContain('<ResearchHereButton ')
-    expect(emergencyMapView).toContain('map-research-offset')
     expect(
       readFileSync(
         fileURLToPath(new URL('../map/research-here-button.tsx', import.meta.url)),
         'utf8',
       ),
     ).toContain('messages.map.researchHere')
-    expect(messages.map.researchHere).toBe('이 지역에서 재검색')
+    expect(messages.map.researchHere).toBe('이 지역에서 다시 찾기')
   })
 
   /*

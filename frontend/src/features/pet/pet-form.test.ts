@@ -47,8 +47,8 @@ describe('PetFormFields — 구성', () => {
   it('라디오 선택지의 description 을 노출한다 — 선택의 근거다', () => {
     const markup = render()
 
-    expect(markup).toContain('체중 10kg 미만')
-    expect(markup).toContain('일반적인 산책과 관광 일정을 소화합니다.')
+    expect(markup).toContain('10kg 미만')
+    expect(markup).toContain('일반적인 산책과 관광 일정을 소화해요')
   })
 
   /*
@@ -94,8 +94,8 @@ describe('PetFormFields — 구성', () => {
 
     expect(markup).toContain('>체중</label>')
     expect(markup).not.toContain('체중 (kg)')
-    expect(markup).toContain('placeholder="3.5"')
-    expect(markup).not.toContain('placeholder="3.5kg"')
+    expect(markup).toContain('placeholder="0.0"')
+    expect(markup).not.toContain('placeholder="0.0kg"')
     expect(markup).toContain(`>${messages.pet.weightUnit}</span>`)
   })
 
@@ -321,25 +321,26 @@ describe('PetFormFields — 폼 전체 실패는 한 자리에 하나만 (#1101)
 })
 
 describe('PetFormFields — 3칸 선택 카드와 하단 바 (#538)', () => {
-  /* 셋 다 3지선다다. 한 줄에 서야 필수 넷이 한 화면 안으로 들어온다 */
-  it('크기 · 활동량 · 사회성이 3칸 그리드다', () => {
-    expect(render().match(/grid-cols-3/g)).toHaveLength(3)
+  /*
+    크기만 한 줄에 셋이다 — 설명이 짧다. 활동량 · 사회성은 설명이 한 문장이라 세 칸으로 나누면
+    세 줄로 꺾인다. 세로로 쌓는다.
+  */
+  it('크기만 3칸 그리드다', () => {
+    expect(render().match(/grid-cols-3/g)).toHaveLength(1)
   })
 
   /*
     **`sticky` 라 자리를 스스로 차지한다** — 본문 끝에 바 높이만큼 여백을 따로 두지 않아도
     마지막 줄이 가려지지 않는다 (`fixed` 였다면 필요했다).
 
-    **오프셋이 폭마다 갈린다** — 비켜야 할 모바일 탭바가 `md:hidden` 이라 768 부터 사라진다.
-    `bottom-16` 만 두면 그 폭에서 바가 바닥에서 64px 떠 아래로 본문이 비친다.
+    이 화면에는 탭바가 없어 바닥에 바로 붙는다. `bottom-16` 이 남으면 바가 64px 떠서 본문이 비친다.
   */
-  it('제출 버튼이 탭바를 비켜 선 sticky 바 안에 있다', () => {
+  it('제출 버튼이 바닥에 붙은 sticky 바 안에 있다', () => {
     const markup = render()
-    const bar = markup.slice(markup.lastIndexOf('<div class='))
+    const bar = markup.slice(markup.lastIndexOf('sticky'))
 
-    expect(bar).toContain('sticky')
-    expect(bar).toContain('bottom-16')
-    expect(bar).toContain('md:bottom-0')
+    expect(bar).toContain('bottom-0')
+    expect(bar).not.toContain('bottom-16')
     expect(bar).toContain('type="submit"')
     expect(bar).toContain(messages.pet.register)
   })
@@ -563,5 +564,54 @@ describe('petFormSchema', () => {
     for (const sizeType of ['SMALL', 'MEDIUM', 'LARGE'] as const) {
       expect(check({ weightKg: '', sizeType }).ok).toBe(true)
     }
+  })
+})
+
+describe('PetFormFields — 체중 blur 검증 (#1430)', () => {
+  it('칸을 떠날 때 잡은 오류를 체중 칸에 붙인다', () => {
+    const markup = render({
+      values: { ...EMPTY_PET_FORM_VALUES, weightKg: '20220312' },
+      weightBlurError: messages.pet.weightInvalid,
+    })
+
+    expect(markup).toContain(messages.pet.weightInvalid)
+    expect(markup).toContain(`id="${fieldErrorId('weightKg')}"`)
+    expect(markup).toMatch(/<input[^>]*id="weightKg"[^>]*aria-invalid="true"/)
+  })
+
+  /*
+    **blur 오류는 제출 실패가 아니다.** 요약 알림(`확인이 필요한 항목이 N개`)은 `errors.fields` 만
+    센다 — 칸을 떠난 것만으로 "실패했다" 고 말하지 않는다.
+  */
+  it('blur 오류만으로는 제출 실패 요약을 띄우지 않는다', () => {
+    const markup = render({ weightBlurError: messages.pet.weightInvalid })
+
+    expect(markup).not.toContain(messages.pet.submitInvalidSummary.replace('{count}', '1'))
+  })
+
+  it('blur 오류가 없으면 체중 칸은 정상이다', () => {
+    const markup = render({ values: { ...EMPTY_PET_FORM_VALUES, weightKg: '3.5' } })
+
+    expect(markup).not.toContain(messages.pet.weightInvalid)
+  })
+})
+
+describe('PetFormFields — 라디오 접근 이름 (#1430)', () => {
+  it('크기 라디오의 이름은 코드가 아니라 한글 라벨이다', () => {
+    const markup = render()
+
+    for (const option of messages.pet.options.sizeType) {
+      const labelId = `sizeType-${option.code}-label`
+      expect(markup).toContain(`aria-labelledby="${labelId}"`)
+      // 라벨 요소가 담는 글자가 한글 이름이다
+      expect(markup).toMatch(new RegExp(`id="${labelId}"[^>]*>${option.name}<`))
+    }
+  })
+
+  it('설명은 이름이 아니라 설명으로 건다', () => {
+    const markup = render()
+
+    expect(markup).toContain('aria-describedby="sizeType-SMALL-description"')
+    expect(markup).toMatch(/id="sizeType-SMALL-description"[^>]*>10kg 미만</)
   })
 })

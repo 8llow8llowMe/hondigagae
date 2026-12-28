@@ -265,7 +265,7 @@ export function PasswordResetHeading({ heading, description }: PasswordResetHead
     <div aria-live="polite" className="flex flex-col gap-1">
       {/* 단계 질문이 본문의 큰 글자다 — 화면 이름은 상단바가 작게 든다 (#1283 C4) */}
       {/* 보이는 가장 큰 제목이라 구조도 제목이다 — 화면 이름(상단바 `h1`) 아래 `h2` */}
-      <h2 className="text-title-1 text-fg font-bold">{heading}</h2>
+      <h2 className="text-display text-fg font-bold tracking-tight break-keep">{heading}</h2>
       {description !== undefined && <p className="text-body-2 text-fg-muted">{description}</p>}
     </div>
   )

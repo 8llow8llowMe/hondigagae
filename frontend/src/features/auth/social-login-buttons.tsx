@@ -26,7 +26,7 @@ import { messages } from '@/lib/messages'
 const PROVIDER_BRAND: Record<OAuthProviderId, { variant: ButtonVariant; mark: ReactNode }> = {
   kakao: { variant: 'kakao', mark: <KakaoMark /> },
   // 흰 배경 변형이다 — 초록 채움은 2.25:1 로 AA 미달 (DESIGN.md §2-8, NaverMark 주석)
-  naver: { variant: 'secondary', mark: <NaverMark /> },
+  naver: { variant: 'outline', mark: <NaverMark /> },
 }
 
 /**
@@ -147,7 +147,7 @@ export function SocialLoginButtons({
   }
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-2">
       <FormAlert message={error} />
       {/*
         **버튼만 흐리게 두지 않는다.** 왜 못 누르는지 보이지 않으면 사용자는 고장으로

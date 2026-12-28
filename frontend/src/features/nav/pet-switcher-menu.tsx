@@ -123,7 +123,7 @@ export function PetSwitcherMenu({
                 size={16}
                 strokeWidth={2}
                 aria-hidden
-                className="text-brand-600 absolute end-3 shrink-0"
+                className="text-fg absolute end-3 shrink-0"
               />
             )}
           </button>

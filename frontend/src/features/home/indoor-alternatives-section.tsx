@@ -6,6 +6,7 @@ import { Surface, SurfaceList } from '@/components/surface'
 import { formatDistance } from '@/lib/format/distance'
 import type { IndoorAlternative } from '@/lib/insight/indoor'
 import { messages } from '@/lib/messages'
+import { fillTemplate } from '@/lib/text/template'
 
 /**
  * 비 예보일 때의 실내 대안 — 홈-세부명세 D1(데스크톱 우측 "비 올 때 실내") · D5-1 §13.
@@ -26,6 +27,7 @@ export function IndoorAlternativesSection({ alternatives }: { alternatives: Indo
   return (
     <Surface
       titleId="indoor-heading"
+      tone="panel"
       title={messages.home.indoorHeading}
       /* 거리의 기준점을 밝힌다 — `messages.home.indoorNote` 주석 */
       description={
@@ -54,16 +56,17 @@ function IndoorAlternativeRow({ alternative }: { alternative: IndoorAlternative 
     <li>
       <Link
         href={`/places/${alternative.placeId}`}
-        className="focus-visible:ring-brand-500 flex items-center gap-3 px-4 py-3 focus-visible:ring-2 focus-visible:-outline-offset-2 focus-visible:outline-none md:gap-5 md:px-5 md:py-4"
+        className="focus-visible:ring-brand-500 flex items-center gap-3 px-6 py-3 focus-visible:ring-2 focus-visible:-outline-offset-2 focus-visible:outline-none md:gap-5 md:px-0 md:py-4"
       >
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="text-body-1 text-fg md:text-title-2 font-semibold break-words">
+          <span className="text-title-2 text-fg font-semibold break-words">
             {alternative.title}
           </span>
           <span className="text-caption text-fg-muted mt-1 font-medium tabular-nums">
-            {messages.home.indoorDistance
-              .replace('{place}', alternative.nearPlaceTitle)
-              .replace('{distance}', formatDistance(alternative.distanceMeters))}
+            {fillTemplate(messages.home.indoorDistance, {
+              place: alternative.nearPlaceTitle,
+              distance: formatDistance(alternative.distanceMeters),
+            })}
           </span>
         </span>
 
@@ -73,7 +76,7 @@ function IndoorAlternativeRow({ alternative }: { alternative: IndoorAlternative 
           <Badge tone="neutral">{alternative.allowedPetSize.name}</Badge>
         </span>
 
-        <ChevronRightIcon size={20} aria-hidden className="text-fg-subtle shrink-0 md:hidden" />
+        <ChevronRightIcon size={20} aria-hidden className="shrink-0" />
       </Link>
     </li>
   )

@@ -78,7 +78,7 @@ describe('PlaceListSection — 에러 분기', () => {
   it('입력 오류(400)에서는 재시도 대신 필터 초기화를 제안한다', () => {
     const markup = render({ errorStatus: 400 })
 
-    expect(markup).toContain(messages.place.resetFilters)
+    expect(markup).toContain(messages.place.clearConditions)
     expect(markup).not.toContain(messages.common.retry)
   })
 
@@ -90,7 +90,7 @@ describe('PlaceListSection — 에러 분기', () => {
     const markup = render({ places: [], emptyNote: '덧붙인 문장.' })
 
     expect(markup).toContain(`${messages.place.emptyDescription} 덧붙인 문장.`)
-    expect(markup).toContain(messages.place.resetFilters)
+    expect(markup).toContain(messages.place.clearConditions)
   })
 
   it('검색어 0건에도 덧붙인다 — 검색어 문구를 덮지 않는다 (#1220)', () => {
@@ -113,7 +113,7 @@ describe('PlaceListSection — 빈 결과', () => {
 
     expect(markup).toContain(messages.place.emptyTitle)
     expect(markup).toContain(messages.place.emptyDescription)
-    expect(markup).toContain(messages.place.resetFilters)
+    expect(markup).toContain(messages.place.clearConditions)
     expect(markup).not.toContain(messages.common.retry)
   })
 })

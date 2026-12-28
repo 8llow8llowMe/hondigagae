@@ -15,3 +15,16 @@ export function indoorLabel(indoor: boolean | null): string | null {
   if (indoor === null) return null
   return indoor ? messages.place.rowIndoor : messages.place.rowOutdoor
 }
+
+/**
+ * 제한사항 원문이 **반려견은 야외만** 이라고 적은 곳인가 — 이슈 #1513.
+ *
+ * `indoor` 는 시설 형태가 아니라 반려견이 머물 수 있는 구역이라, 실내 박물관인 제주항일기념관도
+ * `false` 로 온다. 그대로 `야외` 라고 쓰면 분류가 틀린 것으로 읽힌다. 해변 · 오름도 같은 `false`
+ * 라서 **원문에 적힌 곳만** 가른다. 시설이 실내라고 짐작해 말하지는 않는다.
+ *
+ * 낱말은 백엔드 `PetFieldParser` 가 부분 동반을 가를 때 보는 것과 같다.
+ */
+export function isOutdoorOnlyForPet(petRestriction: string | null | undefined): boolean {
+  return petRestriction?.includes('야외만') ?? false
+}

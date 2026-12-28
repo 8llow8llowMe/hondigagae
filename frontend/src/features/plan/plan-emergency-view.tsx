@@ -4,13 +4,11 @@ import { useQuery } from '@tanstack/react-query'
 
 import { ErrorState } from '@/components/error-state'
 import { Skeleton } from '@/components/skeleton'
-import { Surface } from '@/components/surface'
-import { PlanEmergencyHeader, PlanEmergencySection } from '@/features/plan/plan-emergency-section'
+import { PageHead, PageShell } from '@/features/plan/page-shell'
+import { PlanEmergencySection } from '@/features/plan/plan-emergency-section'
 import { PLAN_QUERY_OPTIONS, planKeys } from '@/features/plan/queries'
 import { fetchPlanEmergency } from '@/lib/api/plan'
 import { messages } from '@/lib/messages'
-import { INSET_CLASS } from '@/lib/ui/inset'
-import { cn } from '@/lib/utils/cn'
 
 /**
  * 일정 응급 브리핑 화면 (#125).
@@ -35,35 +33,47 @@ export function PlanEmergencyView({ planId }: { planId: string }) {
   })
 
   return (
-    <>
-      <PlanEmergencyHeader planId={planId} radiusMeters={emergency.data?.radiusMeters ?? null} />
-
-      {emergency.isPending ? (
-        <Surface aria-label={messages.plan.emergencyHeading} aria-busy>
+    <PageShell>
+      <PageHead
+        back={{ label: messages.plan.emergencyBack, href: `/plans/${planId}` }}
+        title={messages.plan.emergencyHeading}
+        lead={
+          emergency.data === undefined
+            ? undefined
+            : messages.plan.emergencyRadiusNote.replace(
+                '{km}',
+                String(Math.round(emergency.data.radiusMeters / 1000)),
+              )
+        }
+      />
+      <div className="mt-6" aria-busy={emergency.isPending || undefined}>
+        {emergency.isPending ? (
           <PlanEmergencySkeleton />
-        </Surface>
-      ) : emergency.isError || emergency.data === undefined ? (
-        <Surface aria-label={messages.plan.emergencyHeading}>
+        ) : emergency.isError || emergency.data === undefined ? (
           <ErrorState
             title={messages.plan.emergencyErrorTitle}
             onRetry={() => void emergency.refetch()}
-            inset="card"
+            inset="main"
           />
-        </Surface>
-      ) : (
-        <PlanEmergencySection data={emergency.data} />
-      )}
-    </>
+        ) : (
+          <PlanEmergencySection data={emergency.data} />
+        )}
+      </div>
+    </PageShell>
   )
 }
 
 function PlanEmergencySkeleton() {
   return (
-    <div aria-hidden className={cn('flex flex-col gap-3 py-4', INSET_CLASS.card)}>
-      <Skeleton className="h-6 w-24" />
-      <Skeleton className="h-4 w-40" />
-      <Skeleton className="h-16 w-full" />
-      <Skeleton className="h-16 w-full" />
+    <div aria-hidden className="grid gap-x-14 gap-y-11 px-6 md:grid-cols-2 md:px-0">
+      {[0, 1].map((column) => (
+        <div key={column} className="flex flex-col gap-4">
+          <Skeleton className="h-8 w-48" />
+          <Skeleton className="h-16 w-full" />
+          <Skeleton className="h-16 w-full" />
+          <Skeleton className="h-16 w-full" />
+        </div>
+      ))}
     </div>
   )
 }

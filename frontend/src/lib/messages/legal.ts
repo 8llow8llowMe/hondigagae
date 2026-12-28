@@ -14,6 +14,7 @@ export const legalMessages = {
   termsDescription: '혼디가개 서비스를 이용할 때 적용되는 약관이에요.',
   privacyTitle: '개인정보 처리방침',
   privacyDescription: '혼디가개가 어떤 정보를 받고 어떻게 다루는지 알려드려요.',
+  backToPrevious: '이전으로',
   tocLabel: '목차',
   effectiveDateLabel: '시행일',
   historyLabel: '개정 이력',

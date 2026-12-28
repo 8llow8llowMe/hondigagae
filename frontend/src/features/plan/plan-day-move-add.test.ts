@@ -18,6 +18,7 @@ import {
   planDayWalkSafety,
   planDetail,
 } from '@/test/fixtures/plan'
+import { readSourceWithoutComments } from '@/test/source'
 import type { PlaceDetail } from '@/types/place'
 
 /**
@@ -42,9 +43,7 @@ function renderDaySection(overrides = {}) {
       basisPetName: null,
       verdictFailed: false,
       onRetryVerdict: () => undefined,
-      editing: false,
       onStartEdit: () => undefined,
-      editor: null,
       add: planDayAdd,
       visit: planDayVisit,
       walkSafety: planDayWalkSafety,
@@ -94,9 +93,13 @@ describe('PlanDaySection — 이동·휴식 추가 버튼 (#1014)', () => {
     )
   })
 
-  /* 편집 중에는 액션 줄 전체가 감춰진다 — 편집기가 저장 지점을 들고 있다 */
+  /* 편집 중에는 편집기가 상세를 통째로 대신한다 — 일자 섹션이 렌더되지 않아 버튼도 없다 */
   it('편집 중에는 없다', () => {
-    expect(renderDaySection({ editing: true })).not.toContain(messages.plan.addMoveAction)
+    const source = readSourceWithoutComments('src/features/plan/plan-detail-section.tsx')
+
+    expect(source).toMatch(
+      /\{editingDay !== null \? \([\s\S]*?<PlanDayEditor(?:(?!<PlanDaySection)[\s\S])*?\) : \([\s\S]*?<PlanDaySection/,
+    )
   })
 
   it('다이얼로그를 연다는 것을 알린다 — aria-haspopup="dialog"', () => {

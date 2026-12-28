@@ -60,9 +60,17 @@ const ALL = [HOSPITAL_24, HOSPITAL_OPEN, HOSPITAL_UNKNOWN, PHARMACY_CLOSED]
  * 기본값은 이제 `openNowOnly: true` 다. "조건이 없으면" 을 재는 단언에서 그것을 그대로
  * 쓰면 `openNow !== true` 인 곳이 빠진 결과를 "거르지 않은 결과" 라고 부르게 된다.
  */
-const NO_FILTERS: FacilityFilters = { ...DEFAULT_FACILITY_FILTERS, openNowOnly: false }
+const NO_FILTERS: FacilityFilters = {
+  ...DEFAULT_FACILITY_FILTERS,
+  type: null,
+  openNowOnly: false,
+}
 
 describe('applyFilters — 거르기만 하고 정렬을 건드리지 않는다', () => {
+  it('기본 조건은 지금 진료중인 동물병원이다', () => {
+    expect(applyFilters(ALL, DEFAULT_FACILITY_FILTERS)).toEqual([HOSPITAL_24, HOSPITAL_OPEN])
+  })
+
   it('조건이 없으면 서버 순서 그대로다', () => {
     expect(applyFilters(ALL, NO_FILTERS)).toEqual(ALL)
   })
@@ -108,7 +116,7 @@ describe('applyFilters — 거르기만 하고 정렬을 건드리지 않는다'
 
 describe('facilityCounts — 칩 개수는 그 칩만 눌렀을 때의 수다', () => {
   it('유형·24시간·지금진료중을 각각 센다', () => {
-    const counts = facilityCounts(ALL)
+    const counts = facilityCounts(ALL, null)
 
     expect(counts.all).toBe(4)
     expect(counts.byType.ANIMAL_HOSPITAL).toBe(3)
@@ -118,8 +126,20 @@ describe('facilityCounts — 칩 개수는 그 칩만 눌렀을 때의 수다', 
     expect(counts.openNow).toBe(2)
   })
 
+  /* `지금 진료 중 10` 을 눌렀는데 병원 두 곳만 나오던 것이 #1547 이다 */
+  it('유형을 고르면 진료 조건은 그 안에서 세고 유형 탭은 전체에서 센다', () => {
+    const type = 'ANIMAL_HOSPITAL'
+    const counts = facilityCounts(ALL, type)
+
+    expect(counts.byType).toEqual(facilityCounts(ALL, null).byType)
+    expect(counts.openNow).toBe(
+      applyFilters(ALL, { ...DEFAULT_FACILITY_FILTERS, type, openNowOnly: true }).length,
+    )
+    expect(facilityCounts(ALL, 'ANIMAL_PHARMACY').open24).toBe(0)
+  })
+
   it('0 을 감추지 않는다', () => {
-    expect(facilityCounts([HOSPITAL_UNKNOWN]).openNow).toBe(0)
+    expect(facilityCounts([HOSPITAL_UNKNOWN], null).openNow).toBe(0)
   })
 })
 
@@ -303,7 +323,7 @@ describe('검색어와 다른 축이 함께 걸릴 때', () => {
     결과와 어긋난다 (`facilityCounts` 머리주석).
   */
   it('검색어로 좁힌 배열을 세면 칩 개수가 검색 범위를 따른다', () => {
-    const counts = facilityCounts(narrowByKeyword(MIXED, '한라'))
+    const counts = facilityCounts(narrowByKeyword(MIXED, '한라'), null)
 
     expect(counts.all).toBe(2)
     expect(counts.byType.ANIMAL_HOSPITAL).toBe(1)
@@ -311,7 +331,11 @@ describe('검색어와 다른 축이 함께 걸릴 때', () => {
   })
 
   it('검색어가 0건을 만들면 검색어를 지우는 완화안을 준다', () => {
-    const result = reliefs(MIXED, { ...DEFAULT_FACILITY_FILTERS, keyword: '없는이름ZZZ' })
+    const result = reliefs(MIXED, {
+      ...DEFAULT_FACILITY_FILTERS,
+      type: null,
+      keyword: '없는이름ZZZ',
+    })
 
     expect(result.map((r) => r.kind)).toEqual(['keyword'])
     expect(result[0]?.count).toBe(3)

@@ -59,7 +59,9 @@ export function SocialSignupConsentScreen({ provider, returnTo }: SocialSignupCo
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
-        <h1 className="text-title-1 text-fg font-bold">{messages.auth.socialSignupConsentTitle}</h1>
+        <h1 className="text-display text-fg font-bold tracking-tight break-keep">
+          {messages.auth.socialSignupConsentTitle}
+        </h1>
         {/*
           **남은 일이 버튼 하나라는 것을 말한다.** 인가코드는 1회용이고 `state` 는 서버가
           조회와 동시에 지우므로(Redis GETDEL) 제공자를 한 번 더 거쳐야 한다 — 그 이유까지

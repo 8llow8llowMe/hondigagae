@@ -284,7 +284,7 @@ export function PlanManageMenu({
           setErrorMessage(null)
         }}
         onConfirm={handleConfirm}
-        title={messages.plan.deleteConfirmTitle.replace('{title}', plan.title)}
+        title={messages.plan.deleteConfirmTitle}
         description={messages.plan.deleteConfirmDescription}
         confirmLabel={messages.plan.deleteAction}
         cancelLabel={messages.plan.editCancel}

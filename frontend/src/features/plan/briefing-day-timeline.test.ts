@@ -69,13 +69,6 @@ describe('BriefingDayTimeline (#1415)', () => {
       messages.plan.briefingScheduleCounts.replace('{count}', '4').replace('{visited}', '1'),
     )
   })
-  it('번호는 동선 순번 — 좌표 있는 항목만 1, 2 … 이동 · 좌표 없음은 번호가 없다', () => {
-    const markup = render()
-    expect(markup.match(/data-route-order="\d+"/g)).toEqual([
-      'data-route-order="1"',
-      'data-route-order="2"',
-    ])
-  })
   it('좌표 없는 장소 수를 알린다 — 이동은 세지 않는다', () => {
     expect(render()).toContain(messages.map.routeOmitted.replace('{n}', '1'))
   })
@@ -113,19 +106,48 @@ describe('BriefingDayTimeline (#1415)', () => {
     )
     expect(markup).not.toContain(messages.plan.briefingScheduleBasisPlace.replace('{title}', ''))
   })
-  it('다녀온 행은 흐리고 다녀옴 배지가 붙는다', () => {
-    const markup = render()
-    expect(markup).toContain(messages.plan.briefingScheduleVisited)
-    expect(markup).toMatch(/data-visited="true"[^>]*class="[^"]*text-fg-muted/)
+  const visitOf = (canMark: boolean) => () => ({
+    pending: false,
+    error: null,
+    onToggle: () => undefined,
+    compact: true,
+    canMark,
+  })
+  /** `title` 이 든 `li` 하나만 잘라 온다 */
+  const rowOf = (markup: string, title: string) =>
+    markup.match(/<li\b.*?<\/li>/g)?.find((row) => row.includes(title)) ?? ''
+
+  it('다녀온 행은 흐리고, 색 말고도 눌린 다녀옴 버튼으로 말한다', () => {
+    const row = rowOf(render({ visitOf: visitOf(true) }), '식당')
+
+    expect(row).toMatch(/<h3 class="[^"]*text-fg-muted/)
+    expect(row).toContain(`aria-label="${messages.plan.visitedAction}"`)
+    expect(row).toContain('aria-pressed="true"')
+  })
+  it('표시할 수 없는 날(전날)에는 다녀온 행에만 버튼이 남는다', () => {
+    const markup = render({ visitOf: visitOf(false) })
+
+    expect(markup.match(/aria-pressed=/g)).toHaveLength(1)
+    expect(rowOf(markup, '식당')).toContain('aria-pressed="true"')
   })
   it('시각이 있으면 HH:mm, 없으면 빈 칸', () => {
     const markup = render()
     expect(markup).toContain('10:05')
     expect(markup).not.toContain('10:05:00')
   })
-  it('행은 링크가 아니다 — 링크는 길찾기 · 이 날 일정 보기 둘뿐', () => {
+  it('장소 행은 장소 상세로, 이동 행은 링크 없이 — 아래에 일정 보기 · 길찾기가 선다', () => {
     const markup = render()
-    expect(markup.match(/<a\b/g)).toHaveLength(2)
+    const hrefs = [...markup.matchAll(/<a\b[^>]*href="([^"]*)"/g)].map((match) => match[1])
+
+    expect(hrefs).toHaveLength(5)
+    expect(hrefs.slice(0, 3).map((href) => href?.split('?')[0])).toEqual([
+      '/places/P1',
+      '/places/P2',
+      '/places/P3',
+    ])
+    expect(hrefs[3]).toBe('/plans/plan-1#day1')
+    expect(hrefs[4]).toContain('map.kakao.com/link/to')
+    expect(rowOf(markup, '>이동<')).not.toContain('<a')
   })
   it('오늘 길찾기는 아직 안 간 첫 장소 — 다녀온 식당이 아니다', () => {
     const markup = render({

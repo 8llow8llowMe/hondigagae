@@ -29,17 +29,17 @@ prop 은 `ReactNode` 슬롯이 아니라 **자세 유니온**(`StateCharacterPos
 
 **새 값을 임의로 추가하지 않는다.** 추가는 `DESIGN.md` 갱신과 함께 한다.
 
-| 컴포넌트      | `variant`                                                                                                      | `size`               | 기본값                                     |
-| ------------- | -------------------------------------------------------------------------------------------------------------- | -------------------- | ------------------------------------------ |
-| `Button`      | `primary` \| `secondary` \| `ghost` \| `danger` \| `dangerOutline` \| `kakao` \| `inverse` \| `inverseOutline` | `sm` \| `md` \| `lg` | `primary` / `md`                           |
-| `Badge`       | `neutral` \| `brand` \| `accent` \| `danger`                                                                   | `sm` \| `md`         | `neutral` / `md`                           |
-| `MetricBadge` | `tone`: `critical` \| `high` \| `mid` \| `low` \| `unknown` · `axis`: `suitability` \| `congestion` (#652)     | `sm` \| `md`         | 톤 없음 (필수) / `md` · 축 없음            |
-| `MetricWord`  | `tone` 위와 동일                                                                                               | — (`emphasis` 고정)  | 없음 (필수)                                |
-| `MetricValue` | `tone` 위와 동일 (생략 = 중립)                                                                                 | `hero` \| `row`      | `row`                                      |
-| `Chip`        | `selected` \| `exclusive` (외형 variant 없음)                                                                  | —                    | 다중 축                                    |
-| `Input`       | — (에러는 `error` prop)                                                                                        | `md` \| `lg`         | `md`                                       |
-| `BackLink`    | `inline` \| `titleRow`                                                                                         | —                    | `inline`                                   |
-| `ViewToggle`  | — (반대쪽 보기로 가는 글자 버튼 하나, #1125)                                                                   | `sm` \| `md`         | `md` (지도 위 44 · 카드 제목 줄은 `sm` 36) |
+| 컴포넌트      | `variant`                                                                                                                   | `size`               | 기본값                                     |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------- | -------------------- | ------------------------------------------ |
+| `Button`      | `primary` \| `secondary` \| `outline` \| `ghost` \| `danger` \| `dangerOutline` \| `kakao` \| `inverse` \| `inverseOutline` | `sm` \| `md` \| `lg` | `primary` / `md`                           |
+| `Badge`       | `neutral` \| `brand` \| `accent` \| `danger`                                                                                | `sm` \| `md`         | `neutral` / `md`                           |
+| `MetricBadge` | `tone`: `critical` \| `high` \| `mid` \| `low` \| `unknown` · `axis`: `suitability` \| `congestion` (#652)                  | `sm` \| `md`         | 톤 없음 (필수) / `md` · 축 없음            |
+| `MetricWord`  | `tone` 위와 동일                                                                                                            | — (`emphasis` 고정)  | 없음 (필수)                                |
+| `MetricValue` | `tone` 위와 동일 (생략 = 중립)                                                                                              | `hero` \| `row`      | `row`                                      |
+| `Chip`        | `selected` \| `exclusive` (외형 variant 없음)                                                                               | —                    | 다중 축                                    |
+| `Input`       | — (에러는 `error` prop)                                                                                                     | `md` \| `lg`         | `md`                                       |
+| `BackLink`    | `inline` \| `titleRow`                                                                                                      | —                    | `inline`                                   |
+| `ViewToggle`  | — (반대쪽 보기로 가는 글자 버튼 하나, #1125)                                                                                | `sm` \| `md`         | `md` (지도 위 44 · 카드 제목 줄은 `sm` 36) |
 
 > **`Badge` 의 `warn` · `info` 톤은 3차 세트에서 폐기했다** (DESIGN.md §2-7).
 > 측정값은 경고가 아니므로 등급은 `MetricBadge` 로 가고, 파란 정보 톤은 팔레트에 없다.
@@ -55,8 +55,7 @@ prop 은 `ReactNode` 슬롯이 아니라 **자세 유니온**(`StateCharacterPos
 > 안 `h2` 인 곳에는 그 자리가 없다.
 
 > **`Button` 의 `dangerOutline` 은 저강조 파괴 액션이다** (DESIGN.md §2-6 표).
-> 화면에 그냥 놓여 있는 삭제 버튼이 이것이고, `danger`(채움)는 **확인 다이얼로그의 확정
-> 버튼**처럼 그 순간의 주 행동일 때만 쓴다. 더보기 메뉴 안의 삭제는 버튼이 아니라
+> 화면에 놓인 삭제 버튼과 확인창의 확정 버튼이 함께 쓴다. 더보기 메뉴 안의 삭제는 버튼이 아니라
 > `Menu` 의 `destructive` 항목이다.
 
 > **`Button` 의 `inverse` · `inverseOutline` 은 소개 페이지(`/about`) 그린 밴드 전용이다**
@@ -72,8 +71,8 @@ prop 은 `ReactNode` 슬롯이 아니라 **자세 유니온**(`StateCharacterPos
 
 ```tsx
 const VARIANT: Record<ButtonVariant, string> = {
-  primary: 'bg-brand-500 text-fg-inverse hover:bg-brand-600',
-  secondary: 'border border-border-strong text-fg hover:bg-band',
+  primary: 'bg-fg text-fg-inverse hover:opacity-90',
+  secondary: 'bg-band text-fg hover:bg-border',
   ghost: 'text-fg-muted hover:bg-band',
   danger: 'bg-danger-700 text-fg-inverse',
 }
@@ -81,7 +80,7 @@ const VARIANT: Record<ButtonVariant, string> = {
 const SIZE: Record<ButtonSize, string> = {
   sm: 'h-8 px-3 text-body-2', // 시각 32 — 실제 히트 영역은 `::before` 로 위아래 8px 씩 넓힌다 (#905 R3)
   md: 'h-11 px-4 text-body-1', // 폼 컨트롤 높이 44 — Input 과 같은 줄에 선다 (#883)
-  lg: 'h-12 px-5 text-body-1',
+  lg: 'h-13 px-5 text-body-1',
 }
 ```
 
@@ -94,13 +93,13 @@ const SIZE: Record<ButtonSize, string> = {
 
 | 종류                    | 자리                                                                 | 적을 근거                                                                                 |
 | ----------------------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| **폼 컨트롤 높이**      | `Button` `md` · `Input` · `Textarea`(`min-h`) · `DateField`          | **정렬**이다. 같은 줄에 서는 입력과 버튼이 서로 맞는 값이라 **한쪽만 내리면 어긋난다**    |
+| **폼 컨트롤 높이(52)**  | `Button` `lg` · `Input` · `Textarea`(`min-h`) · `DateField`          | **정렬**이다. 같은 줄에 서는 입력과 버튼이 서로 맞는 값이라 **한쪽만 내리면 어긋난다**    |
 | **그 자리에서 고른 값** | `Checkbox`·`RadioGroup` 행 · `Menu` 항목 · `Calendar` 칸 · `InfoTip` | 규칙이 아니라 선택이다. **줄이려면 375 에서 재고 줄인다** — 근거는 측정이지 문서가 아니다 |
 
 - **일괄로 내리지 않는다.** #883 이 실제로 측정한 것은 `/emergency` 시트의 칩 한 자리이고,
   거기서만 모바일 36 으로 내렸다(`Chip` 의 `size="sm"`). 나머지는 **그 화면에서 세로가
   모자란 것을 재고 나서** 내린다.
-- **내릴 때도 기본값을 바꾸지 않는다.** `Button` 은 이미 `sm`(32) · `md`(44) · `lg`(48) 을
+- **내릴 때도 기본값을 바꾸지 않는다.** `Button` 은 이미 `sm`(32) · `md`(44) · `lg`(52) 을
   갖고 있고 `Chip` 은 `size` 를 갖는다 — **호출부가 고르는 축**이 이미 있다. 기본값을 내리면
   한 커밋이 전 화면을 바꾸고 되돌릴 때도 전 화면이 함께 움직인다.
 - **시각 크기를 줄여도 누르는 자리는 줄이지 않는다** (#905 R3). `Button` `sm`(시각 32)은

@@ -97,8 +97,25 @@ describe('배타 묶음을 빠뜨리지 않는다 (#825)', () => {
     expect(groups.length).toBeGreaterThanOrEqual(5)
   })
 
+  /*
+    **칸을 `OptionTile` 에만 맡긴 묶음은 그 타일이 키 처리를 갖는다.** 파일이 `role="radio"` 를
+    스스로 그리지 않을 때만 인정하고, 타일 쪽은 아래에서 따로 본다.
+  */
+  const delegated = (source: string) =>
+    source.includes('<OptionTile') && !/role="radio"|<Chip\b[^>]*exclusive/.test(source)
+  const own = groups.filter(({ source }) => !delegated(source))
+
+  it('맡겨 둔 타일(`OptionTile`)이 키 핸들러와 roving tabindex 를 갖는다', () => {
+    const shell = readFileSync(`${root}/features/plan/page-shell.tsx`, 'utf8')
+    const tile = shell.slice(shell.indexOf('export function OptionTile'))
+
+    expect(tile).toContain('role="radio"')
+    expect(tile).toContain('tabIndex={radioTabIndex(selected)}')
+    expect(tile).toContain('onKeyDown={handleRadioGroupKeyDown}')
+  })
+
   it('radiogroup 을 그리는 파일은 전부 키 핸들러를 붙인다', () => {
-    const missing = groups
+    const missing = own
       .filter(({ source }) => !source.includes('handleRadioGroupKeyDown'))
       .map(({ path }) => path.slice(root.length))
 
@@ -106,7 +123,7 @@ describe('배타 묶음을 빠뜨리지 않는다 (#825)', () => {
   })
 
   it('radiogroup 을 그리는 파일은 전부 roving tabindex 를 쓴다', () => {
-    const missing = groups
+    const missing = own
       .filter(({ source }) => !source.includes('radioTabIndex'))
       .map(({ path }) => path.slice(root.length))
 

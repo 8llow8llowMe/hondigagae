@@ -12,7 +12,7 @@ const EMPTY: DetailsInput = {
 
 describe('detailsSummary — 접힌 줄이 무엇이 정해졌는지 말한다', () => {
   it('아무것도 안 정했으면 기본값을 그대로 읽어 준다', () => {
-    expect(detailsSummary(EMPTY)).toBe('제주 전체 · 예산 상관없음')
+    expect(detailsSummary(EMPTY)).toBe('제주 전체, 예산 상관없음')
   })
 
   it('좁힌 지역과 예산을 값으로 바꿔 넣는다', () => {
@@ -23,12 +23,12 @@ describe('detailsSummary — 접힌 줄이 무엇이 정해졌는지 말한다',
       budgetManwon: '30',
     })
 
-    expect(summary).toBe('서귀포시 · 30만원')
+    expect(summary).toBe('서귀포시, 30만원')
   })
 
   // #986 — 입력칸(`AmountInput`)과 같은 표기로 읽어 준다. 칸에는 1,500 인데 요약이 1500 이면 어긋난다
   it('예산은 입력칸과 같이 천 단위 쉼표로 쓴다', () => {
-    expect(detailsSummary({ ...EMPTY, budgetManwon: '1500' })).toBe('제주 전체 · 1,500만원')
+    expect(detailsSummary({ ...EMPTY, budgetManwon: '1500' })).toBe('제주 전체, 1,500만원')
   })
 
   it('켠 옵션만 뒤에 덧붙인다', () => {
@@ -38,12 +38,12 @@ describe('detailsSummary — 접힌 줄이 무엇이 정해졌는지 말한다',
       pinnedCount: 2,
     })
 
-    expect(summary).toBe('제주 전체 · 예산 상관없음 · 저장한 곳 우선 · 꼭 넣을 곳 2')
+    expect(summary).toBe('제주 전체, 예산 상관없음, 저장한 곳 우선, 꼭 넣을 곳 2')
   })
 
   it('고정 장소가 없으면 그 조각을 넣지 않는다', () => {
     expect(detailsSummary({ ...EMPTY, preferFavorites: true })).toBe(
-      '제주 전체 · 예산 상관없음 · 저장한 곳 우선',
+      '제주 전체, 예산 상관없음, 저장한 곳 우선',
     )
   })
 })

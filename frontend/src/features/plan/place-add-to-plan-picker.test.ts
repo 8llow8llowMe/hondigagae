@@ -8,6 +8,7 @@ import {
   PlaceAddToPlanPicker,
 } from '@/features/plan/place-add-to-plan-picker'
 import { messages } from '@/lib/messages'
+import { fillTemplate } from '@/lib/text/template'
 import type { PlanSummaryItem } from '@/types/plan'
 
 function plan(planId: string, title: string): PlanSummaryItem {
@@ -71,8 +72,11 @@ describe('일자 버튼 — 그날 항목 수로 몰림을 알린다', () => {
   it('날짜와 항목 수를 함께 쓴다', () => {
     const markup = render({ selectedPlanId: '1', days: DAYS })
 
-    expect(markup).toContain('09-12 · 3곳')
-    expect(markup).toContain('09-13 · 2곳')
+    const meta = (date: string, count: string) =>
+      fillTemplate(messages.plan.addToPlanDayMeta, { date, count })
+
+    expect(markup).toContain(meta('09-12', '3'))
+    expect(markup).toContain(meta('09-13', '2'))
   })
 
   it('기간을 못 읽으면 일차와 항목 수만 쓴다 — 날짜를 지어내지 않는다', () => {

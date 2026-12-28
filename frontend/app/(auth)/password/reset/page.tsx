@@ -1,6 +1,5 @@
 import type { Metadata } from 'next'
 
-import { AuthCardDog } from '@/features/auth/auth-card-dog'
 import { PasswordResetView } from '@/features/auth/password-reset-view'
 import { messages } from '@/lib/messages'
 
@@ -15,7 +14,6 @@ export const metadata: Metadata = { title: `${messages.auth.resetTitle} · 혼�
 export default function PasswordResetPage() {
   return (
     <>
-      <AuthCardDog />
       <PasswordResetView />
     </>
   )

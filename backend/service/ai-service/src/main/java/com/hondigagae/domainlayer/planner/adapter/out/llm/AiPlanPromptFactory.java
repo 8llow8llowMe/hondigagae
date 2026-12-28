@@ -8,6 +8,7 @@ import com.hondigagae.domainlayer.planner.application.model.PetCondition;
 import com.hondigagae.domainlayer.planner.application.model.PlaceCandidate;
 import com.hondigagae.domainlayer.planner.application.model.PlanOutline;
 import com.hondigagae.domainlayer.planner.application.model.RequestNoteConstraints;
+import com.hondigagae.domainlayer.planner.application.model.RequestedRegion;
 import com.hondigagae.domainlayer.planner.application.service.CandidateZonePolicy;
 import com.hondigagae.shared.travel.place.PetAllowanceType;
 import java.time.LocalDate;
@@ -16,6 +17,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
 /**
@@ -73,6 +75,8 @@ public class AiPlanPromptFactory {
            없으므로 언급하지 않습니다.
         6. 근거와 메모는 사용자에게 그대로 보이는 문장입니다. 대괄호([ ]) 같은 기호 표기를
            쓰지 말고, 일자는 "2일차", 여러 날은 "1~3일차" 처럼 자연스러운 문장으로 적습니다.
+           후보 번호는 place 와 lodging 에만 적습니다. 문장에는 번호 대신 장소 이름이나 "실내 카페"
+           같은 분류로 적습니다("41은 실내 카페예요" 처럼 쓰지 않습니다).
         7. 모든 항목에는 후보 번호가 있어야 합니다. 장소가 없는 항목(빈 식사 자리, 이동)은
            만들지 않습니다. 메모는 한 문장으로 짧게(25자 안팎) 씁니다.
         8. 사용자에게 보이는 문장은 "~해요" 체로 씁니다. "~한다", "~합니다", "~해라" 를 섞지
@@ -98,14 +102,18 @@ public class AiPlanPromptFactory {
         return SYSTEM_PROMPT;
     }
 
-    /** 준비물 생성용 시스템 프롬프트. 일정 생성과 같은 이유로 상수 고정(프롬프트 캐싱)이다. */
+    /**
+     * 준비물 생성용 시스템 프롬프트. 일정 생성과 같은 이유로 상수 고정(프롬프트 캐싱)이다. 여행마다 다른 계절 · 입도 · 섬은
+     * 사용자 프롬프트의 "여행 정보" 줄로 싣고, 여기에는 그것도 사실이라는 것(규칙 2 · 11)과 제주 · 섬 여행의 이동장은 서버 몫이라는
+     * 것(규칙 8)만 적는다 (#1435). 규칙 12 의 예시는 이동장이 아닌 품목으로 든다 — 이동장은 서버 몫일 수 있다.
+     */
     private static final String PACKING_SYSTEM_PROMPT = """
         당신은 반려견 동반 여행의 준비물을 챙겨 주는 전문가입니다.
 
         지켜야 할 규칙:
         1. 제공된 일정·날씨 전망·반려견 특성에서 근거를 찾을 수 있는 준비물을 우선합니다.
         2. 이유는 "이 여행의 사실 → 그래서 이 물건이 하는 일" 순서로 적습니다. 사실은 제공된 일정의 일차·장소,
-           날씨 전망 수치, 반려견 특성 중 하나입니다 - "1일차 강수확률 70%라 젖은 발을 닦아요" 처럼.
+           날씨 전망 수치, 반려견 특성, 여행 계절, 섬 도항·제주 입도 중 하나입니다 - "1일차 강수확률 70%라 젖은 발을 닦아요" 처럼.
            장소는 위 일정에 있는 이름만 씁니다.
            어느 사실도 가리키지 않는 이유("있으면 편해요")는 쓰지 않습니다.
         3. 제공되지 않은 정보(숙소 시설, 차량 유무 등)는 가정하지 않습니다.
@@ -116,15 +124,17 @@ public class AiPlanPromptFactory {
         7. 반려견의 생애 단계는 입력에 적힌 표현만 씁니다. 입력에 없는 "노령견", "노견",
            "어린 강아지" 같은 단정을 덧붙이지 않습니다.
         8. 배변봉투, 물그릇, 리드줄, 하네스, 사료와 간식은 서버가 넣습니다. 적지 않습니다.
-        9. 우비, 쿨매트, 옷 같은 날씨 대비 물건도 서버가 예보 수치로 정합니다. 적지 않습니다.
+           제주 여행이거나 배로 들어가는 섬이 있으면 이동장은 서버가 넣습니다. 적지 않습니다.
+        9. 우비, 쿨매트, 옷 같은 날씨 대비 물건도 서버가 예보 수치로(예보가 없으면 계절로) 정합니다. 적지 않습니다.
         10. 그 밖에 이 여행의 일정·반려견 특성에서 근거를 찾을 수 있는 물건만 적습니다. 실제로 파는
-            반려견 여행 용품(물티슈, 이동장, 담요, 진드기 기피제, 인식표 등)만 씁니다. 사람용 물건이나
+            반려견 여행 용품(물티슈, 담요, 멀미약, 진드기 기피제, 인식표 등)만 씁니다. 사람용 물건이나
             없는 물건("방충망 장갑", "반려견 우산")은 적지 않습니다.
         11. 이유의 날씨 문장은 전망 수치와 맞아야 합니다. 강수확률 60% 미만인 날 비를, 최고기온
             31℃(더위에 민감한 아이는 28℃) 미만인 날 더위를, 최저기온 5℃(추위에 민감한 아이는 10℃)
-            초과인 날 추위를 이유로 들지 않습니다. 물건과 이유가 서로 맞아야 합니다.
-        12. 사실과 물건이 실제 쓰임으로 이어져야 합니다. 그늘이 필요하다고 담요를, 물에 젖는다고 이동장을 적지
-            않습니다. 이을 사실이 없으면 그 물건을 적지 않습니다.
+            초과인 날 추위를 이유로 들지 않습니다. 예보가 없으면 계절을 근거로 들 수 있지만 여행 계절과
+            맞아야 합니다. 물건과 이유가 서로 맞아야 합니다.
+        12. 사실과 물건이 실제 쓰임으로 이어져야 합니다. 그늘이 필요하다고 담요를, 해변에 간다고 진드기 기피제를
+            적지 않습니다. 이을 사실이 없으면 그 물건을 적지 않습니다.
         """;
 
     /**
@@ -161,6 +171,7 @@ public class AiPlanPromptFactory {
         StringBuilder prompt = new StringBuilder();
         prompt.append("여행 정보\n");
         prompt.append("- 기간: ").append(query.startDate()).append(" ~ ").append(query.endDate()).append('\n');
+        appendTripContextLines(prompt, PackingTripContext.of(query));
 
         appendPetSection(prompt, query.safePetConditions(), PACKING_MULTI_PET_RULE);
         appendWeatherLines(prompt, query.safeWeatherOutlook(), parseDateOrNull(query.startDate()));
@@ -172,6 +183,21 @@ public class AiPlanPromptFactory {
 
         prompt.append("\n위 여행에 필요한 반려견 준비물 목록을 만들어 주세요.");
         return prompt.toString();
+    }
+
+    /**
+     * 준비물의 여행 맥락 줄 (#1435) — 계절, 제주 입도, 배로 들어가는 섬. 준비물 규칙이 사실로 인정하는 것과 같은 판정
+     * ({@link PackingTripContext})이라, 모델이 이 줄을 근거로 든 이유가 규칙에서 버려지지 않는다. 예보가 없는 여행은 계절이
+     * 모델이 기댈 유일한 날씨 사실이다. 입도 수단은 일정에 없어 정해지지 않았다고 적는다 — 모델이 "비행기로" 를 단정하지 않게.
+     */
+    private static void appendTripContextLines(StringBuilder prompt, PackingTripContext trip) {
+        trip.seasonLabel().ifPresent(season -> prompt.append("- 계절: ").append(season).append('\n'));
+        if (trip.jeju()) {
+            prompt.append("- 입도: 제주는 비행기나 배로 들어갑니다. 이동 수단은 정해지지 않았습니다.\n");
+        }
+        if (!trip.islands().isEmpty()) {
+            prompt.append("- 배로 들어가는 섬: ").append(trip.islandLabel(", ")).append('\n');
+        }
     }
 
     /**
@@ -195,9 +221,11 @@ public class AiPlanPromptFactory {
         if (query.requestNote() != null && !query.requestNote().isBlank()) {
             prompt.append("- 사용자 요청: ").append(query.requestNote()).append('\n');
             if (RequestNoteConstraints.from(query.requestNote()).asksAnything()) {
-                prompt.append("- 위 요청의 실내·카페는 후보의 실내 여부와 분류로만 맞출 것. ")
+                // "날마다" 를 함께 적는다 — 하루에만 넣고 나머지 날을 야외로 채운 초안이 나왔다 (#1423)
+                prompt.append("- 위 요청의 실내·카페는 후보의 실내 여부와 분류로만 맞추고, 날마다 맞는 후보를 하나 이상 넣을 것. ")
                     .append("숙소는 대신하지 말 것. 맞는 후보가 없으면 넣었다고 적지 말 것\n");
             }
+            appendRequestedRegion(prompt, query);
         }
         if (!query.safePinnedPlaceIds().isEmpty()) {
             prompt.append("- 필수 포함: 후보 목록에서 [필수 포함] 표시가 붙은 장소 ")
@@ -253,8 +281,8 @@ public class AiPlanPromptFactory {
             if (!PetAllowanceType.ALLOWED.getDisplayName().equals(candidate.petAllowanceName())) {
                 prompt.append(" | 동반: ").append(nullSafe(candidate.petAllowanceName()));
             }
-            if (candidate.allowedPetSizeName() != null && !candidate.allowedPetSizeName().isBlank()) {
-                prompt.append(" | 입장크기: ").append(candidate.allowedPetSizeName());
+            if (candidate.allowedPetSize() != null) {
+                prompt.append(" | 입장크기: ").append(candidate.allowedPetSize().getDisplayName());
             }
             if (candidate.maxPetWeightKg() != null) {
                 prompt.append(" | 체중제한: ").append(candidate.maxPetWeightKg()).append("kg");
@@ -304,6 +332,32 @@ public class AiPlanPromptFactory {
     private static final Pattern LOCALITY_SUFFIX = Pattern.compile("^[가-힣]+[읍면]$|^[가-힣]+[0-9]?동$");
 
     /**
+     * 요청 지역 줄 (#1423). 요청 문구에 지명 · 방향어가 있으면 그 권역 위주로 고르라고 따로 적는다 — 권역 이름은 후보 줄의
+     * {@code 권역:} 과 같은 {@link JejuZone#getDisplayName()} 이라 모델이 문자열로 맞춘다. 하루 재생성은 기존 일정이 앞뒤
+     * 동선을 정하므로 싣지 않는다(워커도 그 풀을 지역으로 좁히지 않는다).
+     */
+    private static void appendRequestedRegion(StringBuilder prompt, AiPlanGenerationQuery query) {
+        if (isRegenerate(query)) {
+            return;
+        }
+        RequestedRegion region = RequestedRegion.from(query.requestNote());
+        if (!region.asksAnything()) {
+            return;
+        }
+        String zones = region.zones().stream().map(JejuZone::getDisplayName).collect(Collectors.joining(" · "));
+        prompt.append("- 요청 지역: ").append(region.label())
+            .append(" — 장소와 숙소를 ").append(zones).append(" 권역 위주로 고르고, 모자라면 맞닿은 권역에서 고를 것\n");
+    }
+
+    /**
+     * 요청 지역이 섬의 일부로 좁히는가 — 그러면 권역 순서 제안을 싣지 않는다 (#1423). "애월이랑 남원" 처럼 맞닿은 권역까지가
+     * 섬 전체인 요청은 좁히지 않으므로(후보 풀도 그대로다) 한 바퀴 순서(#1257)를 그대로 둔다. 하루 재생성은 지역을 읽지 않는다.
+     */
+    private static boolean narrowsRegion(AiPlanGenerationQuery query) {
+        return !isRegenerate(query) && RequestedRegion.from(query.requestNote()).narrows();
+    }
+
+    /**
      * 일자별 권역 순서 제안 (#1257). 규칙 2의 "여러 날이면 섬을 한 방향으로 돈다" 만으로는 모델이 날짜 사이에 섬을
      * 가로질렀다(dev 7일 북부 → 남서부 50.4km, 남동부 → 남서부 56.9km). 서버가 {@link JejuZone#aroundTheIsland} 로
      * 순서를 먼저 정해 <b>제안</b>으로 싣는다 — 날씨 · 요청에 맞지 않으면 맞닿은 권역으로 바꿔도 된다.
@@ -315,11 +369,13 @@ public class AiPlanPromptFactory {
      *   <li><b>후보가 6권역을 다 덮지 않는다</b> — 시군구를 지정했거나 제주 밖이면 돌 섬이 없다. <b>방문 장소(숙박 ·
      *       음식점이 아닌 곳)가 없는 권역은 덮은 것으로 보지 않는다 (#1312)</b> — 그 권역의 날에 갈 곳이 없어 모델이 다른
      *       권역 장소로 채운다. 방문 조회가 실패해 숙박 · 음식점만 남은 권역도 같다</li>
+     *   <li><b>요청 지역이 섬의 일부로 좁힌다 (#1423)</b> — 섬을 한 바퀴 도는 고정 순서가 "성산 쪽 위주로" 같은 요청을
+     *       덮었다. 그때는 {@link #appendRequestedRegion} 의 요청 지역 줄이 대신한다</li>
      * </ul>
      */
     private void appendZoneOrder(StringBuilder prompt, AiPlanGenerationQuery query) {
         int days = resolveDayCount(query);
-        if (days < 2 || isRegenerate(query) || !query.safePinnedPlaceIds().isEmpty()) {
+        if (days < 2 || isRegenerate(query) || !query.safePinnedPlaceIds().isEmpty() || narrowsRegion(query)) {
             return;
         }
         Set<JejuZone> covered = EnumSet.noneOf(JejuZone.class);

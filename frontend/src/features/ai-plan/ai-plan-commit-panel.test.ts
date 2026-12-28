@@ -27,7 +27,9 @@ function render(overrides: Partial<AiPlanCommitPanelProps> = {}) {
     onExcludeDelisted: () => undefined,
     onResetExcluded: () => undefined,
     onDiscard: () => undefined,
-    againHref: '/ai-plans/new?from=job-1',
+    onAgain: () => undefined,
+    againPending: false,
+    changeHref: '/ai-plans/new?from=job-1',
     ...overrides,
   }
 
@@ -41,6 +43,25 @@ describe('AiPlanCommitPanel — 세 갈래 (아트보드 03 하단 바)', () => 
     expect(html).toContain(messages.aiPlan.commitSubmit)
     expect(html).toContain(messages.aiPlan.commitAgain)
     expect(html).toContain(messages.aiPlan.commitDiscard)
+  })
+
+  it('저장된 요청이 없으면 다시 만들기를 그리지 않는다 — 조건 바꾸기와 버리기는 남는다', () => {
+    const html = render({ onAgain: null })
+
+    expect(html).not.toContain(messages.aiPlan.commitAgain)
+    expect(html).toContain(messages.aiPlan.commitDiscard)
+    expect(html).toContain('href="/ai-plans/new?from=job-1"')
+    expect(html).toContain(messages.aiPlan.failedChange)
+  })
+
+  it('다시 만드는 중에는 그 버튼만 잠근다', () => {
+    const html = render({ againPending: true })
+
+    expect(html.match(/aria-busy="true"/g)).toHaveLength(1)
+  })
+
+  it('방문 전 운영 시간 · 동반 조건 확인을 한 번 말한다 (#1270)', () => {
+    expect(render().split(messages.aiPlan.previewVerifyNotice)).toHaveLength(2)
   })
 
   it('저장 시점을 다시 말한다 — 담기가 곧 초안 생성이다', () => {
@@ -170,11 +191,15 @@ describe('AiPlanCommittedPanel — 이미 담은 작업 (#1041)', () => {
     expect(html).not.toContain('<form')
   })
 
-  it('전체 다시 만들기는 남긴다 — 새 작업이다', () => {
+  it('새로 만드는 길은 남긴다 — 새 작업이다', () => {
     const html = renderCommitted()
 
-    expect(html).toContain(messages.aiPlan.commitAgain)
+    expect(html).toContain(messages.aiPlan.jobNotFoundAction)
     expect(html).toContain('href="/ai-plans/new?from=job-1"')
+  })
+
+  it('담은 초안에도 방문 전 확인을 말한다 (#1270)', () => {
+    expect(renderCommitted()).toContain(messages.aiPlan.previewVerifyNotice)
   })
 })
 

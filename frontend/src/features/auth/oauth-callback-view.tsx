@@ -90,9 +90,14 @@ export function OAuthCallbackStatus({
   if (exchange.status === 'invalid') {
     return (
       <EmptyState
+        character="sitLookup"
         title={messages.auth.oauthInvalidTitle}
         description={messages.auth.oauthInvalidDescription}
-        action={<ButtonLink href={LOGIN_PATH}>{messages.auth.oauthToLoginScreen}</ButtonLink>}
+        action={
+          <ButtonLink href={LOGIN_PATH} size="lg">
+            {messages.auth.oauthToLoginScreen}
+          </ButtonLink>
+        }
         headingLevel={1}
         flush
       />
@@ -176,9 +181,14 @@ export function OAuthCallbackStatus({
 
   return (
     <EmptyState
+      character="sitLookup"
       title={messages.auth.oauthFailedTitle}
       description={message}
-      action={<ButtonLink href={destination}>{label}</ButtonLink>}
+      action={
+        <ButtonLink href={destination} size="lg">
+          {label}
+        </ButtonLink>
+      }
       headingLevel={1}
       flush
     />

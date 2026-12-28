@@ -13,6 +13,7 @@ import { ChevronLeftIcon, ChevronRightIcon } from '@/components/icons'
 import { PhotoViewer, type ViewerImage } from '@/features/place/photo-viewer'
 import { imageSrc } from '@/lib/image/remote-host'
 import { messages } from '@/lib/messages'
+import { photoFitClass } from '@/lib/place/copyright'
 import { placeIllustration } from '@/lib/place/illustration'
 import { INSET_CLASS } from '@/lib/ui/inset'
 import { swipeTarget } from '@/lib/ui/scroll'
@@ -148,7 +149,7 @@ export function PhotoGallery({
 function IllustrationTile({ src, layout }: { src: string; layout: 'responsive' | 'carousel' }) {
   return (
     <>
-      <div className={cn('px-4', layout === 'responsive' && 'md:hidden')}>
+      <div className={cn('px-6', layout === 'responsive' && 'md:hidden')}>
         <div
           className="bg-band relative overflow-hidden rounded-md"
           style={{ height: 'var(--gallery-h-mobile)' }}
@@ -525,11 +526,11 @@ function MobileCarousel({
 
           커서는 **잡을 수 있다는 신호**다. 스크롤바는 `scrollbar-none` 으로 숨겼다.
 
-          **`scroll-px-4` 는 `px-4` 의 짝이다** (#1264). 없으면 `snap-start` 가 스크롤 영역 0 에 맞춰
+          **`scroll-px-6` 은 `px-6` 의 짝이다** (#1264). 없으면 `snap-start` 가 스크롤 영역 0 에 맞춰
           둘째 장부터 사진이 패널 왼쪽 끝에 붙는다 — 여백은 첫 장에만 있었다. `goTo` 는 이미
           `scrollPaddingLeft` 를 빼서 잰다.
         */
-        className={`flex touch-pan-x snap-x snap-mandatory scroll-px-4 scrollbar-none gap-2 overflow-x-auto px-4 ${
+        className={`flex touch-pan-x snap-x snap-mandatory scroll-px-6 scrollbar-none gap-2 overflow-x-auto px-6 ${
           grabbing ? 'cursor-grabbing' : 'cursor-grab'
         }`}
       >
@@ -557,7 +558,8 @@ function MobileCarousel({
                     따로 받아지지 않는다.
                   */
                   preload={position === 0}
-                  className="object-cover"
+                  // 아래에 얹히는 출처 · 장수가 변경 금지 사진을 덮지 않게 비운다
+                  className={photoFitClass(image.cpyrhtDivCd, 'pb-10')}
                   // 끌 때 브라우저 기본 이미지 드래그(고스트)가 스크롤을 가로챈다
                   draggable={false}
                 />
@@ -676,7 +678,14 @@ function DesktopStrip({
       >
         <div className="bg-band relative overflow-hidden rounded-md">
           <GalleryTileButton position={0} onOpen={onOpen}>
-            <Image src={lead.src} alt={title} fill sizes="590px" preload className="object-cover" />
+            <Image
+              src={lead.src}
+              alt={title}
+              fill
+              sizes="590px"
+              preload
+              className={photoFitClass(lead.cpyrhtDivCd)}
+            />
           </GalleryTileButton>
         </div>
 
@@ -689,7 +698,7 @@ function DesktopStrip({
                 alt={rest[0].imgName ?? ''}
                 fill
                 sizes="590px"
-                className="object-cover"
+                className={photoFitClass(rest[0].cpyrhtDivCd)}
               />
             </GalleryTileButton>
           </div>
@@ -727,7 +736,7 @@ function DesktopStrip({
                       alt={image.imgName ?? ''}
                       fill
                       sizes="362px"
-                      className="object-cover"
+                      className={photoFitClass(image.cpyrhtDivCd)}
                     />
                     {showsOverflow && (
                       <span

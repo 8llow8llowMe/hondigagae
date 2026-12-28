@@ -11,7 +11,7 @@ import { expect, type Page, test } from '@playwright/test'
  * `docs/architecture-guide.md` §7). 화면을 보는 테스트는 이 회귀를 원리적으로 못 잡는다.
  *
  * 실제로 못 잡았다: `/pets` 에 `loading.tsx` 가 있어 자식인 `[petId]` 까지 감쌌고,
- * `/pets/{없는 id}` 가 `존재하지 않는 반려견이에요` 를 그리면서 200 으로 나갔다.
+ * `/pets/{없는 id}` 가 `찾을 수 없는 반려견이에요` 를 그리면서 200 으로 나갔다.
  *
  * ### 문구가 아니라 코드만 본다
  *
@@ -47,7 +47,7 @@ test.describe('없는 리소스의 상태 코드 (#563)', () => {
     expect(await statusOf(page, '/pets/999999')).toBe(404)
     // `h1` 이 `sr-only` 로 같은 문장을 쓴다 (#980) — 보이는 쪽인 상태 제목만 잡는다
     await expect(
-      page.getByRole('heading', { name: '존재하지 않는 반려견이에요', level: 2 }),
+      page.getByRole('heading', { name: '찾을 수 없는 반려견이에요', level: 2 }),
     ).toBeVisible()
   })
 

@@ -5,8 +5,8 @@ import { describe, expect, it } from 'vitest'
 
 /**
  * `PlaceMapFilterBar` 는 라우터 · React Query 훅 · 시트를 쓰는 클라이언트 컴포넌트라 node 환경에서 렌더할 수 없다.
- * **배치 · 켜는 조건은 소스에서 읽히므로** 여기서 잠근다 (장소-반려견칩-세부명세 D7-4 · 장소-지도필터-한줄-세부명세 D7-4).
- * `필터` 버튼 · 시트 본문의 모양은 `place-map-filter-sheet.test.ts`, 반려견 칩 자체는 `pet-switcher*.test.ts` 가 렌더로 잰다.
+ * **배치 · 켜는 조건은 소스에서 읽히므로** 여기서 잠근다 (장소-지도필터-한줄-세부명세 D7-4).
+ * `필터` 버튼 · 시트 본문의 모양은 `place-map-filter-sheet.test.ts`가 렌더로 잰다.
  */
 const source = readFileSync(
   fileURLToPath(new URL('./place-map-filter-bar.tsx', import.meta.url)),
@@ -14,24 +14,9 @@ const source = readFileSync(
 )
 const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
 
-describe('PlaceMapFilterBar — 반려견 칩 (#1301)', () => {
-  it('petSwitch 는 기본 끔이다 — 켜는 쪽은 PlaceMapView(아일랜드)뿐이다', () => {
-    expect(code).toContain('petSwitch = false,')
-  })
-
-  it('미로그인이면 칩이 없다 — authed 와 함께 켠다', () => {
-    expect(code).toContain('const showPetSwitch = petSwitch && authed')
-    expect(code).toContain('{showPetSwitch && <PetSwitcherSlot variant="chip" />}')
-  })
-
-  it('칩은 스크롤러(.scroll-rail) 앞이고 그 밖이다 — 스크롤러 안이면 메뉴가 잘린다', () => {
-    const chip = code.indexOf('<PetSwitcherSlot variant="chip" />')
-    const rail = code.indexOf('"scroll-rail ')
-    const scroller = code.indexOf('overflow-x-auto')
-
-    expect(chip).toBeGreaterThan(-1)
-    expect(rail).toBeGreaterThan(chip)
-    expect(scroller).toBeGreaterThan(rail)
+describe('PlaceMapFilterBar — 배치', () => {
+  it('조건 줄에 반려견 칩을 두지 않는다', () => {
+    expect(code).not.toContain('PetSwitcherSlot')
   })
 
   it('스크롤러가 고정 칸 뒤 남은 폭을 갖는다', () => {
@@ -40,10 +25,9 @@ describe('PlaceMapFilterBar — 반려견 칩 (#1301)', () => {
 })
 
 describe('PlaceMapFilterBar — 한 줄 + 필터 시트 (#1314)', () => {
-  it('순서: 필터 버튼 → 반려견 칩 → 스크롤러(동반 → 유형 → 초기화)', () => {
+  it('순서: 필터 버튼 → 스크롤러(동반 → 유형 → 초기화)', () => {
     const order = [
       '<PlaceMapFilterButton',
-      '<PetSwitcherSlot',
       '"scroll-rail ',
       'overflow-x-auto',
       'messages.place.filterAllowedOnlyShort',
@@ -65,7 +49,7 @@ describe('PlaceMapFilterBar — 한 줄 + 필터 시트 (#1314)', () => {
     const divider = code.indexOf('<span aria-hidden className="bg-border h-5 w-px shrink-0" />')
 
     expect(divider).toBeGreaterThan(button)
-    expect(divider).toBeLessThan(code.indexOf('<PetSwitcherSlot'))
+    expect(divider).toBeLessThan(code.indexOf('"scroll-rail '))
   })
 
   it('시트는 하나다 — 지역 · 더보기 시트가 따로 없다', () => {

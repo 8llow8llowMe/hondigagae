@@ -24,6 +24,7 @@ public record RecommendedPlaceInfo(
     Double lng,
     String firstImage,
     String firstImage2,
+    String cpyrhtDivCd,
     PetAllowanceType petAllowanceType,
     Integer maxPetWeightKg,
     Boolean indoor,

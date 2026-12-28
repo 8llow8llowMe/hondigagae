@@ -1,6 +1,5 @@
 import { notFound } from 'next/navigation'
 
-import { Canvas, SurfaceStack } from '@/components/surface'
 import { PlanEmergencyView } from '@/features/plan/plan-emergency-view'
 import { planKeys } from '@/features/plan/queries'
 import { ApiError } from '@/lib/api/error'
@@ -66,11 +65,5 @@ export default async function PlanEmergencyPage({ params }: { params: Params }) 
     **머리(돌아가기 · `h1` · 반경 안내)는 뷰가 그린다** — 반경이 응답에서 오는데 머리와 한
     덩어리여야 하기 때문이다 (`plan-emergency-view.tsx` 머리주석).
   */
-  return (
-    <Canvas as="main" id="main-content">
-      <SurfaceStack className="mx-auto w-full max-w-2xl">
-        <PlanEmergencyView planId={planId} />
-      </SurfaceStack>
-    </Canvas>
-  )
+  return <PlanEmergencyView planId={planId} />
 }

@@ -1,9 +1,17 @@
 import { messages } from '@/lib/messages'
+import { isCafeLikePlace } from '@/lib/place/cafe'
 import { insertedStartTime } from '@/lib/plan/default-start-time'
 import { isPlaceTarget } from '@/lib/plan/detail'
 import { formatStartTime } from '@/lib/plan/start-time'
+import { hasBackwardTime, realignedStartTimes } from '@/lib/plan/time-order'
 import { withObjectParticle } from '@/lib/text/korean'
-import type { PlanDayItemsReplacePayload, PlanItemDetail, PlanItemPayload } from '@/types/plan'
+import { fillTemplate } from '@/lib/text/template'
+import type {
+  PlanDayItemsReplacePayload,
+  PlanItemDetail,
+  PlanItemPayload,
+  PlanItemTypeCode,
+} from '@/types/plan'
 
 /**
  * 일자 편집모드의 순수 로직 — 이동 · 삭제 표시 · 요청 본문 조립.
@@ -101,13 +109,70 @@ export function survivingItems(items: PlanDayEditItem[]): PlanItemDetail[] {
 export function planDayItemsPayload(
   items: PlanDayEditItem[],
   day: number,
+  options: { realignStartTimes?: boolean } = {},
 ): PlanDayItemsReplacePayload {
+  const surviving = survivingItems(items)
+  /*
+    **시각을 다시 맞추는 것은 사용자가 고른 때만이다** (#1424). 저장 전에 역행을 보면 화면이
+    "시각도 순서에 맞게 다시 맞출까요?" 를 묻고(`editStartTimesRegress`), 그렇다고 답했을 때만
+    있던 시각을 순서대로 다시 나눠 싣는다(`realignedStartTimes`). 기본은 여전히 원문 그대로다.
+  */
+  const times =
+    options.realignStartTimes === true
+      ? realignedStartTimes(surviving.map((item) => item.startTime))
+      : null
+
   return {
-    items: survivingItems(items).map((item, index) => toPayloadItem(item, day, index)),
+    items: surviving.map((item, index) =>
+      toPayloadItem(
+        times === null ? item : { ...item, startTime: times[index] ?? null },
+        day,
+        index,
+      ),
+    ),
   }
 }
 
-function toPayloadItem(item: PlanItemDetail, day: number, sequence: number): PlanItemPayload {
+/**
+ * 저장 전에 "시각도 순서에 맞게 다시 맞출까요?" 를 **물어야 하는가** (#1424 · #1477). 순서 편집은 시각을
+ * 고치지 않고 원문을 되싣으므로(#1028 · G0) 순서를 바꾸면 `10:00 → 15:00 → 12:30` 이 그대로 확정됐다.
+ *
+ * 둘 다일 때만 참이다:
+ * - 저장하면 남을 항목의 시각이 **역행한다** — 겹침만으로는 묻지 않는다 (`hasBackwardTime`)
+ * - **이 편집이 시각 있는 항목끼리의 순서를 바꿨다.** 시각 없는 항목만 옮겼거나 지운 것뿐이면 시각들의
+ *   순서는 원본 그대로라, 남은 역행은 편집 전부터 있던 것이다 — 상세의 D25-4 칩이 이미 말한다.
+ *   동선 다시 정렬(D31)이 이 갈래다: 시각 있는 항목을 제자리에 두므로 역행을 새로 만들지 않는다.
+ *   묻고 `다시 맞추기` 를 고르면 화면이 사용자의 시각을 다른 항목에 옮겨 붙인다(D31-1 이 기각한 것)
+ */
+export function editStartTimesRegress(
+  items: PlanDayEditItem[],
+  original: readonly PlanItemDetail[],
+): boolean {
+  const surviving = survivingItems(items)
+  if (!hasBackwardTime(surviving.map((item) => item.startTime))) return false
+
+  const kept = new Set(surviving.map((item) => item.planItemId))
+  const before = timedItemIds(original).filter((planItemId) => kept.has(planItemId))
+  const after = timedItemIds(surviving)
+  return after.some((planItemId, index) => planItemId !== before[index])
+}
+
+/** 시각 있는 항목(`formatStartTime` 이 값을 내는 것)의 `planItemId` 를 순서대로 */
+function timedItemIds(items: readonly PlanItemDetail[]): string[] {
+  return items
+    .filter((item) => formatStartTime(item.startTime) !== null)
+    .map((item) => item.planItemId)
+}
+
+/**
+ * 항목 하나를 일괄 교체 본문의 한 줄로 되싣는다. 메모 고치기(`item-memo-edit.ts`, #1460)도 이것을
+ * 쓴다 — 되싣는 규칙(E1)이 두 벌이 되면 한쪽만 고쳐졌을 때 다른 쪽 저장이 필드를 잃는다.
+ */
+export function toPayloadItem(
+  item: PlanItemDetail,
+  day: number,
+  sequence: number,
+): PlanItemPayload {
   return {
     day,
     sequence,
@@ -185,11 +250,15 @@ export function itemInsertIndex(items: PlanItemDetail[]): number {
  * 담기가 새 항목에 채울 시각 (서버 형식 `HH:mm:ss`). 못 채우면 `undefined`.
  *
  * **비우면 그 항목의 산책 위험도가 `NO_START_TIME` 으로 꺼진다** (#1383 · 일정상세-세부명세
- * D24). 끼울 자리(`itemInsertIndex`) **앞** 항목들의 시각만 본다. 담기 토스트가 같은 값을
- * 말하도록 본문 조립과 따로 꺼내 둔다.
+ * D24). 끼울 자리(`itemInsertIndex`) **앞 · 뒤** 항목들의 시각을 본다 — 뒤는 대개 끝에 붙은
+ * 숙박이고, 그 시각보다 늦게 넣으면 숙소와 겹친다 (#1424). 담기 토스트가 같은 값을 말하도록 본문
+ * 조립과 따로 꺼내 둔다. **못 채우면 토스트가 "시각을 정해 주세요" 를 말한다** (`addPlaceToastMessage`).
  */
 export function insertedItemStartTime(items: PlanItemDetail[]): string | undefined {
-  return insertedStartTime(items.slice(0, itemInsertIndex(items)).map((item) => item.startTime))
+  const at = itemInsertIndex(items)
+  const times = items.map((item) => item.startTime)
+
+  return insertedStartTime(times.slice(0, at), times.slice(at))
 }
 
 /**
@@ -205,10 +274,11 @@ export function addPlaceToastMessage(
   const time = formatStartTime(startTime ?? null)
   const template = time === null ? messages.plan.addPlaceToast : messages.plan.addPlaceTimedToast
 
-  return template
-    .replace('{title}', withObjectParticle(title))
-    .replace('{day}', String(day))
-    .replace('{time}', time ?? '')
+  return fillTemplate(template, {
+    title: withObjectParticle(title),
+    day: String(day),
+    time: time ?? '',
+  })
 }
 
 /** 기존 항목을 되싣고 `itemInsertIndex` 자리에 하나를 끼운 본문. `sequence` 는 0부터 다시 매긴다 */
@@ -232,6 +302,43 @@ function insertItemPayload(
   }
 }
 
+/** 장소 담기가 싣는 항목 유형 — 담기 경로는 이 둘만 만든다. 숙박(`LODGING`)은 담기 밖이다 */
+export type AddedPlaceItemType = Extract<PlanItemTypeCode, 'PLACE' | 'MEAL'>
+
+/** 담을 장소 하나. `itemType` 은 `placeItemTypeOf` 로 판정한 값이다 */
+export type AddedPlace = { placeId: string; title: string; itemType: AddedPlaceItemType }
+
+/**
+ * 담을 장소의 일정 항목 유형 (#1447 · 일정상세-세부명세 D26-5).
+ *
+ * **음식점(`contentType.code === 'RESTAURANT'`)이면 `MEAL`, 아니면 `PLACE`.** 담는 순간에 갈라
+ * 저장해 두면 확정 전 점검(`confirm-check.ts`)의 식사 판정이 음식점을 담은 날을 "식사 없음" 으로
+ * 잘못 묻지 않는다. 이미 `PLACE` 로 저장된 음식점은 점검이 상세의 장소 요약(`PlanItemPlace`)으로
+ * 이 함수를 다시 불러 센다 (#1516).
+ *
+ * **`contentType` 이 null 이면 `PLACE` 다** (#1516). 실내 대안 · 일정 항목 장소 요약의 유형은
+ * nullable 이다 — 옛 추천 캐시 · 옛 tour · 원천에 유형이 없는 장소. 이름으로 짐작하지 않는다.
+ *
+ * **카페는 `PLACE` 다.** 원천상 `RESTAURANT` 이지만 끼니가 아니다 — 카페만 담은 날은 식사를 물어야
+ * 맞다. 판정은 `isCafeLikePlace` 다(#1472) — 원천 분류 `카페` 에 더해 장소명으로도 가린다. 원천
+ * 분류만 보면 관광정보 API 카페(분류가 비어 있다)를 전부 식사로 담았다. 목록 · 지도 핀의 카페
+ * 표시(`isCafePlace`)와 판정이 다른 이유는 `cafe.ts` 주석.
+ *
+ * `MEAL` 의 저장 계약은 `PLACE` 와 같다 — `targetId` 는 `place.id` 이고 서버가 같은 검증을 한다
+ * (`PlanItemRequest.targetId` · `verifyPlaceTargets`).
+ */
+export function placeItemTypeOf(place: {
+  contentType: { code: string } | null
+  sourceCategory: string | null
+  title: string
+}): AddedPlaceItemType {
+  const { contentType } = place
+  if (contentType === null) return 'PLACE'
+  return contentType.code === 'RESTAURANT' && !isCafeLikePlace({ ...place, contentType })
+    ? 'MEAL'
+    : 'PLACE'
+}
+
 /**
  * 그 일자에 장소 하나를 담은 일괄 교체 본문 — **끝에 붙은 숙박 앞, 없으면 맨 끝** (#1175).
  *
@@ -239,7 +346,9 @@ function insertItemPayload(
  * 전부 되싣고 하나를 더한 목록을 보낸다 — 되싣지 않으면 그 일자가 새 항목 하나만
  * 남기고 비워진다 (E1).
  *
- * `itemType` 은 **`PLACE` 고정**이다. 식사·숙박 구분은 이 이슈 밖이다. **`WALK` 담기는
+ * `itemType` 은 **호출부가 `placeItemTypeOf` 로 판정해 넘긴다** (#1447) — 음식점은 `MEAL`, 나머지는
+ * `PLACE` 다. 예전(#1175)에는 `PLACE` 고정이라 음식점을 담은 날도 확정 전 점검이 "식사 없음" 을 냈다
+ * (일정상세 D26-5). **`WALK` 담기는
  * 이 함수를 쓰지 않는다** — [#382](https://github.com/8llow8llowMe/hondigagae/issues/382)로
  * `walk_course` 조회 API 가 생겨 더 이상 막힌 것이 아니고, `appendWalkCourseItemPayload`
  * (아래)가 자매 함수로 따로 있다 — 중복 판정(`placeIdsOf` vs `walkCourseIdsOf`)과 `title`
@@ -251,10 +360,10 @@ function insertItemPayload(
 export function appendPlaceItemPayload(
   items: PlanItemDetail[],
   day: number,
-  place: { placeId: string; title: string },
+  place: AddedPlace,
 ): PlanDayItemsReplacePayload {
   return insertItemPayload(items, day, {
-    itemType: 'PLACE',
+    itemType: place.itemType,
     // 문자열 그대로다 — Snowflake 라 Number() 를 거치면 정밀도를 잃는다 (E1 규칙 1)
     targetId: place.placeId,
     title: place.title.slice(0, ITEM_TITLE_MAX),

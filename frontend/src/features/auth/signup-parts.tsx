@@ -2,7 +2,6 @@ import Link from 'next/link'
 
 import { Button } from '@/components/button'
 import { messages } from '@/lib/messages'
-import { cn } from '@/lib/utils/cn'
 
 /**
  * 회원가입 화면의 **단계와 무관한 조각** — 이슈 #1083.
@@ -28,7 +27,6 @@ export type SignupStep = 1 | 2 | 3
 export const SIGNUP_STEP_STATUS_ID = 'signup-step-status'
 
 /* 진행 바 채움 — 임의 값(`w-[33%]`) 대신 스케일의 분수 클래스 (component-guide.md §11 `Record`) */
-const PROGRESS_WIDTH: Record<SignupStep, string> = { 1: 'w-1/3', 2: 'w-2/3', 3: 'w-full' }
 
 export type SignupStepHeadingProps = {
   step: SignupStep
@@ -49,17 +47,14 @@ export type SignupStepHeadingProps = {
  */
 export function SignupStepHeading({ step, heading, description }: SignupStepHeadingProps) {
   return (
-    <div className="flex flex-col gap-6">
-      <div aria-hidden="true" className="bg-band h-1 overflow-hidden rounded-full">
-        <div className={cn('bg-brand-500 h-full rounded-full', PROGRESS_WIDTH[step])} />
-      </div>
-      <div className="flex flex-col gap-1">
-        <h1 className="text-title-1 text-fg font-bold">{heading}</h1>
-        <p id={SIGNUP_STEP_STATUS_ID} className="sr-only">
-          {messages.auth.stepOf(step, SIGNUP_STEP_COUNT)}
-        </p>
-        {description !== undefined && <p className="text-body-2 text-fg-muted">{description}</p>}
-      </div>
+    <div className="flex flex-col gap-1">
+      <p id={SIGNUP_STEP_STATUS_ID} className="text-body-2 text-fg-muted">
+        {messages.auth.stepOf(step, SIGNUP_STEP_COUNT)}
+      </p>
+      <h1 className="text-display text-fg font-bold tracking-tight break-keep">{heading}</h1>
+      {description !== undefined && (
+        <p className="text-body-1 text-fg-muted font-normal">{description}</p>
+      )}
     </div>
   )
 }
@@ -103,13 +98,13 @@ export type SignupLoginPromptProps = {
  */
 export function SignupLoginPrompt({ returnTo }: SignupLoginPromptProps) {
   return (
-    <p className="text-body-2 text-fg-muted flex flex-wrap items-center justify-center gap-1">
+    <p className="text-body-2 text-fg-muted flex flex-wrap items-center gap-1">
       <span>{messages.auth.haveAccountPrompt}</span>
       <Link
         href={`/login?${new URLSearchParams({ returnTo }).toString()}`}
         // 높이 44 — 규칙이 아니라 이 자리에서 고른 값이다 (#883 이 §7 하한을 지도 타깃으로
         // 좁혔다). 글자 한 줄 높이 링크는 손가락으로 겨누기 어렵고, 동의 블록의 "전문 보기" 와 같다
-        className="text-brand-600 inline-flex min-h-11 items-center px-1 font-medium underline"
+        className="text-fg inline-flex min-h-11 items-center px-1 font-medium underline"
       >
         {messages.auth.haveAccountLink}
       </Link>

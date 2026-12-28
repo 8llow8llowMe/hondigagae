@@ -3,10 +3,9 @@
 import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 
-import { useQueryClient } from '@tanstack/react-query'
-
 import { Menu, MenuAnchor, type MenuItem } from '@/components/menu'
 import { ProfileAvatar } from '@/features/member/profile-avatar'
+import { useClearCacheOnLeave } from '@/features/member/use-clear-cache-on-leave'
 import { useHeaderMyInfo } from '@/features/member/use-my-info'
 import { ACCOUNT_MENU_ITEMS } from '@/features/nav/menu-items'
 import { logout } from '@/lib/api/auth'
@@ -21,24 +20,15 @@ import { messages } from '@/lib/messages'
  *
  * **반려견 전환은 여기가 아니다.** 판정 기준을 바꾸는 동작은 홈의 `ProfileCard` 가 맡는다.
  *
- * 아바타 36 원형 `--band`. 팝오버는 radius 12 + `--shadow-md` — 떠 있는 것의 예외다.
+ * 트리거는 `내 정보` 글자이고, 올린 사진이 있으면 앞에 붙는다. 팝오버는 radius 12 + `--shadow-md` — 떠 있는 것의 예외다.
  *
  * 오버레이 배선(focus trap · Esc · 바깥 클릭 · 포커스 복귀)은 **`Menu` 가 소유한다.**
  * 예전에는 여기서 `useOverlay` 부터 패널 마크업까지 다시 만들고 있었다 — `MenuItem` 이
  * `href` 를 받지 못해서였고, 그것을 컴포넌트 쪽에서 고쳤다 (이슈 #70).
  */
-export function AccountMenu({
-  variant = 'header',
-}: {
-  /**
-   * `island` — 지도 아일랜드 알약의 **프로필 원**(#1300 D1-2). 트리거가 40 원(알약 48 · 여백 4 와 동심원)이고
-   * `내 정보` 글자가 없다. 접근 이름(`내 정보 메뉴 열기`) · `aria-haspopup` · `aria-expanded` · 메뉴 항목 ·
-   * 로그아웃 흐름은 띠 헤더와 같다 — 메뉴 동작을 두 벌로 두지 않는다.
-   */
-  variant?: 'header' | 'island'
-} = {}) {
+export function AccountMenu() {
   const router = useRouter()
-  const queryClient = useQueryClient()
+  const clearCacheOnLeave = useClearCacheOnLeave()
   const [open, setOpen] = useState(false)
   const [loggingOut, setLoggingOut] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -50,9 +40,10 @@ export function AccountMenu({
 
     **`useMyInfo` 가 아니라 헤더 전용 사본이다** — 레이아웃이 페이지의 key 를 먼저 만들면
     `/mypage` 서버 프리페치가 무력해져 하이드레이션이 깨진다 (`memberKeys.header` 주석).
-    첫 렌더 · 조회 전 · 실패 · 사진 없음은 모두 사람 아이콘이다.
+    첫 렌더 · 조회 전 · 실패 · 사진 없음은 모두 글자만이다.
   */
   const { data: member } = useHeaderMyInfo()
+  const photoUrl = member?.profileImageUrl ?? null
 
   /**
    * **`/logout` 라우트가 아니다.** 링크로 두었더니 그런 화면이 없어 404 가 떴다 —
@@ -63,7 +54,8 @@ export function AccountMenu({
    * 안내할 이유가 없다. 홈은 미로그인에도 성립하는 화면이라 그대로 보낼 수 있다.
    *
    * `queryClient.clear()` 가 필수다. 남겨 두면 다음 로그인 계정이 **이전 사용자의 캐시**를
-   * 잠시 본다 — 개인정보 유출이다.
+   * 잠시 본다 — 개인정보 유출이다. **이 메뉴가 내려갈 때 비운다** (#1421 · `useClearCacheOnLeave`) —
+   * 바로 비우면 아래 `setLoggingOut(false)` 리렌더에서 `useHeaderMyInfo` 가 세션 없이 다시 불러 401 이 났다.
    *
    * `replace` 를 쓴다. 뒤로가기로 방금 떠난 보호 화면에 되돌아가지 않게 한다.
    * `refresh` 는 서버 컴포넌트가 들고 있는 세션 상태(전역 nav 등)까지 다시 그린다.
@@ -86,7 +78,8 @@ export function AccountMenu({
     } finally {
       // 서버 호출이 실패해도 화면을 로그인 상태로 남겨 두지 않는다. 사용자는 이미
       // 나가겠다고 말했고, 세션 쿠키는 BFF 가 응답과 무관하게 만료시킨다.
-      queryClient.clear()
+      // 캐시는 이 메뉴가 내려갈 때 비운다 — `refresh` 뒤 비로그인 헤더로 바뀌며 내려간다 (#1421)
+      clearCacheOnLeave()
       router.replace('/')
       router.refresh()
       setLoggingOut(false)
@@ -113,25 +106,10 @@ export function AccountMenu({
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((prev) => !prev)}
-        /*
-          **lg 이상에서는 `내 정보` 글자를 붙인다** (#913). 원형 아이콘만으로는 계정 메뉴라는
-          것이 옆 응급 아이콘과 같은 무게로 읽혔다. 폭만 늘리고(`lg:w-auto`) 높이 44 는
-          그대로다. 원형 안은 프로필 사진(32)이고, 없으면 사람 아이콘이다 — 이니셜을 쓰지
-          않는 이유는 `ProfileAvatar` 주석(반려견 아바타와 헷갈린다).
-          `lg:pl-1.5` 는 32 원형을 44 알약 안 세로 가운데와 같은 6px 로 띄운다 — 아이콘만
-          있을 때도 20 아이콘이 32 원형 가운데라 글자까지의 거리가 예전 `pl-3` 과 같다.
-          `aria-label`(`내 정보 메뉴 열기`)이 보이는 글자를 포함한다(WCAG 2.5.3).
-        */
-        className={
-          variant === 'island'
-            ? 'bg-band text-fg-muted focus-visible:ring-brand-500 flex size-10 shrink-0 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:outline-none'
-            : 'bg-band text-fg-muted focus-visible:ring-brand-500 flex size-11 items-center justify-center gap-2 rounded-full focus-visible:ring-2 focus-visible:outline-none lg:w-auto lg:pr-4 lg:pl-1.5'
-        }
+        // 글자 버튼이다 — 옆의 병원 · 약국, 로그인과 같은 모양으로 한 줄에 선다 (4차)
+        className="text-body-2 text-fg hover:bg-band focus-visible:ring-brand-500 inline-flex h-11 items-center justify-center gap-2 rounded-md px-3 font-semibold focus-visible:ring-2 focus-visible:outline-none"
       >
-        <ProfileAvatar url={member?.profileImageUrl ?? null} size="sm" />
-        {variant === 'header' && (
-          <span className="text-body-2 text-fg hidden font-semibold lg:inline">내 정보</span>
-        )}
+        {photoUrl !== null && <ProfileAvatar url={photoUrl} size="sm" />}내 정보
       </button>
 
       <Menu

@@ -57,9 +57,16 @@ describe('EmergencyMapPanel', () => {
     expect(li).not.toContain('metric-')
   })
 
-  it('선택된 행에만 길찾기가 나온다', () => {
-    expect(render()).not.toContain(messages.map.directions)
-    expect(render({ selectedId: target.facilityId })).toContain(messages.map.directions)
+  it('길찾기는 선택 여부와 무관하게 행마다 있고 이름에 시설 이름이 붙는다', () => {
+    for (const selectedId of [null, target.facilityId]) {
+      const markup = render({ selectedId })
+
+      for (const entry of [target, pharmacy()]) {
+        expect(markup).toContain(
+          `aria-label="${messages.emergency.directionsLabel.replace('{name}', entry.name)}"`,
+        )
+      }
+    }
   })
 
   it('선택 버튼 안에 링크를 넣지 않는다 — <a> 를 <button> 안에 둘 수 없다', () => {
@@ -98,28 +105,19 @@ describe('EmergencyMapPanel', () => {
   })
 })
 
-/*
-  #1406 후속 — 400 패널 행은 오른쪽에 전화 칸이 따로 있어, 거리를 이름 줄에 두면 줄이 좁아 긴 이름(`365건강온누리약국`)의
-  거리가 아랫줄에 혼자 떨어지고 짧은 이름은 줄 중간에 섰다(1440 실측). 거리를 **전화 버튼 위** 오른쪽 칸으로 옮긴다.
-*/
-describe('EmergencyMapPanel — 거리는 오른쪽 칸, 전화 위 (#1406)', () => {
-  it('거리가 선택 버튼(이름 줄) 밖, 전화 버튼 앞에 하나씩 선다', () => {
+/* 거리는 이름과 함께 선택 버튼 안에 선다 — 오른쪽은 원 버튼 둘뿐이다 */
+describe('EmergencyMapPanel — 거리의 자리', () => {
+  it('거리가 행마다 하나씩, 전화 버튼보다 앞에 선다', () => {
     const markup = render({ facilities: [target] })
-    const buttonClose = markup.indexOf('</button>')
     const distance = markup.indexOf('data-facility-distance')
-    const call = markup.indexOf('href="tel:')
 
     expect(markup.match(/data-facility-distance/g)).toHaveLength(1)
-    expect(distance).toBeGreaterThan(buttonClose)
-    expect(distance).toBeLessThan(call)
+    expect(distance).toBeGreaterThan(markup.indexOf('<button'))
+    expect(distance).toBeLessThan(markup.indexOf('</button>'))
+    expect(distance).toBeLessThan(markup.indexOf('href="tel:'))
   })
 
-  /* 가운데에 붙이면 진료시간이 두 줄인 행에서 거리가 이름보다 35px 내려갔다 — 칸을 위에 붙여 이름 줄과 같은 높이 */
-  it('오른쪽 칸은 위에 붙는다(self-start)', () => {
-    expect(render()).toContain('flex shrink-0 flex-col items-end gap-2 self-start')
-  })
-
-  it('위치 폴백(showDistance=false)이면 오른쪽 칸에도 거리가 없다', () => {
+  it('위치 폴백(showDistance=false)이면 거리 칸이 없다', () => {
     expect(render({ showDistance: false })).not.toContain('data-facility-distance')
   })
 })

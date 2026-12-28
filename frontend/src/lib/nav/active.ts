@@ -13,3 +13,12 @@ export function isActiveNav(pathname: string, href: string): boolean {
   // `/pets` 가 `/petsomething` 에 걸리지 않게 경계를 본다
   return pathname === href || pathname.startsWith(`${href}/`)
 }
+
+/** 하단 탭에 자기 자리가 없는 화면이 켜는 탭 — 내 반려견과 저장한 장소는 내 정보 아래에 있다 */
+const MY_AREA = ['/pets', '/favorites'] as const
+
+export function isActiveTab(pathname: string, href: string): boolean {
+  if (href === '/mypage' && MY_AREA.some((path) => isActiveNav(pathname, path))) return true
+
+  return isActiveNav(pathname, href)
+}

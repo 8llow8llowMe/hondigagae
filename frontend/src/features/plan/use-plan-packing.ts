@@ -1,9 +1,14 @@
 'use client'
 
-import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
+
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { PLAN_QUERY_OPTIONS, planKeys } from '@/features/plan/queries'
-import { fetchPackingItems } from '@/lib/api/plan'
+import { fetchPackingItems, setPackingItemChecked } from '@/lib/api/plan'
+import { messages } from '@/lib/messages'
+import { withCheckedItem } from '@/lib/plan/packing'
+import type { PlanPackingListResponse } from '@/types/plan'
 
 /**
  * 준비물 목록 조회 (#155 · #586). **두 곳이 구독한다** (#732).
@@ -25,4 +30,31 @@ export function usePlanPackingList(planId: string) {
     queryFn: () => fetchPackingItems(planId),
     ...PLAN_QUERY_OPTIONS,
   })
+}
+
+/**
+ * 준비물 체크. 일정 상세의 목록과 브리핑의 남은 준비물이 함께 쓴다 — 캐시가 하나라 한쪽에서
+ * 누르면 다른 쪽도 맞는다. 누르자마자 그리고, 저장에 실패하면 되돌리면서 알린다.
+ */
+export function usePackingCheck(planId: string) {
+  const queryClient = useQueryClient()
+  const key = planKeys.packing(planId)
+  const [error, setError] = useState<string | null>(null)
+  const mutation = useMutation({
+    mutationFn: ({ packingItemId, checked }: { packingItemId: string; checked: boolean }) =>
+      setPackingItemChecked(planId, packingItemId, { checked }),
+    onMutate: ({ packingItemId, checked }) => {
+      setError(null)
+      const previous = queryClient.getQueryData<PlanPackingListResponse>(key)
+      if (previous !== undefined) {
+        queryClient.setQueryData(key, withCheckedItem(previous, packingItemId, checked))
+      }
+      return { previous }
+    },
+    onError: (_error, _variables, context) => {
+      if (context?.previous !== undefined) queryClient.setQueryData(key, context.previous)
+      setError(messages.plan.packingCheckError)
+    },
+  })
+  return { check: mutation.mutate, error }
 }

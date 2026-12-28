@@ -7,13 +7,16 @@ import com.hondigagae.domainlayer.planner.application.model.AiPlanJobMode;
 import com.hondigagae.domainlayer.planner.application.model.AiPlanStepOutcome;
 import com.hondigagae.domainlayer.planner.application.model.DayWeatherOutlook;
 import com.hondigagae.domainlayer.planner.application.model.JejuZone;
+import com.hondigagae.domainlayer.planner.application.model.PetAdmission;
 import com.hondigagae.domainlayer.planner.application.model.PetCondition;
 import com.hondigagae.domainlayer.planner.application.model.PlaceCandidate;
 import com.hondigagae.domainlayer.planner.application.model.PlanOutline;
 import com.hondigagae.domainlayer.planner.application.model.RequestNoteConstraints;
+import com.hondigagae.domainlayer.planner.application.model.RequestedRegion;
 import com.hondigagae.domainlayer.planner.application.service.CandidateZonePolicy;
 import com.hondigagae.domainlayer.planner.application.service.CandidateZonePolicy.Kind;
 import com.hondigagae.domainlayer.planner.application.service.RequestNoteCandidatePolicy;
+import com.hondigagae.domainlayer.planner.application.service.RequestNoteDraftPolicy;
 import com.hondigagae.domainlayer.planner.application.port.out.AiLlmPort;
 import com.hondigagae.domainlayer.planner.application.port.out.AiPlanJobEventPort;
 import com.hondigagae.domainlayer.planner.application.port.out.AiPlanJobMetricsPort;
@@ -135,7 +138,8 @@ public class AiPlanWorker {
 
             current.set(advanceTo(current.get(), AiPlanJobStep.DRAFTING, stepTimer));
             // LLM 포트는 domain model을 주고, 잡에도 domain 그대로 저장한다. Info 변환은 응답 조립 시점(Processor)에 한다.
-            AiPlanDraft draft = RequestNoteCandidatePolicy.disclose(aiLlmPort.generatePlanDraft(query), query);
+            // 명시 요청(실내 · 카페 · 지역)을 초안에 맞추고 근거 맨 앞에서 맞췄는지 말한다 — 추가 LLM 호출 없이 (#1423)
+            AiPlanDraft draft = RequestNoteDraftPolicy.apply(aiLlmPort.generatePlanDraft(query), query);
             log.info("AI plan draft generated jobId={} days={}", running.jobId(),
                 draft.days() == null ? 0 : draft.days().size());
 
@@ -314,8 +318,12 @@ public class AiPlanWorker {
         List<Long> pinnedPlaceIds = parseIdList(params.get("pinnedPlaceIds"));
         List<Long> favoritePlaceIds = loadFavoritePlaceIds(params.get("preferFavorites"), memberId);
         boolean zoneBalanced = isZoneBalanced(areaCode, sigunguCode, regenerateDay);
+        // 하루 재생성은 기존 일정이 앞뒤 동선을 정하므로 요청 문구의 지역을 읽지 않는다 (#1423)
+        RequestedRegion region = regenerateDay == null ? RequestedRegion.from(params.get("requestNote")) : RequestedRegion.NONE;
+        // 일정 생성은 가장 제약이 큰 아이가 기준이다 — 한 마리라도 못 들어가면 그 장소는 갈 수 없다 (#1420)
+        PetAdmission admission = PetAdmission.of(petConditions);
         List<PlaceCandidate> placeCandidates = loadCandidates(
-            areaCode, sigunguCode, zoneBalanced, pinnedPlaceIds, favoritePlaceIds, params.get("requestNote"));
+            areaCode, sigunguCode, zoneBalanced, pinnedPlaceIds, favoritePlaceIds, params.get("requestNote"), region, admission);
 
         onStep.accept(AiPlanJobStep.WEATHER);
         List<DayWeatherOutlook> weatherOutlook =
@@ -448,37 +456,85 @@ public class AiPlanWorker {
     /**
      * 후보 장소를 가져온다. 후보 없이 생성하면 모델이 존재하지 않는 장소를 지어내므로
      * 항상 부른다 — 후보가 비면 어댑터가 {@code NO_PLACE_CANDIDATES} 로 실패시킨다.
+     *
+     * <p>동행견이 들어갈 수 없는 장소는 두 겹으로 거른다 (#1420) — 검색은 tour-service 검색 필터로, 다 모은 풀은
+     * {@link #admitted} 가 한 번 더 거른다.
      */
     private List<PlaceCandidate> loadCandidates(
         String areaCode, String sigunguCode, boolean zoneBalanced, List<Long> pinnedPlaceIds,
-        List<Long> favoritePlaceIds, String requestNote
+        List<Long> favoritePlaceIds, String requestNote, RequestedRegion region, PetAdmission admission
     ) {
-        List<PlaceCandidate> pool =
-            assembleCandidates(areaCode, sigunguCode, zoneBalanced, pinnedPlaceIds, favoritePlaceIds, requestNote);
+        List<PlaceCandidate> pool = admitted(
+            assembleCandidates(areaCode, sigunguCode, zoneBalanced, pinnedPlaceIds, favoritePlaceIds, requestNote, region, admission),
+            pinnedPlaceIds, admission);
         log.info("AI plan candidate pool size={} zoneBalanced={} areaCode={} sigunguCode={} zones={}",
             pool.size(), zoneBalanced, areaCode, sigunguCode, CandidateZonePolicy.describe(pool));
         return pool;
     }
 
+    /**
+     * 동행견 중 한 마리라도 들어갈 수 없는 장소(크기 · 체중 제한)를 다 모은 후보 풀에서 뺀다 (#1420).
+     *
+     * <p>운영에서 중형견 + 소형견 3.2kg 일정에 한림공원(소형견만 · 7kg 이하)이 들어갔다 — 프롬프트 지시뿐이고 서버 검증이
+     * 없었다. 검색 후보는 tour-service 가 같은 규칙({@link PetAdmission})으로 이미 걸렀으니, 여기서 걸리는 것은 주로 아이디로
+     * 가져온 즐겨찾기 · 필수 포함이다.
+     *
+     * <ul>
+     *   <li><b>필수 포함은 빼지 않는다</b> — 사용자가 직접 고른 곳이다(권역 이탈 교체 · 숙소 재배치가 보호하는 것과 같은 이유).
+     *       대신 경고를 남긴다</li>
+     *   <li><b>즐겨찾기는 뺀다</b> — 선호는 힌트일 뿐이고, 입장 불가는 물리적 제약이다</li>
+     * </ul>
+     *
+     * <p><b>이 한 곳에서 거르면 충분하다 — 가드마다 입장 검사를 따로 넣지 않는다.</b> 후보 목록은
+     * {@code query.placeCandidates} 하나이고, 모델 · 초안 변환(후보 밖 항목 제거) · {@code AiPlanRepeatGuard} ·
+     * {@code AiPlanRouteGuard}(권역 이탈 교체 · 숙소 재배치) · {@link RequestNoteDraftPolicy}(요청 문구 채우기) 가 모두
+     * 그 안에서 고른다. 여기서 빠진 장소는 교체 단계가 다시 넣지 못한다.
+     */
+    private static List<PlaceCandidate> admitted(List<PlaceCandidate> pool, List<Long> pinnedPlaceIds, PetAdmission admission) {
+        Set<Long> pinned = Set.copyOf(pinnedPlaceIds);
+        List<PlaceCandidate> kept = new ArrayList<>(pool.size());
+        List<Long> dropped = new ArrayList<>();
+        for (PlaceCandidate candidate : pool) {
+            if (admission.admits(candidate)) {
+                kept.add(candidate);
+            } else if (pinned.contains(candidate.placeId())) {
+                log.warn("AI plan pinned place may not admit companion pets placeId={} title={} allowedPetSize={} maxPetWeightKg={} "
+                        + "petSize={} petWeightKg={}",
+                    candidate.placeId(), candidate.title(), candidate.allowedPetSize(), candidate.maxPetWeightKg(),
+                    admission.sizeType(), admission.weightKg());
+                kept.add(candidate);
+            } else {
+                dropped.add(candidate.placeId());
+            }
+        }
+        if (dropped.isEmpty()) {
+            return pool;
+        }
+        log.info("AI plan candidates dropped by pet admission count={} placeIds={} petSize={} petWeightKg={}",
+            dropped.size(), dropped, admission.sizeType(), admission.weightKg());
+        return List.copyOf(kept);
+    }
+
     private List<PlaceCandidate> assembleCandidates(
         String areaCode, String sigunguCode, boolean zoneBalanced, List<Long> pinnedPlaceIds,
-        List<Long> favoritePlaceIds, String requestNote
+        List<Long> favoritePlaceIds, String requestNote, RequestedRegion region, PetAdmission admission
     ) {
         List<PlaceCandidate> searched = placeCandidateQueryPort
-            .findPetFriendlyCandidates(areaCode, sigunguCode, aiLlmProperties.placeCandidateSize()).stream()
+            .findPetFriendlyCandidates(areaCode, sigunguCode, aiLlmProperties.placeCandidateSize(), admission).stream()
             .map(this::toCandidate)
             .toList();
-        searched = reserveRequested(areaCode, sigunguCode, searched, requestNote);
+        searched = reserveRequested(areaCode, sigunguCode, searched, requestNote, region, admission);
         ZoneAnchoredCandidates anchored = zoneBalanced && !searched.isEmpty()
-            ? loadZoneAnchored(areaCode)
+            ? loadZoneAnchored(areaCode, admission)
             : ZoneAnchoredCandidates.NONE;
         int visitFloor = 0;
         if (zoneBalanced) {
             searched = CandidateZonePolicy.ensureVisits(anchored.visits(), searched, aiLlmProperties.placeCandidateSize());
             visitFloor = CandidateZonePolicy.VISITS_PER_ZONE;
         }
-        searched = spreadByZone(Kind.LODGING, areaCode, sigunguCode, searched, anchored.lodgings(), visitFloor);
-        searched = spreadByZone(Kind.RESTAURANT, areaCode, sigunguCode, searched, anchored.restaurants(), visitFloor);
+        searched = spreadByZone(Kind.LODGING, areaCode, sigunguCode, searched, anchored.lodgings(), visitFloor, admission);
+        searched = spreadByZone(Kind.RESTAURANT, areaCode, sigunguCode, searched, anchored.restaurants(), visitFloor, admission);
+        searched = focusOnRequestedRegion(searched, zoneBalanced ? anchored.all() : List.of(), region);
         if (sigunguCode != null && searched.isEmpty()) {
             // 지역 전체로 넓히지 않는다. 사용자가 "제주시만" 이라고 한 요청에 서귀포 장소를
             // 섞으면 조건을 무시한 일정이 되고, 그 사실이 응답에 드러나지도 않는다.
@@ -508,9 +564,14 @@ public class AiPlanWorker {
     /**
      * 실내 · 카페 요청이 있으면 그 장소를 후보 앞에 둔다 (#1170).
      * 맞는 곳이 없어도 생성은 계속한다 — 없다는 말은 초안 요약이 한다.
+     *
+     * <p><b>요청 지역이 풀을 좁히면 그 범위(맞닿은 권역까지) 안을 먼저 고른다 (#1423).</b> 권역을 돌아가며 고르면 8곳이 섬
+     * 전체에 흩어진다. 범위 안이 모자라면 밖에서 채운다 — 거르지 않는 것은, 범위 안 방문 장소가 모자라 풀을 좁히지 않을 때
+     * ({@link CandidateZonePolicy#focus}) 요청 후보까지 비지 않게 하려는 것이다. 실제로 좁히면 focus 가 범위 밖을 뺀다.
      */
     private List<PlaceCandidate> reserveRequested(
-        String areaCode, String sigunguCode, List<PlaceCandidate> searched, String requestNote
+        String areaCode, String sigunguCode, List<PlaceCandidate> searched, String requestNote, RequestedRegion region,
+        PetAdmission admission
     ) {
         RequestNoteConstraints constraints = RequestNoteConstraints.from(requestNote);
         if (!constraints.asksAnything()) {
@@ -519,19 +580,35 @@ public class AiPlanWorker {
         int quota = Math.min(REQUEST_SLOT, aiLlmProperties.placeCandidateSize());
         List<PlaceCandidate> found = placeCandidateQueryPort
             .findRequestedCandidates(
-                areaCode, sigunguCode, ZONE_FETCH_SIZE, constraints.indoorFilter(), constraints.categoryFilter())
+                areaCode, sigunguCode, ZONE_FETCH_SIZE, constraints.indoorFilter(), constraints.categoryFilter(), admission)
             .stream()
             .map(this::toCandidate)
             // 실내 검색에는 숙소도 걸린다. 숙소가 앞자리를 차지하면 요청을 반영한 것처럼 보이기만 한다
             .filter(constraints::matches)
             .toList();
         // placeId 순 앞에서 자르면 한 권역에 몰린다 — dev 실내 카페 앞 8곳 중 5곳이 북서부였다 (#1245)
-        List<PlaceCandidate> matches = CandidateZonePolicy.acrossZones(found, quota);
+        List<PlaceCandidate> matches = pickRequested(found, quota, region);
         if (matches.isEmpty()) {
             log.info("AI plan request has no matching candidates cafe={} indoor={} areaCode={} sigunguCode={}",
                 constraints.cafe(), constraints.indoor(), areaCode, sigunguCode);
         }
         return RequestNoteCandidatePolicy.reserve(matches, searched, aiLlmProperties.placeCandidateSize());
+    }
+
+    /**
+     * 요청 조건 후보를 권역을 돌아가며 {@code quota} 곳 고른다 (#1245). 요청 지역이 풀을 좁히면 맞닿은 권역까지 안의 것을
+     * 먼저 고르고, 모자란 만큼 밖에서 채운다 (#1423).
+     */
+    private static List<PlaceCandidate> pickRequested(List<PlaceCandidate> found, int quota, RequestedRegion region) {
+        if (!region.narrows()) {
+            return CandidateZonePolicy.acrossZones(found, quota);
+        }
+        Set<JejuZone> reach = region.reach();
+        Map<Boolean, List<PlaceCandidate>> byReach = found.stream()
+            .collect(Collectors.partitioningBy(candidate -> reach.contains(JejuZone.of(candidate.lat(), candidate.lng()))));
+        List<PlaceCandidate> picked = new ArrayList<>(CandidateZonePolicy.acrossZones(byReach.get(true), quota));
+        picked.addAll(CandidateZonePolicy.acrossZones(byReach.get(false), quota - picked.size()));
+        return List.copyOf(picked);
     }
 
     /**
@@ -551,7 +628,7 @@ public class AiPlanWorker {
      */
     private List<PlaceCandidate> spreadByZone(
         Kind kind, String areaCode, String sigunguCode, List<PlaceCandidate> searched,
-        List<PlaceCandidate> anchored, int visitFloor
+        List<PlaceCandidate> anchored, int visitFloor, PetAdmission admission
     ) {
         if (searched.isEmpty()) {
             return searched;
@@ -559,8 +636,8 @@ public class AiPlanWorker {
         List<PlaceCandidate> found = new ArrayList<>(anchored);
         try {
             List<PlaceCandidateQueryResult> results = kind == Kind.LODGING
-                ? placeCandidateQueryPort.findLodgingCandidates(areaCode, sigunguCode, ZONE_FETCH_SIZE)
-                : placeCandidateQueryPort.findRestaurantCandidates(areaCode, sigunguCode, ZONE_FETCH_SIZE);
+                ? placeCandidateQueryPort.findLodgingCandidates(areaCode, sigunguCode, ZONE_FETCH_SIZE, admission)
+                : placeCandidateQueryPort.findRestaurantCandidates(areaCode, sigunguCode, ZONE_FETCH_SIZE, admission);
             results.stream().map(this::toCandidate).forEach(found::add);
         } catch (AiPlanException exception) {
             log.warn("Zone candidates lookup failed, continuing without them. kind={} errorCode={}",
@@ -575,6 +652,40 @@ public class AiPlanWorker {
             kind, found.size(), searched.stream().filter(kind::matches).count(),
             spread.stream().filter(kind::matches).count(), areaCode, sigunguCode);
         return spread;
+    }
+
+    /**
+     * 요청 지역 위주로 풀을 좁힌다 (#1423, {@link CandidateZonePolicy#focus}). 권역 몫을 다 실은 뒤, 필수 포함 · 즐겨찾기를
+     * 합치기 전이다 — 사용자가 고른 장소는 지역 밖이어도 남는다.
+     *
+     * <p><b>새 조회를 하지 않는다.</b> 요청 권역을 채울 것은 이미 찾은 권역 대표점 거리순 결과({@code extra})다 — 18회 예산
+     * (#1312) 안이다. 시군구 지정 요청은 그 결과가 없어 거르기만 한다.
+     *
+     * @param extra 권역 대표점 기준 거리순 결과(방문 · 음식점 · 숙박). 제주 전체 요청이 아니면 비어 있다
+     */
+    private List<PlaceCandidate> focusOnRequestedRegion(
+        List<PlaceCandidate> searched, List<PlaceCandidate> extra, RequestedRegion region
+    ) {
+        if (!region.asksAnything()) {
+            return searched;
+        }
+        if (!region.narrows()) {
+            log.info("AI plan requested region covers the whole island, pool kept words={} zones={} size={}",
+                region.words(), region.zones(), searched.size());
+            return searched;
+        }
+        List<PlaceCandidate> focused =
+            CandidateZonePolicy.focus(searched, extra, region, aiLlmProperties.placeCandidateSize());
+        if (focused == searched) {
+            // 맞닿은 권역까지 방문 장소가 모자라 모으지 않았다 — 초안 근거가 다른 지역도 넣었다고 밝힌다
+            log.info("AI plan requested region not focused - too few visits in reach words={} zones={} visitsInReach={} min={}",
+                region.words(), region.zones(), CandidateZonePolicy.visitsWithin(searched, region.reach()),
+                CandidateZonePolicy.FOCUS_MIN_VISITS);
+            return searched;
+        }
+        log.info("AI plan candidates focused on requested region words={} zones={} before={} after={} extra={}",
+            region.words(), region.zones(), searched.size(), focused.size(), extra.size());
+        return focused;
     }
 
     /**
@@ -607,7 +718,7 @@ public class AiPlanWorker {
      * <p>부르는 순서는 종류 우선(방문 → 음식점 → 숙박), 종류 안에서는 권역 선언 순서다. 예산에 걸려 뒤가 잘리면 id 순 결과가
      * 대신할 수 없는 방문 장소를 먼저 지키고, 숙박은 id 순 첫 페이지에도 권역마다 있어(남동부 6곳) 맨 뒤에 둔다.
      */
-    private ZoneAnchoredCandidates loadZoneAnchored(String areaCode) {
+    private ZoneAnchoredCandidates loadZoneAnchored(String areaCode, PetAdmission admission) {
         List<AnchoredLookup> plan = new ArrayList<>();
         for (AnchoredKind kind : AnchoredKind.values()) {
             for (JejuZone zone : JejuZone.values()) {
@@ -616,7 +727,7 @@ public class AiPlanWorker {
         }
         List<Supplier<List<PlaceCandidateQueryResult>>> lookups = plan.stream()
             .<Supplier<List<PlaceCandidateQueryResult>>>map(lookup -> () -> lookup.kind().find(
-                placeCandidateQueryPort, areaCode, lookup.zone().getAnchorLat(), lookup.zone().getAnchorLng()))
+                placeCandidateQueryPort, areaCode, lookup.zone().getAnchorLat(), lookup.zone().getAnchorLng(), admission))
             .toList();
         BudgetedLookups.Outcome<PlaceCandidateQueryResult> outcome =
             BudgetedLookups.run(lookups, ZONE_ANCHORED_BUDGET.toNanos(), nanoClock);
@@ -650,24 +761,31 @@ public class AiPlanWorker {
     private enum AnchoredKind {
         VISIT {
             @Override
-            List<PlaceCandidateQueryResult> find(PlaceCandidateQueryPort port, String areaCode, double lat, double lng) {
-                return port.findNearbyCandidates(areaCode, lat, lng, ZONE_FETCH_SIZE);
+            List<PlaceCandidateQueryResult> find(
+                PlaceCandidateQueryPort port, String areaCode, double lat, double lng, PetAdmission admission
+            ) {
+                return port.findNearbyCandidates(areaCode, lat, lng, ZONE_FETCH_SIZE, admission);
             }
         },
         RESTAURANT {
             @Override
-            List<PlaceCandidateQueryResult> find(PlaceCandidateQueryPort port, String areaCode, double lat, double lng) {
-                return port.findNearbyRestaurantCandidates(areaCode, lat, lng, ZONE_FETCH_SIZE);
+            List<PlaceCandidateQueryResult> find(
+                PlaceCandidateQueryPort port, String areaCode, double lat, double lng, PetAdmission admission
+            ) {
+                return port.findNearbyRestaurantCandidates(areaCode, lat, lng, ZONE_FETCH_SIZE, admission);
             }
         },
         LODGING {
             @Override
-            List<PlaceCandidateQueryResult> find(PlaceCandidateQueryPort port, String areaCode, double lat, double lng) {
-                return port.findNearbyLodgingCandidates(areaCode, lat, lng, ZONE_FETCH_SIZE);
+            List<PlaceCandidateQueryResult> find(
+                PlaceCandidateQueryPort port, String areaCode, double lat, double lng, PetAdmission admission
+            ) {
+                return port.findNearbyLodgingCandidates(areaCode, lat, lng, ZONE_FETCH_SIZE, admission);
             }
         };
 
-        abstract List<PlaceCandidateQueryResult> find(PlaceCandidateQueryPort port, String areaCode, double lat, double lng);
+        abstract List<PlaceCandidateQueryResult> find(
+            PlaceCandidateQueryPort port, String areaCode, double lat, double lng, PetAdmission admission);
     }
 
     private record AnchoredLookup(JejuZone zone, AnchoredKind kind) {
@@ -678,11 +796,20 @@ public class AiPlanWorker {
         List<PlaceCandidate> visits, List<PlaceCandidate> lodgings, List<PlaceCandidate> restaurants
     ) {
         private static final ZoneAnchoredCandidates NONE = new ZoneAnchoredCandidates(List.of(), List.of(), List.of());
+
+        /** 요청 지역을 채울 때 쓰는 전부 (#1423) — 방문 → 음식점 → 숙박 순. 종류 안은 권역 선언 순서, 가까운 순이다. */
+        private List<PlaceCandidate> all() {
+            List<PlaceCandidate> all = new ArrayList<>(visits);
+            all.addAll(restaurants);
+            all.addAll(lodgings);
+            return List.copyOf(all);
+        }
     }
 
     /**
      * 즐겨찾기 장소를 후보에 합친다. 필수 포함과 달리 <b>없어도 실패하지 않는다</b> —
-     * 선호는 신호일 뿐이고, 원천에서 사라진 장소는 조용히 빠진다.
+     * 선호는 신호일 뿐이고, 원천에서 사라진 장소는 조용히 빠진다. 아이디 조회라 검색 필터를 거치지 않으므로
+     * 동행견이 들어갈 수 없는 곳은 {@link #admitted} 가 뺀다 (#1420).
      */
     private List<PlaceCandidate> mergeFavorites(List<PlaceCandidate> candidates, List<Long> favoritePlaceIds) {
         if (favoritePlaceIds.isEmpty()) {
@@ -715,7 +842,7 @@ public class AiPlanWorker {
             .contentTypeName(result.contentTypeName())
             .addr(result.addr())
             .petAllowanceName(result.petAllowanceName())
-            .allowedPetSizeName(result.allowedPetSizeName())
+            .allowedPetSize(result.allowedPetSize())
             .maxPetWeightKg(result.maxPetWeightKg())
             .indoor(result.indoor())
             .sourceCategory(result.sourceCategory())

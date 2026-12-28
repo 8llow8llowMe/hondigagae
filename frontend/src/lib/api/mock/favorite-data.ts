@@ -44,22 +44,26 @@ function toItem(placeId: string): FavoritePlaceItem {
     return {
       placeId,
       title: null,
+      contentTypeCode: null,
       contentTypeName: null,
       addr: null,
       petAllowanceName: null,
       indoor: null,
       firstImage: null,
+      cpyrhtDivCd: null,
     }
   }
 
   return {
     placeId,
     title: place.title,
+    contentTypeCode: place.contentType.code,
     contentTypeName: place.contentType.name,
     addr: place.addr1,
     petAllowanceName: place.petAllowanceType.name,
     indoor: place.indoor,
     firstImage: place.firstImage,
+    cpyrhtDivCd: place.cpyrhtDivCd ?? null,
   }
 }
 

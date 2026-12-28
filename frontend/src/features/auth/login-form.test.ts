@@ -218,23 +218,24 @@ describe('LoginFormFields — 제출 중 (#1084 L2)', () => {
 })
 
 describe('LoginDivider', () => {
-  it('"또는 이메일로 로그인" 만 읽히고 선은 숨긴다', () => {
+  it('"또는 이메일로 로그인" 글자만 읽힌다 — separator 를 달지 않는다', () => {
     const markup = renderToStaticMarkup(createElement(LoginDivider))
 
     expect(markup).toContain(messages.auth.loginDivider)
-    expect(markup.match(/aria-hidden="true"/g)).toHaveLength(2)
+    expect(markup).not.toContain('role="separator"')
+    expect(markup).not.toContain('<hr')
   })
 })
 
 describe('LoginFooterLinks — 폼 아래 링크 줄 (#1283 L3 · F1)', () => {
   const markup = renderToStaticMarkup(createElement(LoginFooterLinks, { returnTo: '/plans/1' }))
 
-  it('비밀번호 찾기 → 회원가입 순서로 한 줄에 선다', () => {
+  it('회원가입 → 비밀번호 찾기 순서로 한 줄에 선다', () => {
     const forgot = markup.indexOf('href="/password/reset"')
     const signup = markup.indexOf('href="/signup?returnTo=%2Fplans%2F1"')
 
-    expect(forgot).toBeGreaterThan(-1)
-    expect(signup).toBeGreaterThan(forgot)
+    expect(signup).toBeGreaterThan(-1)
+    expect(forgot).toBeGreaterThan(signup)
     expect(markup).toContain(messages.auth.forgotPassword)
     expect(markup).toContain(messages.auth.toSignup)
   })

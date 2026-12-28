@@ -4,14 +4,18 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 
 import { FavoritePlaceRow } from '@/features/favorite/favorite-place-row'
-import { type Inset, INSET_CLASS } from '@/lib/ui/inset'
-import { favoritePlaceItem } from '@/test/fixtures/favorite'
+import { messages } from '@/lib/messages'
+import { favoritePlaceItem, favoritePlaceItemWithoutSummary } from '@/test/fixtures/favorite'
+import type { FavoritePlaceItem } from '@/types/favorite'
 
-function render(inset?: Inset) {
+function render(overrides: Partial<FavoritePlaceItem> = {}) {
+  return renderItem(favoritePlaceItem(overrides))
+}
+
+function renderItem(item: FavoritePlaceItem) {
   return renderToStaticMarkup(
     createElement(FavoritePlaceRow, {
-      item: favoritePlaceItem(),
-      ...(inset === undefined ? {} : { inset }),
+      item,
       unsaved: false,
       pending: false,
       disabled: false,
@@ -22,35 +26,79 @@ function render(inset?: Inset) {
   )
 }
 
-/** 행 자신의 class 만 뽑는다 — 안쪽 래퍼·버튼의 테두리와 섞이지 않게 한다 */
-function rowClass(markup: string) {
-  return /^<li class="([^"]*)"/.exec(markup)?.[1] ?? ''
-}
-
-describe('FavoritePlaceRow — L2 항목 (DESIGN.md §0, #462)', () => {
-  it('li 로 나온다 — 구분선을 긋는 SurfaceList 의 항목이다', () => {
-    expect(render()).toMatch(/^<li /)
+describe('FavoritePlaceRow — 장소 찾기와 같은 카드', () => {
+  it('li 로 나온다', () => {
+    expect(render()).toContain('<li ')
   })
 
-  it('자기 테두리를 두르지 않는다 — 아이템과 섹션이 같은 채널을 쓰면 둘 다 죽는다', () => {
-    /*
-      2a 때는 `Row` 의 안쪽 래퍼가 `border-b` 를 긋고 `last`·`lastGridRow`·
-      `columnDivider` 가 그것을 껐다 켰다 했다. 이제 행은 인셋만 갖는다.
-    */
-    expect(rowClass(render())).toBe('px-4 md:px-5')
+  it('저장 버튼은 상세로 가는 링크 밖에 있다', () => {
+    const markup = render()
+
+    expect(markup.indexOf('<button')).toBeGreaterThan(markup.indexOf('</a>'))
   })
 
-  it('기본 인셋은 카드 안(16/20)이다 — 3a 가 정본이라 카드가 기본 자리다', () => {
-    expect(rowClass(render())).toBe(rowClass(render('card')))
+  it('서버가 준 동반 등급 이름을 그대로 쓴다', () => {
+    expect(render()).toContain(favoritePlaceItem().petAllowanceName as string)
   })
 
-  it('인셋 값은 담는 곳이 정한다 — 행이 리터럴로 박지 않는다', () => {
-    /*
-      지금 이 행의 호출처는 카드 안 하나뿐이다. prop 을 두는 것은 L2 규약
-      (`PlaceRow` · `FacilityRow` 와 같은 계약)을 지키기 위해서지 **쓰이지 않는 화면을
-      예상해서가 아니다** — 값이 `INSET_CLASS` 를 거쳐 나오는지만 본다.
-    */
-    expect(rowClass(render('main'))).toBe(INSET_CLASS.main)
-    expect(rowClass(render('card'))).toBe(INSET_CLASS.card)
+  it('사진이 없으면 유형 그림을 그리고 유형 이름은 메타 줄에 남긴다', () => {
+    const markup = render({ firstImage: null })
+
+    expect(markup).toContain('/illustrations/place-tourist_spot.webp')
+    expect(markup.split('관광지')).toHaveLength(2)
+  })
+
+  it('그림은 이름이 아니라 코드로 고른다', () => {
+    const markup = render({
+      firstImage: null,
+      contentTypeCode: 'FESTIVAL',
+      contentTypeName: '서버가 바꾼 이름',
+    })
+
+    expect(markup).toContain('/illustrations/place-festival.webp')
+    expect(markup).toContain('서버가 바꾼 이름')
+  })
+
+  it.each([
+    ['모르는 코드', { contentTypeCode: 'NEW_TYPE' }],
+    ['코드가 null', { contentTypeCode: null }],
+  ])('%s 면 그림을 지어내지 않고 서버 이름을 한 번만 적는다', (_, overrides) => {
+    const markup = render({ firstImage: null, contentTypeName: '새 유형', ...overrides })
+
+    expect(markup).not.toContain('/illustrations/')
+    expect(markup.split('새 유형')).toHaveLength(2)
+  })
+
+  it('코드 칸이 없는 옛 응답에도 깨지지 않고 이름을 적는다', () => {
+    const legacy = favoritePlaceItem({ firstImage: null })
+    delete legacy.contentTypeCode
+    const markup = renderItem(legacy)
+
+    expect(markup).not.toContain('/illustrations/')
+    expect(markup).toContain('관광지')
+  })
+
+  it('요약을 못 받은 곳은 그림 없이 사진 없음으로 적는다', () => {
+    const markup = render(favoritePlaceItemWithoutSummary())
+
+    expect(markup).not.toContain('/illustrations/')
+    expect(markup).toContain(messages.place.noImage)
+  })
+})
+
+const PHOTO = 'http://tong.visitkorea.or.kr/cms/resource/60/2666460_image2_1.jpg'
+
+describe('저장한 장소 사진 — 변경 금지면 자르지 않는다 (#1546)', () => {
+  it.each([
+    ['Type3', 'object-contain'],
+    ['Type4', 'object-contain'],
+    ['Type1', 'object-cover'],
+    [null, 'object-cover'],
+  ])('%s 는 %s 로 그린다', (cpyrhtDivCd, expected) => {
+    expect(render({ firstImage: PHOTO, cpyrhtDivCd })).toContain(expected)
+  })
+
+  it('이 칸이 없는 옛 응답이면 지금처럼 칸을 채운다', () => {
+    expect(render({ firstImage: PHOTO })).toContain('object-cover')
   })
 })

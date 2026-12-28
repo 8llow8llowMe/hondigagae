@@ -10,12 +10,12 @@ import { ButtonLink } from '@/components/button'
  * `className` 으로 외형을 덮지 않고 변형을 낸다 (`component-guide.md` §3).
  */
 describe('Button — inverse 변형', () => {
-  it('inverse 는 흰 면 + brand-700 글자다', () => {
+  it('inverse 는 흰 면 + 잉크 글자다', () => {
     const markup = renderToStaticMarkup(
       createElement(ButtonLink, { href: '/', variant: 'inverse', children: '홈으로 가기' }),
     )
     expect(markup).toContain('bg-bg')
-    expect(markup).toContain('text-brand-700')
+    expect(markup).toContain('text-fg ')
     expect(markup).not.toContain('text-fg-inverse')
   })
 

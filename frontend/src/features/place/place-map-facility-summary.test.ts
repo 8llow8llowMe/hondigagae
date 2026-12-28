@@ -39,7 +39,7 @@ describe('PlaceMapFacilitySummary', () => {
     const markup = summary(item)
 
     expect(markup).toContain(item.name)
-    expect(markup).toContain(item.addr)
+    expect(markup).toContain('제주시 연북로 100')
     expect(markup).toContain(messages.emergency.callLabel.replace('{name}', item.name))
     expect(markup).toContain(`>${messages.map.directions}</a>`)
   })

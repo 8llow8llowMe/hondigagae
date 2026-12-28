@@ -10,6 +10,7 @@ import { Button } from '@/components/button'
 import { EmptyState } from '@/components/empty-state'
 import { ErrorState } from '@/components/error-state'
 import { FormAlert } from '@/components/form-alert'
+import { PlusIcon } from '@/components/icons'
 import { useToast } from '@/components/toast'
 import { usePetList } from '@/features/pet/use-pet-list'
 import {
@@ -40,6 +41,7 @@ import { toPlanCreatePayload } from '@/lib/plan/form'
 import { toPlanDaySaveError } from '@/lib/plan/save-error'
 import { formatStartTime } from '@/lib/plan/start-time'
 import { withObjectParticle, withTopicParticle } from '@/lib/text/korean'
+import { fillTemplate } from '@/lib/text/template'
 import { EMPTY_PLAN_FORM_VALUES, type PlanDetail, type PlanFormValues } from '@/types/plan'
 
 /** 담기 시트가 알아야 하는 코스의 최소 정보 — 코스 상세(`WalkCourseDetail`)의 부분집합 */
@@ -58,10 +60,11 @@ export type WalkCourseAddTarget = {
  * 값으로 검증하기 위해서다 — 조사·거리 표기 둘 다 실수하기 쉬운 자리다.
  */
 export function walkCourseSummaryLine(course: WalkCourseAddTarget): string {
-  return messages.plan.walkAddSummaryLine
-    .replace('{courseLabel}', course.courseLabel)
-    .replace('{name}', course.name)
-    .replace('{distanceKm}', formatCourseDistance(course.distanceKm))
+  return fillTemplate(messages.plan.walkAddSummaryLine, {
+    courseLabel: course.courseLabel,
+    name: course.name,
+    distanceKm: formatCourseDistance(course.distanceKm),
+  })
 }
 
 /**
@@ -81,11 +84,12 @@ export function walkCourseAddToastMessage(
   const time = formatStartTime(startTime ?? null)
   const template = time === null ? messages.plan.walkAddToast : messages.plan.walkAddTimedToast
 
-  return template
-    .replace('{course}', withObjectParticle(courseLabel))
-    .replace('{planTitle}', planTitle)
-    .replace('{day}', String(day))
-    .replace('{time}', time ?? '')
+  return fillTemplate(template, {
+    course: withObjectParticle(courseLabel),
+    planTitle,
+    day: String(day),
+    time: time ?? '',
+  })
 }
 
 /**
@@ -214,7 +218,7 @@ function SelectWalkCoursePlanStep({
     >
       <div className="pb-2">
         {/* 무엇을 담는 중인지 시트 머리에 남긴다 — 일정 목록을 스크롤해도 사라지지 않는다 (D1) */}
-        <p className="text-body-2 text-fg-muted px-4 pb-3 break-keep">
+        <p className="text-body-2 text-fg-muted px-6 pb-3 break-keep">
           {walkCourseSummaryLine(course)}
         </p>
 
@@ -246,8 +250,14 @@ function SelectWalkCoursePlanStep({
         )}
 
         {/* 두 번째 갈래. 일정이 있든 없든 항상 연다 */}
-        <div className="border-border mt-2 border-t px-4 pt-4">
-          <Button variant="secondary" size="lg" className="w-full" onClick={onCreate}>
+        <div className="px-6 pt-2">
+          <Button
+            variant="outline"
+            size="lg"
+            leading={<PlusIcon size={20} />}
+            className="w-full"
+            onClick={onCreate}
+          >
             {messages.plan.addToPlanCreateAction}
           </Button>
         </div>
@@ -318,7 +328,8 @@ function CreateWalkCoursePlanForm({
   const add = useAddWalkCourseToPlan({ course, onAdded, onClose })
   /*
     **여기서 오늘을 읽는다.** 이 본문은 시트가 열린 뒤에만 렌더돼 서버가 그린 적이
-    없다 — 하이드레이션이 어긋날 서버 출력 자체가 없다 (`use-today.ts` 주석).
+    없다 — 하이드레이션이 어긋날 서버 출력 자체가 없다. 값은 브라우저 시간대가 아니라
+    서울의 칸이다 (#1499, `use-today.ts` 주석).
   */
   const today = useToday()
 
@@ -342,12 +353,11 @@ function CreateWalkCoursePlanForm({
   })
 
   return (
-    <div className="px-4 pb-4">
+    <div className="px-6 pb-4">
       <p className="text-body-2 text-fg-muted pb-4 break-keep">
-        {messages.plan.addToPlanCreateHint.replace(
-          '{title}',
-          withTopicParticle(`${course.courseLabel} ${course.name}`),
-        )}
+        {fillTemplate(messages.plan.addToPlanCreateHint, {
+          title: withTopicParticle(`${course.courseLabel} ${course.name}`),
+        })}
       </p>
 
       <FormAlert message={add.error} />

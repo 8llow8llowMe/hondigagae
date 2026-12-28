@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation'
 
 import { HomeIcon, MyPageIcon, PlanIcon, SearchIcon } from '@/components/icons'
 import { MOBILE_TAB_ITEMS, toLoginHref } from '@/features/nav/menu-items'
-import { isActiveNav } from '@/lib/nav/active'
+import { isActiveTab } from '@/lib/nav/active'
 import { hidesTabBar } from '@/lib/nav/tab-bar'
 import { cn } from '@/lib/utils/cn'
 
@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils/cn'
  * 모바일 하단 탭바 — 아트보드 `01 홈 · D` 그대로.
  *
  * 높이 64, `border-top` 1px, 4칸 grid, 각 칸 최소 44px.
- * **활성은 `--link`(`#1F7A55`) + weight 600** 이다. 비활성은 `--fg-muted` + 500.
+ * **활성은 잉크 글자 + weight 600** 이다. 비활성은 `--fg-muted` + 500.
  *
  * **미로그인이어도 탭 4개를 유지한다.** 탭은 위치가 근육기억이라 숨기면 남은 탭이
  * 이동해 오조작이 늘어난다. 대신 `returnTo` 를 붙여 로그인으로 보낸다.
@@ -40,7 +40,7 @@ export function MobileTabBar({ authed }: { authed: boolean }) {
     >
       <ul className="grid h-full grid-cols-4">
         {MOBILE_TAB_ITEMS.map((item, index) => {
-          const active = isActiveNav(pathname, item.href)
+          const active = isActiveTab(pathname, item.href)
           const Icon = ICONS[index] ?? HomeIcon
           const href = item.protected && !authed ? toLoginHref(item.href) : item.href
 
@@ -51,7 +51,7 @@ export function MobileTabBar({ authed }: { authed: boolean }) {
                 aria-current={active ? 'page' : undefined}
                 className={cn(
                   'focus-visible:ring-brand-500 flex h-full min-h-11 flex-col items-center justify-center gap-1 focus-visible:ring-2 focus-visible:-outline-offset-2 focus-visible:outline-none',
-                  active ? 'text-link font-semibold' : 'text-fg-muted font-medium',
+                  active ? 'text-fg font-semibold' : 'text-fg-muted font-medium',
                 )}
               >
                 <Icon size={24} />

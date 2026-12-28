@@ -68,11 +68,12 @@ export function ConfirmModal({
       footer={
         // 취소가 좌측 — 가이드 §5-2
         <>
-          <Button ref={cancelRef} variant="secondary" onClick={onClose}>
+          <Button ref={cancelRef} variant="secondary" size="lg" onClick={onClose}>
             {cancelLabel}
           </Button>
           <Button
-            variant={destructive ? 'danger' : 'primary'}
+            size="lg"
+            variant={destructive ? 'dangerOutline' : 'primary'}
             disabled={confirmDisabled}
             loading={confirmLoading}
             onClick={onConfirm}

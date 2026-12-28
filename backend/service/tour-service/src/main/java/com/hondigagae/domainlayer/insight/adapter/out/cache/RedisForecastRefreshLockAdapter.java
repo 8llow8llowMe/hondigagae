@@ -4,7 +4,6 @@ import com.hondigagae.domainlayer.insight.application.port.out.ForecastRefreshLo
 import com.hondigagae.redis.properties.RedisProperties;
 import java.time.Duration;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -27,8 +26,8 @@ import org.springframework.stereotype.Component;
  * 기상청 호출이 한 번 더 나갈 뿐이고, 답이 틀리지는 않는다. 정확성이 걸린 락이라면 Redis 를
  * 쓰는 것 자체를 다시 생각해야 한다.
  *
- * <p>캐시 어댑터와 같은 원칙으로 <b>Redis 장애는 예외로 올리지 않는다.</b> 락을 못 잡은 것과
- * 같게 취급하고, 호출부가 락 없이 진행한다.
+ * <p>캐시 어댑터와 같은 원칙으로 <b>Redis 장애는 예외로 올리지 않는다.</b> 남이 잡은 것과
+ * 구분해 {@code UNAVAILABLE} 로 알리고, 호출부가 기다리지 않고 진행한다 (#1565).
  */
 @Slf4j
 @Component
@@ -51,18 +50,18 @@ public class RedisForecastRefreshLockAdapter implements ForecastRefreshLockPort 
     private final RedisProperties redisProperties;
 
     @Override
-    public Optional<String> tryAcquire(String key, Duration ttl) {
+    public Attempt tryAcquire(String key, Duration ttl) {
         String token = UUID.randomUUID().toString();
         try {
             Boolean acquired = stringRedisTemplate.opsForValue()
                 .setIfAbsent(buildKey(key), token, ttl);
-            return Boolean.TRUE.equals(acquired) ? Optional.of(token) : Optional.empty();
+            return Boolean.TRUE.equals(acquired) ? Attempt.acquired(token) : Attempt.heldElsewhere();
         } catch (RedisConnectionFailureException exception) {
             log.warn("Forecast refresh lock skipped, redis unavailable key={}", key);
-            return Optional.empty();
+            return Attempt.unavailable();
         } catch (Exception exception) {
             log.warn("Forecast refresh lock failed key={} reason={}", key, exception.getMessage());
-            return Optional.empty();
+            return Attempt.unavailable();
         }
     }
 

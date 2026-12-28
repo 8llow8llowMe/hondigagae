@@ -1,4 +1,4 @@
-import { MOCK_PLACES } from '@/lib/api/mock/place-data'
+import { MOCK_OUTDOOR_ONLY_PLACE, MOCK_PLACES } from '@/lib/api/mock/place-data'
 import type { PlaceDetail, PlaceImage, PlaceIntro, PlacePetInfo } from '@/types/place'
 
 /**
@@ -301,7 +301,8 @@ const VARIANTS: DetailVariant[] = [
     // 영업 상태 판정 근거 없음 — 배지 없이 원문만 (#294). 지금 dev 의 실상태다
     intro: HOURS_UNKNOWN_INTRO,
     petInfo: MEDIUM_PET_INFO,
-    images: IMAGES,
+    // **세로 변경 금지 사진이 대표다** — 가로 쪽은 첫 조합이 맡는다 (#1544)
+    images: [...IMAGES].reverse(),
     overview: null,
     homepage: null,
     cpyrhtDivCd: 'Type1',
@@ -326,7 +327,9 @@ export function mockPlaceDetail(placeId: string): PlaceDetail | null {
   const summary = MOCK_PLACES[index]
   if (summary === undefined) return null
 
-  const variant = VARIANTS[index % VARIANTS.length] ?? VARIANTS[0]
+  // 제한사항만 있고 세부 조건은 없는 곳이라 `petInfo` 가 null 인 조합을 직접 고른다 (#1513)
+  const outdoorOnly = placeId === MOCK_OUTDOOR_ONLY_PLACE.placeId
+  const variant = VARIANTS[outdoorOnly ? 2 : index % VARIANTS.length] ?? VARIANTS[0]
   if (variant === undefined) return null
 
   return {
@@ -342,7 +345,8 @@ export function mockPlaceDetail(placeId: string): PlaceDetail | null {
     lng: summary.lng,
     firstImage: summary.firstImage,
     firstImage2: summary.firstImage2,
-    cpyrhtDivCd: variant.cpyrhtDivCd,
+    // 목록이 값을 준 곳은 상세도 같다. 같은 `Place` 에서 나오는 값이다 (#1546)
+    cpyrhtDivCd: summary.cpyrhtDivCd ?? variant.cpyrhtDivCd,
     tel: summary.tel,
     homepage: variant.homepage,
     overview: variant.overview,
@@ -358,6 +362,7 @@ export function mockPlaceDetail(placeId: string): PlaceDetail | null {
       "정보 없음" 분기를 로컬에서 볼 수 있다 (`place-data.ts` 주석).
     */
     indoor: summary.indoor,
+    petRestriction: outdoorOnly ? '야외만 반려동물 동반 가능' : null,
     sourceCategory: summary.sourceCategory,
     sourceName: summary.sourceName,
     intro: variant.intro,

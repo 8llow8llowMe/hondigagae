@@ -67,8 +67,10 @@ describe('PlaceFilterPetSync — 마운트 자리', () => {
     return codeOf(relative).match(/<PlaceFilterPetSync\b/g)?.length ?? 0
   }
 
-  it('PlaceMapView(/places 지도 · 담기 지도) 한 번', () => {
-    expect(count('./place-map-view.tsx')).toBe(1)
+  /* `board` 갈래가 먼저 return 하므로 두 배치가 함께 서지 않는다 */
+  it('PlaceMapView 는 배치마다 한 번(/places 지도 · 담기 지도)', () => {
+    expect(count('./place-map-view.tsx')).toBe(2)
+    expect(codeOf('./place-map-view.tsx')).toMatch(/if \(board\) \{[\s\S]*?return \(/)
   })
 
   it('/places 목록 보기 갈래 한 번', () => {
@@ -79,9 +81,8 @@ describe('PlaceFilterPetSync — 마운트 자리', () => {
     expect(count('../plan/plan-add-place-view.tsx')).toBe(1)
   })
 
-  it('필터 바 · 레일 · 칩 줄은 직접 마운트하지 않는다 — 두 곳에 동시에 서는 컴포넌트다', () => {
+  it('필터 바 · 칩 줄은 직접 마운트하지 않는다 — 두 곳에 동시에 서는 컴포넌트다', () => {
     expect(count('./place-map-filter-bar.tsx')).toBe(0)
-    expect(count('./place-filter-rail.tsx')).toBe(0)
     expect(count('./place-filter-chips.tsx')).toBe(0)
   })
 })

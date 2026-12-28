@@ -22,8 +22,14 @@ describe('parseEmergencyBoardParams', () => {
     expect(parseEmergencyBoardParams(params).filters.type).toBe('ANIMAL_PHARMACY')
   })
 
-  it('없는 시설 유형은 예외 없이 전체(null)로 떨어뜨린다 (URL 은 사용자가 고칠 수 있다)', () => {
-    expect(parseEmergencyBoardParams(new URLSearchParams('type=CLINIC')).filters.type).toBeNull()
+  it('없는 시설 유형은 예외 없이 기본값(병원)으로 떨어뜨린다 (URL 은 사용자가 고칠 수 있다)', () => {
+    expect(parseEmergencyBoardParams(new URLSearchParams('type=CLINIC')).filters.type).toBe(
+      DEFAULT_FACILITY_FILTERS.type,
+    )
+  })
+
+  it('`type=ALL` 은 전체(null)로 읽는다', () => {
+    expect(parseEmergencyBoardParams(new URLSearchParams('type=ALL')).filters.type).toBeNull()
   })
 
   /*
@@ -159,6 +165,18 @@ describe('toEmergencyBoardQuery', () => {
     expect(toEmergencyBoardQuery(DEFAULT_EMERGENCY_BOARD_PARAMS)).toBe('')
   })
 
+  it('기본 유형(병원)은 생략하고 전체는 `type=ALL` 로 싣는다', () => {
+    const query = (type: null | 'ANIMAL_HOSPITAL' | 'ANIMAL_PHARMACY') =>
+      toEmergencyBoardQuery({
+        ...DEFAULT_EMERGENCY_BOARD_PARAMS,
+        filters: { ...DEFAULT_FACILITY_FILTERS, type },
+      })
+
+    expect(query('ANIMAL_HOSPITAL')).toBe('')
+    expect(query(null)).toBe('type=ALL')
+    expect(query('ANIMAL_PHARMACY')).toBe('type=ANIMAL_PHARMACY')
+  })
+
   it('boolean 은 기본값과 다를 때만 키를 넣는다', () => {
     const query = toEmergencyBoardQuery({
       filters: { ...DEFAULT_FACILITY_FILTERS, open24Only: true },
@@ -246,6 +264,12 @@ describe('toEmergencyBoardQuery', () => {
 describe('왕복', () => {
   const cases: EmergencyBoardParams[] = [
     DEFAULT_EMERGENCY_BOARD_PARAMS,
+    // 전체 보기 — 기본이 병원이라 `null` 이 주소에 실려야 왕복한다
+    {
+      filters: { ...DEFAULT_FACILITY_FILTERS, type: null },
+      radius: DEFAULT_RADIUS_METERS,
+      regionCode: null,
+    },
     {
       filters: { ...DEFAULT_FACILITY_FILTERS, type: 'ANIMAL_HOSPITAL' },
       radius: 10_000,

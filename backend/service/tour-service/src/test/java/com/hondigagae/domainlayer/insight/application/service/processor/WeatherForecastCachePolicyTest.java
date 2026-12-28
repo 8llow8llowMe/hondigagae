@@ -42,7 +42,7 @@ class WeatherForecastCachePolicyTest {
 
     private static final double JEJU_LAT = 33.4996;
     private static final double JEJU_LNG = 126.5312;
-    private static final LocalDateTime NEXT_PUBLISH = LocalDateTime.of(2026, 8, 27, 14, 10);
+    private static final LocalDateTime NEXT_PUBLISH = LocalDateTime.now().plusHours(2);
 
     @Test
     @DisplayName("신선한 캐시가 있으면 기상청을 부르지 않는다")
@@ -101,6 +101,32 @@ class WeatherForecastCachePolicyTest {
     }
 
     @Test
+    @DisplayName("락 저장소가 고장이고 캐시도 없으면 기다리지 않고 바로 기상청을 부른다 (#1565)")
+    void callsOriginWithoutWaitingWhenLockStoreIsDown() {
+        // 캐시를 채워 줄 락 주인이 없다. 예보 키 54개를 읽는 추천에서는 이 대기가 그대로 쌓였다.
+        FakeCache cache = new FakeCache(null);
+        FakeObservation origin = new FakeObservation();
+        WeatherForecastProcessor processor =
+            processor(cache, origin, new FakeLock(ForecastRefreshLockPort.Attempt.unavailable()), properties(1));
+
+        assertThat(processor.forecastsAt(JEJU_LAT, JEJU_LNG)).hasSize(1);
+        assertThat(origin.calls).isEqualTo(1);
+        assertThat(cache.finds).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("락 저장소가 고장이어도 낡은 캐시가 있으면 그것을 준다 — 기상청 호출 한도를 더 쓰지 않는다 (#1565)")
+    void servesStaleWhenLockStoreIsDown() {
+        FakeCache cache = new FakeCache(cached(true));
+        FakeObservation origin = new FakeObservation();
+        WeatherForecastProcessor processor =
+            processor(cache, origin, new FakeLock(ForecastRefreshLockPort.Attempt.unavailable()), properties(1));
+
+        assertThat(processor.forecastsAt(JEJU_LAT, JEJU_LNG)).hasSize(1);
+        assertThat(origin.calls).isZero();
+    }
+
+    @Test
     @DisplayName("기상청이 실패하면 낡은 캐시라도 준다")
     void servesStaleWhenOriginFails() {
         FakeCache cache = new FakeCache(cached(true));
@@ -136,6 +162,19 @@ class WeatherForecastCachePolicyTest {
         // properties(1) 의 유예는 30분이다. 발표 정각에 만료시키면 그 순간 모든 격자가
         // 동시에 낡아 호출이 몰린다.
         assertThat(cache.storedFreshUntil).isEqualTo(NEXT_PUBLISH.plusMinutes(30));
+    }
+
+    @Test
+    @DisplayName("직전 회차로 대신한 예보도 저장하자마자 낡지 않는다 (#1572)")
+    void keepsFallbackForecastFreshForAWhile() {
+        FakeCache cache = new FakeCache(null);
+        FakeObservation origin = new FakeObservation();
+        origin.nextPublishAt = LocalDateTime.now().minusHours(3);
+
+        processor(cache, origin, new FakeLock(true), properties(1)).forecastsAt(JEJU_LAT, JEJU_LNG);
+
+        assertThat(cache.storedFreshUntil)
+            .isBetween(LocalDateTime.now().plusMinutes(29), LocalDateTime.now().plusMinutes(31));
     }
 
     @Test
@@ -186,6 +225,7 @@ class WeatherForecastCachePolicyTest {
 
     private static final class FakeCache implements WeatherForecastCachePort {
 
+        private int finds;
         private final CachedWeatherQueryResult stored;
         private KmaGridPoint lookedUpGrid;
         private KmaGridPoint storedGrid;
@@ -197,6 +237,7 @@ class WeatherForecastCachePolicyTest {
 
         @Override
         public Optional<CachedWeatherQueryResult> find(KmaGridPoint grid) {
+            finds++;
             lookedUpGrid = grid;
             return Optional.ofNullable(stored);
         }
@@ -213,6 +254,7 @@ class WeatherForecastCachePolicyTest {
 
         private int calls;
         private boolean failing;
+        private LocalDateTime nextPublishAt = NEXT_PUBLISH;
         private KmaGridPoint requestedGrid;
 
         @Override
@@ -224,28 +266,33 @@ class WeatherForecastCachePolicyTest {
             }
             return WeatherObservationQueryResult.builder()
                 .forecasts(List.of(forecast()))
-                .nextPublishAt(NEXT_PUBLISH)
+                .nextPublishAt(nextPublishAt)
                 .build();
         }
     }
 
     private static final class FakeLock implements ForecastRefreshLockPort {
 
-        private final boolean grants;
+        /** 못 잡을 때 주는 결과. null 이면 잡는다. */
+        private final Attempt denial;
         private int acquired;
         private int released;
 
         private FakeLock(boolean grants) {
-            this.grants = grants;
+            this(grants ? null : Attempt.heldElsewhere());
+        }
+
+        private FakeLock(Attempt denial) {
+            this.denial = denial;
         }
 
         @Override
-        public Optional<String> tryAcquire(String key, Duration ttl) {
-            if (!grants) {
-                return Optional.empty();
+        public Attempt tryAcquire(String key, Duration ttl) {
+            if (denial != null) {
+                return denial;
             }
             acquired++;
-            return Optional.of("token");
+            return Attempt.acquired("token");
         }
 
         @Override

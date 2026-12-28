@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test'
+import { expect, type Locator, type Page, test } from '@playwright/test'
 
 /**
  * **확정을 되돌릴 수 있다** — 이슈 #565.
@@ -20,6 +20,16 @@ import { expect, type Page, test } from '@playwright/test'
  * 닫힌 `Menu` 는 `null` 을 렌더한다(`src/components/menu.tsx`). 즉 **정적 마크업 테스트로는
  * 항목도 링크도 볼 수 없다** — 열어서 확인할 수 있는 곳이 여기뿐이다.
  */
+/** 일정 생성 본문의 항목 한 줄 (`PlanItemRequest`) */
+type DraftItem = {
+  day: number
+  sequence: number
+  itemType: string
+  targetId?: string
+  title: string
+  startTime?: string
+}
+
 test.describe('일정 확정과 되돌리기 (#565)', () => {
   /**
    * 폼을 거치지 않고 초안 일정을 하나 만든다 — 시작 상태를 고정하기 위해서다.
@@ -33,9 +43,14 @@ test.describe('일정 확정과 되돌리기 (#565)', () => {
    * 열이 좌측 레일보다 **길 때만** 나타난다 — 3일짜리로는 `grid-template-rows` 를 지워도
    * 간격이 그대로라 처방이 검증되지 않는다(뮤테이션으로 확인).
    */
-  async function createDraftPlan(page: Page, startOffset = 7, dayCount = 3): Promise<string> {
+  async function createDraftPlan(
+    page: Page,
+    startOffset = 7,
+    dayCount = 3,
+    items: DraftItem[] = [],
+  ): Promise<string> {
     return page.evaluate(
-      async ({ offset, dayCount }) => {
+      async ({ offset, dayCount, items }) => {
         const petList = (await (await fetch('/api/bff/members/me/pets')).json()) as {
           dataBody: { pets: { petId: string }[] }
         }
@@ -58,14 +73,14 @@ test.describe('일정 확정과 되돌리기 (#565)', () => {
             startDate: day(offset),
             endDate: day(offset + dayCount - 1),
             petId: petList.dataBody.pets[0]?.petId,
-            items: [],
+            items,
           }),
         })
 
         const created = (await response.json()) as { dataBody: { planId: string } }
         return created.dataBody.planId
       },
-      { offset: startOffset, dayCount },
+      { offset: startOffset, dayCount, items },
     )
   }
 
@@ -79,11 +94,11 @@ test.describe('일정 확정과 되돌리기 (#565)', () => {
     const manageMenu = page.getByRole('button', { name: '일정 관리' })
     const revertItem = page.getByRole('menuitem', { name: '초안으로 되돌리기' })
     /*
-      **정확히 일치로 집는다** (#1154). 초안의 잠긴 항목 `공유 링크 · 확정 후` 도 이 낱말을 품어,
+      **정확히 일치로 집는다** (#1154). 초안의 잠긴 항목 `공유 링크 (확정 후)` 도 이 낱말을 품어,
       기본 부분 일치로는 두 항목이 한 로케이터에 걸린다.
     */
     const shareItem = page.getByRole('menuitem', { name: '공유 링크', exact: true })
-    const lockedShareItem = page.getByRole('menuitem', { name: '공유 링크 · 확정 후' })
+    const lockedShareItem = page.getByRole('menuitem', { name: '공유 링크 (확정 후)' })
 
     /*
       **정방향은 버튼, 역방향은 메뉴다** (#653 · 진단 PL-2 · 명세 D11-2). 390 실측에서
@@ -106,7 +121,7 @@ test.describe('일정 확정과 되돌리기 (#565)', () => {
       **초안의 공유는 잠긴 채 보인다** (#628 → #1154). 서버가 초안 공유를 `PLAN_022` 로 막으므로
       **누를 수 있는 항목은 여전히 없다** — 누군가 "일단 띄우고 오류로 안내하자" 로 되돌리면 첫
       단언에서 걸린다. 다만 감추기만 했더니 사용자가 공유 기능이 없는 줄 알아(2026-10-06 사용성
-      점검) 비활성 `공유 링크 · 확정 후` 가 자리와 조건을 알린다.
+      점검) 비활성 `공유 링크 (확정 후)` 가 자리와 조건을 알린다.
     */
     await expect(shareItem).toHaveCount(0)
     await expect(lockedShareItem).toBeDisabled()
@@ -266,6 +281,82 @@ test.describe('일정 확정과 되돌리기 (#565)', () => {
     보는 것이 요지다. 두 일정을 따로 만들면 "상태가 가른다" 가 아니라 "일정이 다르다" 가
     된다.
   */
+  /*
+    **확정 전 점검의 연결** (#1425 · #1478 · 명세 D26). 순수 판정(`confirm-check.test.ts`)과 시트
+    마크업(`plan-confirm-check-modal.test.ts`)은 단위가 지키지만, `확정하기` 가 시트를 먼저 세우고 전이를
+    부르지 않는 것 · `고치러 가기` 가 시트를 닫고 그 일자로 포커스를 옮기는 것 · `그대로 확정` 이 전이를
+    부르는 것은 클릭과 react-query 왕복이라 여기서만 보인다. 위 테스트들은 빈 일정이라 시트가 서지 않는다.
+  */
+  test('확정 전 점검 — 문제가 있으면 시트가 먼저 서고, 고치러 가기 · 그대로 확정이 이어진다', async ({
+    page,
+  }) => {
+    await page.goto('/plans')
+    // 1일차: 15:00 → 12:30 역행 + 식사 없음. 2일차는 문제가 없어 시트에 서지 않는다
+    const planId = await createDraftPlan(page, 7, 2, [
+      {
+        day: 1,
+        sequence: 0,
+        itemType: 'PLACE',
+        targetId: '212481712381923335',
+        title: '제주현대미술관',
+        startTime: '15:00:00',
+      },
+      {
+        day: 1,
+        sequence: 1,
+        itemType: 'PLACE',
+        targetId: '212481712381923329',
+        title: '가세오름',
+        startTime: '12:30:00',
+      },
+      {
+        day: 2,
+        sequence: 0,
+        itemType: 'MEAL',
+        targetId: '212481712381923334',
+        title: '동문재래시장',
+        startTime: '12:00:00',
+      },
+    ])
+
+    // 상태 전이는 `PUT /plans/{planId}` 다(`updatePlan`) — 시트가 선 동안 나가지 않아야 한다
+    const statusRequests: string[] = []
+    page.on('request', (request) => {
+      if (
+        request.method() === 'PUT' &&
+        new URL(request.url()).pathname.endsWith(`/plans/${planId}`)
+      ) {
+        statusRequests.push(request.url())
+      }
+    })
+
+    await page.goto(`/plans/${planId}`)
+
+    const confirmAction = page.getByRole('button', { name: '일정 확정하기' })
+    const sheet = page.getByRole('dialog', { name: '확정 전에 살펴볼 곳이 있어요' })
+
+    // ── 확정하기 → 시트가 먼저 선다. 전이는 나가지 않는다 ──────────────────
+    await confirmAction.click()
+    await expect(sheet).toBeVisible()
+    await expect(sheet.getByText('식사 일정이 없어요')).toBeVisible()
+    await expect(sheet.getByRole('button', { name: '2일차 고치러 가기' })).toHaveCount(0)
+    expect(statusRequests).toEqual([])
+
+    // ── 고치러 가기 → 시트가 닫히고 그 일자 제목이 포커스를 받는다 ─────────
+    await sheet.getByRole('button', { name: '1일차 고치러 가기' }).click()
+    await expect(sheet).toHaveCount(0)
+    await expect(page.locator('#day1')).toBeFocused()
+    expect(statusRequests).toEqual([])
+
+    // ── 다시 확정하기 → 그대로 확정 → 전이가 나가고 확정으로 넘어간다 ────────
+    await confirmAction.click()
+    await expect(sheet).toBeVisible()
+    await sheet.getByRole('button', { name: '그대로 확정' }).click()
+    await expect(sheet).toHaveCount(0)
+    await expect(confirmAction).toHaveCount(0)
+    expect(statusRequests).toHaveLength(1)
+  })
+
   test('완료 전에는 동행견을 고치고, 완료되면 그 자리가 사라진다', async ({ page }) => {
     await page.goto('/plans')
     /*
@@ -278,6 +369,10 @@ test.describe('일정 확정과 되돌리기 (#565)', () => {
 
     const manageMenu = page.getByRole('button', { name: '일정 관리' })
     const petsGroup = page.getByRole('group', { name: '동행 반려견' })
+
+    // 출발 당일은 개요가 목록처럼 `오늘 1일차` 로 부른다 (#1446 · `tripPhaseOf`) — `D-DAY` 가 아니다
+    await expect(page.getByText('오늘 1일차').first()).toBeVisible()
+    await expect(page.getByText('D-DAY')).toHaveCount(0)
 
     // ── 초안 — 고칠 수 있다 ───────────────────────────────────────────────
     await manageMenu.click()
@@ -294,8 +389,9 @@ test.describe('일정 확정과 되돌리기 (#565)', () => {
     /*
       ── 완료로 민다 ───────────────────────────────────────────────────────
 
-      **출발 당일의 `여행 완료하기` 는 메뉴 안이다** (#732 · #971). `planPhaseOf` 가 D-DAY 를
+      **출발 당일의 `여행 완료하기` 는 메뉴 안이다** (#732 · #971). `planPhaseOf` 가 출발 당일을
       아직 upcoming 에 두므로 전폭 버튼으로는 올리지 않고, 서버가 허용하므로 메뉴에는 있다.
+      개요 표기만 그날을 `오늘 1일차` 로 부른다 (#1446 · `tripPhaseOf`) — 액션 자리는 그대로다.
     */
     await page.getByRole('button', { name: '일정 확정하기' }).click()
     await expect(page.getByRole('button', { name: '여행 완료하기' })).toHaveCount(0)
@@ -325,15 +421,30 @@ test.describe('일정 확정과 되돌리기 (#565)', () => {
     `href` 로 넣은 것이 핵심이라 링크로 남아 있는지까지 본다 — `onSelect` + `router.push` 로
     흉내내면 새 탭·가운데클릭·주소 복사가 죽는다 (`menu.tsx` 주석).
   */
-  test('일자 오버플로에 다시 만들기가 링크로 있다', async ({ page }) => {
+  test('다시 만들기가 빈 날에는 버튼 링크로, 채운 날에는 일자 메뉴의 링크로 있다', async ({
+    page,
+  }) => {
     await page.goto('/plans')
-    const planId = await createDraftPlan(page)
+    const planId = await createDraftPlan(page, 7, 2, [
+      {
+        day: 1,
+        sequence: 0,
+        itemType: 'PLACE',
+        targetId: '212481712381923335',
+        title: '제주현대미술관',
+        startTime: '15:00:00',
+      },
+    ])
 
     await page.goto(`/plans/${planId}`)
 
-    // 액션은 판정·항목을 읽은 뒤에 온다 — 제목 줄에 남는 것은 `⋯` 하나다
-    // (`장소 추가` 는 모달이 아니라 라우트라 `ButtonLink` = `<a>` 다)
     await expect(page.getByRole('link', { name: '장소 추가' }).first()).toBeVisible()
+
+    // 빈 2일차 — 펼치지 않아도 보인다
+    await expect(page.getByRole('link', { name: 'AI로 이 날 다시 만들기' })).toHaveAttribute(
+      'href',
+      `/plans/${planId}/days/2/regenerate`,
+    )
 
     await page.getByRole('button', { name: '1일차 관리' }).click()
 
@@ -342,18 +453,6 @@ test.describe('일정 확정과 되돌리기 (#565)', () => {
     await expect(regenerate).toHaveAttribute('href', `/plans/${planId}/days/1/regenerate`)
   })
 
-  /*
-    **`.rail-layout-split` 의 층 규약이다** (#653 · 명세 D11-3, `app/globals.css`).
-
-    이 클래스가 약속하는 것은 *"레일이 본문 앞뒤 둘로 갈리고, `lg` 미만에서는 DOM 순서대로
-    쌓인다"* 이고 **그 약속은 브라우저가 계산해야 보인다** — 클래스가 붙었는지로는 검증되지
-    않는다 (testing-guide.md §12 의 "공용 컴포넌트의 반응형 계약" 갈래).
-    `PlanDetailSection` 은 React Query 훅을 들어 `renderToStaticMarkup` 으로 볼 수 없고,
-    이 클래스의 사용처는 지금 이 화면 하나라 **모든 사용처를 보는 것**이기도 하다.
-
-    **픽셀 임계값(`< 844` 같은 것)은 재지 않는다.** 그것이 §12 가 막는 "화면 고유의 배치" 다
-    — 개요 카드가 한 줄만 늘어도 깨진다. 순서만 본다.
-  */
   /**
    * 화면에 실제로 읽히는 세로 순서.
    *
@@ -395,11 +494,11 @@ test.describe('일정 확정과 되돌리기 (#565)', () => {
    *
    * **승격은 담을 것이 있을 때만 일어난다** — #665 는 시간만 보고 올려서 빈 카드가 전날
    * 화면 맨 위에 섰다. 갓 만든 일정의 목록은 비어 있으므로, 승격 갈래를 보려면 먼저
-   * 채워야 한다. 채워지는 순간 카드가 요약 모드로 위 레일로 옮겨 간다.
+   * 채워야 한다.
    */
   async function fillPacking(page: Page) {
     await page.getByRole('button', { name: 'AI로 준비물 챙기기' }).click()
-    await expect(page.getByText(/\d+개 중 \d+개 챙김/)).toBeVisible()
+    await expect(page.getByText(/\d+개 중 \d+개 챙겼어요\. 이 일정에 저장돼요/)).toBeVisible()
   }
 
   test('모바일에서 일자가 준비물보다 먼저다 — D-7 (기본)', async ({ page }) => {
@@ -418,16 +517,12 @@ test.describe('일정 확정과 되돌리기 (#565)', () => {
   })
 
   /**
-   * **출발이 가깝고 담을 것이 있으면 준비물이 일자 위다** (#665 승격 · **#732 내용 조건** ·
-   * 명세 D11-9).
-   *
-   * #653 이 준비물을 일자 뒤로 내린 근거가 _"준비물은 출발 전날 과업"_ 이었는데, **바로 그
-   * 출발 전날에는 뒤집힌다.** 승격 판정 자체(경계 · 자정 · 빈 목록)는
-   * `packing-promotion.test.ts` 가 잠그고, 여기가 보는 것은 **그 판정이 실제 DOM 순서로
-   * 나타나는가** 다 — `PlanDetailSection` 은 React Query 훅을 들어
-   * `renderToStaticMarkup` 으로 볼 수 없다.
+   * **출발이 가까우면 일자 위에 준비물로 가는 한 줄이 선다** (#665 · #732). 목록은 제자리에 있고
+   * 그 줄이 몇 개를 챙겼는지 말하며 목록으로 데려간다.
    */
-  test('모바일에서 준비물이 일자보다 먼저다 — D-1 · 담을 것이 있을 때 (승격)', async ({ page }) => {
+  test('모바일에서 준비물로 가는 줄이 일자보다 먼저다 — D-1 · 담을 것이 있을 때', async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/plans')
     const planId = await createDraftPlan(page, 1)
@@ -435,12 +530,15 @@ test.describe('일정 확정과 되돌리기 (#565)', () => {
     await page.goto(`/plans/${planId}`)
     await fillPacking(page)
 
+    const strip = page.getByRole('link', { name: /준비물 \d+개 중 \d+개 챙겼어요/ })
+    await expect(strip).toBeVisible()
+    const stripY = (await strip.boundingBox())?.y ?? Number.NaN
     const order = await verticalOrder(page)
+    expect(stripY).toBeLessThan(order.day)
+    expect(order.packing).toBeLessThan(order.banner)
 
-    expect(order.packing).toBeLessThan(order.day)
-
-    /* **승격이 배너까지 끌어올리지 않는다** — 배너는 상시 진입점이라 D-day 와 무관하다 */
-    expect(order.day).toBeLessThan(order.banner)
+    await strip.click()
+    await expect(page.getByRole('heading', { name: '여행 준비물' })).toBeInViewport()
   })
 
   /**
@@ -465,83 +563,29 @@ test.describe('일정 확정과 되돌리기 (#565)', () => {
     expect(order.day).toBeLessThan(order.packing)
   })
 
-  /**
-   * **데스크톱 좌 레일의 보이는 순서는 두 갈래가 같다** (명세 D11-9-3 · D11-8).
-   *
-   * 준비물이 `row 1` 끝에 붙든 `row 2` 머리에 오든 두 행이 세로로 이어 붙어 있어 좌측
-   * 열에서 읽는 자리가 같다 — **CSS 없이 DOM 이동만으로** 모바일 순서와 데스크톱 순서를
-   * 동시에 만족하는 근거가 이것이고, 그 근거는 브라우저가 계산해야 보인다.
-   *
-   * 간격도 함께 잰다. `.rail-layout-split` 의 `grid-template-rows: max-content minmax(0, 1fr)`
-   * 을 `auto` 로 되돌리면 두 행에 걸친 일자 열의 초과분이 `row 1` 에 얹혀 위·아래 레일
-   * 사이가 벌어진다(#653 실측 325~523px) — 승격으로 `row 1` 이 준비물 높이만큼 길어져도
-   * 그 처방이 그대로 사는지 보는 자리다.
-   */
-  for (const branch of [
-    { name: '비승격 (D-7)', startOffset: 7 },
-    { name: '승격 (D-1)', startOffset: 1 },
-  ]) {
-    test(`데스크톱 좌 레일의 순서와 간격은 그대로다 — ${branch.name}`, async ({ page }) => {
+  /** 데스크톱은 왼쪽이 일자, 오른쪽이 준비물과 급할 때다. 출발이 가까워도 자리가 바뀌지 않는다 */
+  for (const startOffset of [7, 1]) {
+    test(`데스크톱에서 준비물은 일자 오른쪽 열에 선다 — D-${startOffset}`, async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 900 })
       await page.goto('/plans')
-      /*
-        **일자 열이 좌측 레일보다 길어야 한다** — 그래야 `grid-row: 1 / span 2` 인 일자
-        열의 초과분이 어느 행으로 가는지가 간격에 나타난다. 10일은 재생성 차단선(11일)
-        아래이고, 초과분 분배가 확실히 일어날 만큼 길다.
-      */
-      const planId = await createDraftPlan(page, branch.startOffset, 10)
+      const planId = await createDraftPlan(page, startOffset)
 
       await page.goto(`/plans/${planId}`)
-      // 승격은 담을 것이 있을 때만이다 (#732) — 갈래를 보려면 먼저 채운다
-      if (branch.startOffset === 1) await fillPacking(page)
+      if (startOffset === 1) await fillPacking(page)
 
-      const title = page.getByRole('heading', { level: 1 })
-      const packing = page.getByRole('heading', { name: '여행 준비물' })
-      const banner = page.getByRole('link', { name: /가는 곳 주변 병원·약국/ })
-      const day = page.getByRole('heading', { name: '1일차' }).first()
-      for (const target of [title, packing, banner, day]) {
+      const box = async (target: Locator) => {
         await expect(target).toBeVisible()
-      }
-
-      const box = async (target: typeof title) => {
         const rect = await target.boundingBox()
         if (rect === null) throw new Error('레이아웃을 재지 못했다')
         return rect
       }
+      const packing = await box(page.getByRole('heading', { name: '여행 준비물' }))
+      const banner = await box(page.getByRole('link', { name: /가는 곳 주변 병원·약국/ }))
+      const day = await box(page.getByRole('heading', { name: '1일차' }).first())
 
-      // 좌측 열의 보이는 순서 — 개요 → 준비물 → 배너
-      expect((await box(title)).y).toBeLessThan((await box(packing)).y)
-      expect((await box(packing)).y).toBeLessThan((await box(banner)).y)
-
-      // 준비물은 좌측 레일이다 — 일자 열로 건너가지 않는다
-      expect((await box(packing)).x).toBeLessThan((await box(day)).x)
-
-      /*
-        위·아래 레일 사이 24. **스택의 상자가 아니라 카드의 상자로 잰다** — 위 스택의
-        `md:p-6`(아래 24)과 아래 스택의 `md:pt-0` 이 만드는 값이라 눈에 보이는 간격이다.
-      */
-      await expect
-        .poll(() =>
-          page.evaluate(() => {
-            const cardsOf = (selector: string) => {
-              const stack = document.querySelector(selector)
-              if (stack === null) return []
-              return [...stack.children]
-                .map((child) => child.getBoundingClientRect())
-                .filter((rect) => rect.height > 0)
-            }
-
-            const top = cardsOf('.rail-split-top')
-            const bottom = cardsOf('.rail-split-bottom')
-            if (top.length === 0 || bottom.length === 0) return Number.NaN
-
-            return Math.round(
-              Math.min(...bottom.map((rect) => rect.top)) -
-                Math.max(...top.map((rect) => rect.bottom)),
-            )
-          }),
-        )
-        .toBe(24)
+      expect(packing.x).toBeGreaterThan(day.x)
+      expect(packing.y).toBeLessThan(banner.y)
+      expect(Math.abs(banner.x - packing.x)).toBeLessThanOrEqual(1)
     })
   }
 })
@@ -602,7 +646,7 @@ test.describe('일정 복사 진입점 (#617)', () => {
 
     await copyItem.click()
     // `role="dialog"` 다 — 입력 폼이고 되돌릴 수 없는 확인이 아니다(D6)
-    await expect(page.getByRole('dialog', { name: '일정 복사' })).toBeVisible()
+    await expect(page.getByRole('dialog', { name: '이 일정을 복사할까요?' })).toBeVisible()
   })
 
   test('다가오는 초안 메뉴에는 없다 — 아직 다녀오지 않은 일정이다', async ({ page }) => {

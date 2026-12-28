@@ -57,7 +57,7 @@ describe('PlanReviewPanel — 후기가 없으면(200 + null, #979) 빈 상태�
   it('후기가 없으면 쓰기 CTA 를 주고 재시도 버튼을 달지 않는다', () => {
     const markup = render({ status: 'missing', mode: 'view' })
 
-    expect(markup).toContain(messages.plan.reviewEmptyTitle)
+    expect(markup).toContain(messages.plan.reviewEmptyDescription)
     expect(markup).toContain(messages.plan.reviewWriteAction)
     expect(markup).not.toContain(messages.common.retry)
   })
@@ -113,7 +113,7 @@ describe('PlanReviewPanel — 조회 실패', () => {
     const markup = render({ status: 'blocked', errorMessage: '존재하지 않는 여행 일정입니다.' })
 
     expect(markup).toContain('존재하지 않는 여행 일정입니다.')
-    expect(markup).not.toContain(messages.plan.reviewEmptyTitle)
+    expect(markup).not.toContain('아직 후기가 없어요')
     expect(markup).not.toContain(messages.plan.reviewWriteAction)
     expect(markup).not.toContain(messages.common.retry)
   })

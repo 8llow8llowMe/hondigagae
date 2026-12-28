@@ -11,6 +11,8 @@ export const favoriteMessages = {
   unsave: '저장 해제',
 
   saveToast: '저장했어요',
+  /** 무엇을 저장했는지 이름으로 말한다. `{place}` 는 조사까지 붙은 이름이다 */
+  saveNamedToast: '{place} 저장했어요',
   unsaveToast: '저장을 해제했어요',
 
   errorTitle: '저장하지 못했어요',
@@ -44,9 +46,8 @@ export const favoriteMessages = {
    */
   sortFixed: '최근 저장순',
   /** `12/100곳`. 상한을 미리 말해 저장 실패로 알게 되는 것을 막는다 (아트보드 01) */
-  countOfMax: '{count}/{max}곳',
-  /** 상한 도달 — 숨기지 않고 이유와 해결 방법을 함께 낸다 (아트보드 02) */
-  limitReachedBadge: '가득 찼어요',
+  countLine: '{count}곳을 저장했어요. {max}곳까지 저장할 수 있어요.',
+  countLimitReached: '{count}곳을 모두 채웠어요.',
   /**
    * **상태를 다시 말하지 않고 할 일만 말한다.** 3층 표면으로 옮기며 개수(`100/100곳`) ·
    * 배지(`가득 찼어요`) · 이 문장이 카드 머리 한 덩어리로 붙었는데, 예전 문구
@@ -56,10 +57,9 @@ export const favoriteMessages = {
    */
   limitReachedDescription: '새로 저장하려면 여기서 몇 곳을 해제해 주세요.',
 
-  emptyTitle: '아직 저장한 장소가 없어요',
-  emptyDescription:
-    '장소 상세에서 북마크를 누르면 여기 모여요. 저장해 두면 AI가 일정을 짤 때 먼저 넣어 볼 수 있어요.',
-  emptyAction: '장소 둘러보기',
+  emptyTitle: '저장한 장소가 없어요',
+  emptyDescription: '장소 상세에서 저장해 두면 여기에 모여요.',
+  emptyAction: '장소 찾아보기',
 
   /** 목록 조회 실패. **"저장은 그대로 남아 있어요" 가 핵심이다** — 데이터가 사라진 것이 아니다 */
   loadFailedTitle: '목록을 불러오지 못했어요',
@@ -69,9 +69,8 @@ export const favoriteMessages = {
    * 요약 조회가 실패한 행. **행을 감추지 않는다** — 감추면 "저장한 게 사라졌다" 가 된다
    * (아트보드 01 주석). 이름이 없으니 placeId 로 상세에 갈 길을 준다.
    */
-  missingTitle: '이름을 불러오지 못했어요',
-  missingTitlePlaceId: '장소 번호 {placeId}',
-  missingTitleAction: '장소 상세에서 열기',
+  missingTitle: '지금은 볼 수 없는 장소예요',
+  missingDescription: '정보를 불러오지 못했어요. 장소를 열어 다시 확인해 보세요.',
 
   /**
    * 행의 아이콘 토글 이름. `{title}` 이 없는 행에서는 `save`/`unsave` 만 쓴다.
@@ -91,8 +90,8 @@ export const favoriteMessages = {
     **토글 이름을 그대로 인용한다.** `preferFavoritesLabel` 과 한 글자라도 갈리면
     사용자가 화면에서 그 컨트롤을 찾지 못한다.
   */
-  aiHint:
-    '저장한 곳은 AI 일정에 먼저 넣을 수 있어요. 조건 입력에서 「저장한 곳 먼저 넣기」를 켜 주세요.',
+  aiHint: '저장한 곳은 AI 일정에 먼저 넣을 수 있어요.',
+  backToMypage: '내 정보로',
   aiHintAction: 'AI 일정 만들기',
 
   /** 마이페이지·아바타 팝오버 진입점 */

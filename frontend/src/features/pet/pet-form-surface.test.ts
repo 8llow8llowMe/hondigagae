@@ -58,21 +58,22 @@ describe.each([
   })
 })
 
-describe('등록 — 카드 하나 (#464)', () => {
-  it('뷰가 lead 카드를 그린다', () => {
+describe('등록 — 구획 하나 (#464)', () => {
+  it('뷰가 구획 하나를 그리고 화면 제목을 이름으로 빌린다', () => {
     expect(createView).toContain("import { Surface } from '@/components/surface'")
-    expect(createView).toMatch(/<Surface\s+lead\b/)
+    expect(createView).toMatch(/<Surface\s+titleId="pet-create-heading"/)
     expect(createView.match(/<Surface[\s/>]/g)).toHaveLength(1)
   })
 
-  it('카드 제목은 페이지 이름이다 — 카드가 하나뿐이다', () => {
+  it('보이는 제목은 페이지 이름이다', () => {
+    expect(createView).toContain('titleId="pet-create-heading"')
     expect(createView).toContain('title={messages.pet.newTitle}')
   })
 
-  it('목록으로 는 카드 밖이다 — 페이지가 세운다', () => {
-    // 하던 일이 있으면 그 화면으로, 없으면 목록으로 간다 (#1153) — 어느 쪽이든 페이지가 세운다
-    expect(newPage).toContain("href={returnTo ?? '/pets'}")
-    expect(createView).not.toContain('backToList')
+  it('뒤로 가기는 하던 일이 있으면 그 화면으로, 없으면 목록으로 간다 (#1153)', () => {
+    expect(createView).toContain("href: returnTo ?? '/pets'")
+    // 화면에 뒤로 가기가 둘이 되지 않는다
+    expect(newPage).not.toContain('BackLink')
   })
 
   it('폼 래퍼가 INSET_CLASS.card 를 쓴다', () => {
@@ -81,21 +82,17 @@ describe('등록 — 카드 하나 (#464)', () => {
   })
 })
 
-describe('수정 — 카드 둘 (#464)', () => {
+describe('수정 — 구획 둘 (#464)', () => {
   /*
     **카드 경계가 "바로 반영" 과 "저장해야 반영" 을 가른다.** 2a 때는 `PetPhotoSection` 의
     `border-b` 와 삭제의 `border-t` 가 그 일을 했다 — 그 수제 구분선이 돌아오면 카드가
     한 장으로 합쳐진 것이다.
   */
   it('카드가 둘이다 — 사진·대표와 정보 수정', () => {
-    /*
-      제목을 가진 카드는 둘이고(`PhotoCard` · `FormCard` — 로딩 갈래도 같은 둘을 쓴다),
-      나머지 하나는 오류 한 장이다(아래 단언)
-    */
+    // 나머지 하나는 오류 한 장이다(아래 단언)
     expect(editView.match(/<Surface[\s/>]/g)).toHaveLength(3)
-    expect(editView.match(/title=\{messages\.pet\./g)).toHaveLength(2)
     expect(editView).toContain('title={messages.pet.photoSectionTitle}')
-    expect(editView).toContain('title={messages.pet.editFormTitle}')
+    expect(editView).toMatch(/<Surface\s+titleId="pet-edit-heading"/)
   })
 
   it('로딩·오류도 카드 안이다 — 카드가 생겼다 사라지지 않는다', () => {
@@ -103,28 +100,22 @@ describe('수정 — 카드 둘 (#464)', () => {
     expect(editView.match(/<Surface aria-label=/g)).toHaveLength(1)
     expect(editView.match(/<PhotoCard busy>/g)).toHaveLength(1)
     expect(editView.match(/<FormCard busy>/g)).toHaveLength(1)
-    expect(editView).toMatch(/<ErrorState\s+inset="card"/)
+    expect(editView).toMatch(/<ErrorState\s+full\s+inset="card"/)
   })
 
-  /*
-    **폼 카드가 주인공이다** — `DESIGN.md §3-1` 은 `lead` 를 "화면의 주인공 섹션" 으로
-    못박는다. 등록 화면과 같은 폼이 같은 크기로 서야 한다.
-  */
-  it('lead 는 폼 카드가 갖는다', () => {
-    expect(editView).toMatch(/<Surface\s+lead\s+titleId="pet-edit-heading"/)
-  })
-
-  it('폼 카드 제목이 페이지 이름과 갈린다 — h1 과 같은 문구를 두 번 말하지 않는다', () => {
+  it('보이는 제목이 아이 이름을 말한다 — sr-only h1 과 같은 문구를 되풀이하지 않는다', () => {
     expect(editPage).toContain('{messages.pet.editTitle}')
-    expect(editView).not.toContain('title={messages.pet.editTitle}')
+    expect(editView).toContain('fillTemplate(messages.pet.editFormTitle, { name: pet.name })')
   })
 
-  it('삭제와 목록으로 는 카드 밖 한 묶음이다', () => {
-    // 카드 안에 들어가면 폼 카드 닫힘 뒤가 아니라 그 사이에 오게 된다
-    const afterCards = editView.slice(editView.lastIndexOf('</FormCard>'))
+  it('삭제는 입력 끝, 저장 버튼 앞에 선다', () => {
+    expect(editView).toMatch(/beforeSubmit=\{<PetDeleteSection/)
+    expect(form.indexOf('{beforeSubmit}')).toBeGreaterThan(-1)
+    expect(form.indexOf('{beforeSubmit}')).toBeLessThan(form.lastIndexOf('type="submit"'))
+  })
 
-    expect(afterCards).toContain('<PetDeleteSection')
-    expect(afterCards).toContain('href="/pets"')
+  it('뒤로 가기는 목록이다', () => {
+    expect(editView).toContain("href: '/pets'")
   })
 
   it('폼 래퍼가 INSET_CLASS.card 를 쓴다', () => {
@@ -135,8 +126,7 @@ describe('수정 — 카드 둘 (#464)', () => {
 
 describe('PetForm — 카드 안에 드는 폼 (#464)', () => {
   /*
-    **`footer` prop 을 걷었다.** 삭제와 `목록으로` 가 둘 다 카드 밖으로 나가면서 폼이
-    자기 아래에 남의 것을 그릴 이유가 사라졌다 — 배치는 `PetEditView` 가 갖는다.
+    저장 버튼 **아래**에 남의 것을 그리지 않는다. 삭제는 `beforeSubmit` 으로 버튼 앞에 선다.
   */
   it('footer prop 이 없다', () => {
     expect(form).not.toContain('footer')

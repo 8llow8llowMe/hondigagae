@@ -3,10 +3,14 @@ import Link from 'next/link'
 import { ChevronRightIcon } from '@/components/icons'
 import { PetAvatar } from '@/components/pet-avatar'
 import { PlanStatusBadge } from '@/features/plan/plan-status-badge'
+import { messages } from '@/lib/messages'
 import { planCompanionLabel, type PlanCompanions } from '@/lib/plan/companion-pets'
-import { formatPlanDateRange, planPhaseOf } from '@/lib/plan/date'
+import { tripPhaseOf } from '@/lib/plan/date'
+import { needsCompletionPrompt } from '@/lib/plan/list'
 import { planPhaseLabel, planPhaseNote } from '@/lib/plan/phase-text'
+import { spokenDateRange } from '@/lib/plan/spoken-date'
 import { INSET_CLASS } from '@/lib/ui/inset'
+import { cn } from '@/lib/utils/cn'
 import type { PlanSummaryItem } from '@/types/plan'
 
 /**
@@ -28,6 +32,7 @@ export function PlanRow({
   plan,
   companions,
   today,
+  periodEmphasized = false,
 }: {
   plan: PlanSummaryItem
   /**
@@ -43,54 +48,61 @@ export function PlanRow({
    */
   companions: PlanCompanions
   today: Date
+  /**
+   * 목록에 같은 제목이 또 있으면 켠다 (#1433, `duplicatedPlanTitles`). 날짜 줄을 캡션 회색에서
+   * 본문 무게로 올려 제목 다음으로 읽히게 한다 — 기간이 곧 그 행의 이름이 된다.
+   */
+  periodEmphasized?: boolean
 }) {
-  const phase = planPhaseOf(plan.startDate, plan.endDate, today)
+  /*
+    목록은 출발 당일부터 `여행 중 · 오늘 1일차` 다 (#1433 · `tripPhaseOf`). 칸 나누기
+    (`groupPlans`)도 같은 함수를 봐서 행과 칸 제목이 어긋나지 않는다
+  */
+  const phase = tripPhaseOf(plan.startDate, plan.endDate, today)
   const phaseLabel = planPhaseLabel(phase)
   const phaseNote = planPhaseNote(phase)
   // 아바타는 이름을 부를 아이가 있을 때만 선다 — "동행 반려견 없음" 옆의 원형은 없는 아이를 그린다
   const lead = companions.kind === 'listed' ? companions.pets[0] : undefined
   const companion = planCompanionLabel(companions)
+  const completionPrompt = needsCompletionPrompt(plan, today)
 
   return (
     <li className={INSET_CLASS.card}>
       <Link
         href={`/plans/${plan.planId}`}
-        className="focus-visible:ring-brand-500 flex flex-col gap-2 py-4 focus-visible:ring-2 focus-visible:-outline-offset-2 focus-visible:outline-none lg:flex-row lg:items-center lg:gap-5 lg:py-5"
+        className="focus-visible:ring-brand-500 flex items-center gap-4 rounded-md py-4 focus-visible:ring-2 focus-visible:outline-none"
       >
-        {/* min-w-0 이 함께 있어야 한다 — flex 항목의 기본 min-width:auto 는 min-content
-            아래로 못 내려가고, 한국어 keep-all 이라 긴 제목 전체가 하나의 덩어리다 */}
-        <span className="flex min-w-0 flex-1 items-start justify-between gap-2 lg:block">
-          <span className="min-w-0">
-            <span className="flex items-center gap-2">
-              <span className="text-title-2 text-fg font-semibold break-keep">{plan.title}</span>
-              {/* 데스크톱은 제목 옆, 모바일은 행 우측 상단 — 위치만 다르고 같은 배지다 */}
-              <PlanStatusBadge status={plan.status} className="hidden lg:inline-flex" />
-            </span>
-            <span className="text-caption text-fg-muted mt-1 block font-medium tabular-nums">
-              {formatPlanDateRange(plan.startDate, plan.endDate)}
-              {/* 여행 중일 때만 붙는다 — 기둥의 `여행 중` 이 며칠째인지까지는 못 말한다 */}
-              {phaseNote !== null && ` · ${phaseNote}`}
-            </span>
+        <span className="min-w-0 flex-1">
+          <span className="text-title-2 text-fg block font-bold break-keep">{plan.title}</span>
+          <span
+            className={cn(
+              'text-body-2 block tabular-nums',
+              // 제목이 겹치면 날짜가 둘을 가르는 유일한 단서다
+              periodEmphasized ? 'text-fg font-semibold' : 'text-fg-muted',
+            )}
+          >
+            {spokenDateRange(plan.startDate, plan.endDate)}
+            {phaseNote !== null && `, ${phaseNote}`}
           </span>
-
-          <PlanStatusBadge status={plan.status} className="lg:hidden" />
+          <span className="text-body-2 mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+            <PlanStatusBadge status={plan.status} />
+            {phaseLabel !== null && (
+              <span className="text-fg font-semibold tabular-nums">{phaseLabel}</span>
+            )}
+            {companion !== null && (
+              <span className="text-fg-muted inline-flex items-center gap-1.5">
+                {lead !== undefined && <PetAvatar url={lead.profileImageUrl} />}
+                {companion}
+              </span>
+            )}
+            {completionPrompt && (
+              <span className="text-fg font-semibold">
+                {messages.plan.completionPrompt} {messages.plan.completionPromptAction}
+              </span>
+            )}
+          </span>
         </span>
-
-        {companion !== null && (
-          <span className="hidden shrink-0 items-center gap-2 lg:flex">
-            {/* 아바타는 대표 하나다 — 5마리까지 늘어나면 행의 폭이 터진다. 수는 글자가 말한다 */}
-            {lead !== undefined && <PetAvatar url={lead.profileImageUrl} size="lg" />}
-            <span className="text-body-2 text-fg-muted font-medium">{companion}</span>
-          </span>
-        )}
-
-        {phaseLabel !== null && (
-          <span className="text-body-2 text-fg self-end font-bold whitespace-nowrap tabular-nums lg:w-14 lg:self-auto lg:text-right">
-            {phaseLabel}
-          </span>
-        )}
-
-        <ChevronRightIcon size={20} className="text-fg-subtle hidden shrink-0 lg:block" />
+        <ChevronRightIcon size={20} aria-hidden className="text-fg shrink-0" />
       </Link>
     </li>
   )

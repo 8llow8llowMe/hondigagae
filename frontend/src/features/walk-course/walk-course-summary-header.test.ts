@@ -7,7 +7,10 @@ import {
   WalkCourseDetailSection,
   type WalkCourseDetailSectionProps,
 } from '@/features/walk-course/walk-course-detail-section'
-import { WalkCourseSummaryHeader } from '@/features/walk-course/walk-course-summary-header'
+import {
+  WalkCourseFacts,
+  WalkCourseSummaryHeader,
+} from '@/features/walk-course/walk-course-summary-header'
 import { mockWalkTimes } from '@/lib/api/mock/insight-data'
 import { messages } from '@/lib/messages'
 import {
@@ -23,11 +26,11 @@ import type { WalkCourseDetail } from '@/types/walk-course'
  * 걸을 만한 활동량 한 줄 — `코스상세-세부명세.md` D5-4 · D6 · D7
  * ([#748](https://github.com/8llow8llowMe/hondigagae/issues/748)).
  *
- * `WalkCourseSummaryHeader` 는 훅을 쓰지 않아 node 환경에서 그대로 렌더된다
+ * `WalkCourseFacts`(거리 · 걷는 시간 · 활동량)는 훅을 쓰지 않아 node 환경에서 그대로 렌더된다
  * (`docs/testing-guide.md` §1).
  */
 function render(course: WalkCourseDetail = walkCourseDetail()): string {
-  return renderToStaticMarkup(createElement(WalkCourseSummaryHeader, { course }))
+  return renderToStaticMarkup(createElement(WalkCourseFacts, { course }))
 }
 
 /** 소요시간을 아는 코스 (1코스 300분) — `보통`·`높음` 이 걸을 만하다 */
@@ -42,17 +45,17 @@ const KNOWN_ALL_THREE = walkCourseDetail(
 /** 소요시간을 모르는 코스 (20코스) — 어느 활동량에서도 걸러지지 않아 세 값이 담긴다 */
 const UNKNOWN = walkCourseDetail(WALK_COURSE_UNKNOWN_DURATION, ACTIVITY_LEVELS_ALL)
 
-const KNOWN_LINE = messages.walkCourse.activityFit.replace('{levels}', '보통 · 높음')
-const ALL_THREE_LINE = messages.walkCourse.activityFit.replace('{levels}', '낮음 · 보통 · 높음')
+const KNOWN_LINE = messages.walkCourse.activityFit.replace('{levels}', '보통이거나 높은')
+const ALL_THREE_LINE = messages.walkCourse.activityFit.replace('{levels}', '낮거나 보통이거나 높은')
 
-describe('WalkCourseSummaryHeader — 활동량 한 줄 (아는 갈래)', () => {
+describe('WalkCourseFacts — 활동량 한 줄 (아는 갈래)', () => {
   it('서버 name 을 이어 한 문장으로 그린다', () => {
     expect(render(KNOWN)).toContain(KNOWN_LINE)
   })
 
   /** 담기지 않은 값이 새지 않는다 — 300분 코스는 `낮음` 이 걸을 만하지 않다 */
   it('응답에 없는 활동량 이름이 나오지 않는다', () => {
-    expect(render(KNOWN)).not.toContain('낮음')
+    expect(render(KNOWN)).not.toMatch(/낮/)
   })
 
   it('아는 갈래에는 모르는 갈래 문구가 없다', () => {
@@ -71,7 +74,7 @@ describe('WalkCourseSummaryHeader — 활동량 한 줄 (아는 갈래)', () => 
   })
 })
 
-describe('WalkCourseSummaryHeader — 활동량 한 줄 (모르는 갈래)', () => {
+describe('WalkCourseFacts — 활동량 한 줄 (모르는 갈래)', () => {
   /** **이 이슈의 본체** — 침묵도 배지 셋도 아니다 (D5-4 ①) */
   it('durationMaxMinutes 가 null 이면 부재를 한 줄로 설명한다', () => {
     expect(render(UNKNOWN)).toContain(messages.walkCourse.activityFitUnknown)
@@ -81,9 +84,7 @@ describe('WalkCourseSummaryHeader — 활동량 한 줄 (모르는 갈래)', () 
   it('활동량 이름이 셋 다 마크업에 없다', () => {
     const markup = render(UNKNOWN)
 
-    for (const level of ACTIVITY_LEVELS_ALL) {
-      expect(markup).not.toContain(level.name)
-    }
+    expect(markup).not.toMatch(/낮|보통|높/)
   })
 
   it('아는 갈래 문장으로 새지 않는다', () => {
@@ -91,16 +92,16 @@ describe('WalkCourseSummaryHeader — 활동량 한 줄 (모르는 갈래)', () 
   })
 })
 
-describe('WalkCourseSummaryHeader — 빈 배열이면 줄을 그리지 않는다', () => {
+describe('WalkCourseFacts — 빈 배열이면 줄을 그리지 않는다', () => {
   it('두 문구가 둘 다 없다', () => {
     const markup = render(walkCourseDetail(WALK_COURSE_UNKNOWN_DURATION, []))
 
     expect(markup).not.toContain(messages.walkCourse.activityFitUnknown)
-    expect(markup).not.toContain('걸을 만한 코스예요')
+    expect(markup).not.toContain('걸을 만해요')
   })
 })
 
-describe('WalkCourseSummaryHeader — 서버 metadata 를 그대로 렌더한다', () => {
+describe('WalkCourseFacts — 서버 metadata 를 그대로 렌더한다', () => {
   /**
    * FE 매핑 테이블이 생기면 깨진다 — 서버가 이름을 바꾸면 화면이 따라가야 한다
    * (`api-integration-guide.md` §6).
@@ -117,26 +118,31 @@ describe('WalkCourseSummaryHeader — 서버 metadata 를 그대로 렌더한다
   })
 })
 
-describe('WalkCourseSummaryHeader — 자리와 접근성 (D5-4 ④ · D6)', () => {
-  /** `<dl>`(소요시간) 아래, 시종점 위다 */
-  it('소요시간 뒤 · 시종점 앞에 선다', () => {
+describe('WalkCourseFacts — 자리와 접근성 (D5-4 ④ · D6)', () => {
+  it('소요시간 뒤에 선다', () => {
     const markup = render(KNOWN)
-    const at = markup.indexOf(KNOWN_LINE)
 
-    expect(at).toBeGreaterThan(markup.indexOf(messages.walkCourse.durationLabel))
-    expect(at).toBeLessThan(markup.indexOf(messages.walkCourse.startEndLabel))
+    expect(markup.indexOf(KNOWN_LINE)).toBeGreaterThan(
+      markup.indexOf(messages.walkCourse.durationLabel),
+    )
   })
 
-  /**
-   * **`<dl>` 은 여전히 칸이 둘이다.** 활동량이 셋째 칸으로 들어가면 고정 2열에서 반 칸을
-   * 비운 채 걸린다 (#730 이 고친 배치).
-   */
-  it('dl 이 2열 그대로이고 dt 가 둘이다', () => {
+  /* 값만 보이는 한 문장이라 무슨 값인지는 보조기기용 `dt` 가 말한다 */
+  it('dt 가 둘이고 거리 · 소요시간 이름을 말한다', () => {
     const markup = render(KNOWN)
-    const at = markup.indexOf('<dl')
 
-    expect(markup.slice(at, markup.indexOf('>', at))).toContain('grid-cols-2')
     expect(markup.match(/<dt/g)).toHaveLength(2)
+    expect(markup).toContain(`<dt class="sr-only">${messages.walkCourse.distanceLabel}</dt>`)
+    expect(markup).toContain(`<dt class="sr-only">${messages.walkCourse.durationLabel}</dt>`)
+  })
+
+  it('머리는 시종점을 말하고 h1 이 번호와 구간명이다', () => {
+    const markup = renderToStaticMarkup(
+      createElement(WalkCourseSummaryHeader, { course: KNOWN, backHref: '/olle' }),
+    )
+
+    expect(markup).toMatch(/<h1[^>]*>1코스 시흥-광치기<\/h1>/)
+    expect(markup).toContain('시흥리정류장에서 광치기해변까지')
   })
 
   /** 오류가 아니라 이 코스의 사실이다 — 진입마다 경고로 읽히면 안 된다 (D6) */

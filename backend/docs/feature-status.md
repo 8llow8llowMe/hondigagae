@@ -46,7 +46,7 @@
 | --- | --- | --- |
 | GET | `/api/v1/places` | 지역·타입·동반조건·실내·크기·원본분류·반려견 크기/체중·**키워드** 필터. 키워드는 최대 5단어를 이름·주소에 단어별 AND 적용, 커서 기반. 선택 `lat`·`lng` 를 함께 주면 (반올림 m, placeId) 거리순 + `distanceMeters` — 하나만 오면 `PLACE_109`, 커서 복원 실패는 `PLACE_110` (#1202) |
 | GET | `/api/v1/places/nearby` | 좌표 반경 검색 (식당·카페 포함). **keyword** 는 목록과 같은 최대 5단어 이름·주소 AND 검색. 선택 `sigunguCode` 는 목록과 같은 시군구 필터 (#1316) |
-| GET | `/api/v1/places/{placeId}` | intro·petInfo·images 결합 상세. `indoor`·`sourceCategory`·`sourceName` 포함(목록과 같은 매핑), `contentId` 는 원천이 TourAPI 가 아니면 **null** |
+| GET | `/api/v1/places/{placeId}` | intro·petInfo·images 결합 상세. `indoor`·`sourceCategory`·`sourceName` 포함(목록과 같은 매핑), `contentId` 는 원천이 TourAPI 가 아니면 **null**. `petRestriction` 제한사항 원문 — "해당없음" · "제한사항 없음" 자리표시와 빈 값은 null (#1523) |
 | GET | `/api/v1/emergencies/facilities` | 동물병원·동물약국 반경 검색, `openNowOnly` 지금 영업 중 필터 |
 | GET | `/api/v1/emergencies/facilities/{facilityId}` | 긴급 시설 상세. delisted 시설은 404 |
 | GET | `/api/v1/places/{placeId}/congestions` | 기간 혼잡도(기본 7일, 최대 30일). 데이터 없는 날짜도 UNKNOWN 으로 남긴다 |
@@ -61,10 +61,10 @@
 | 메서드 | 경로 |
 | --- | --- |
 | POST·GET | `/api/v1/plans` | 생성은 `petIds`(최대 5, 첫 번째 = 대표) — ai-plans 와 같은 우선순위. `sourceAiJobId` 를 실으면 AI 초안 담기 멱등(이미 담았으면 200 + 기존 일정, #970). `petId` 필터 = 반려견별 히스토리(한 마리라도 동행이면 히트). 목록 항목은 `itemCount`(전체 항목 수, 빈 일정 0)를 싣는다 — 페이지 일정 id `in` 절 한 번 집계(#1242) |
-| GET·PUT·DELETE | `/api/v1/plans/{planId}` | 항목마다 장소 요약(주소·실내·대표 이미지·좌표) 포함. `petIds` 동행 목록 |
+| GET·PUT·DELETE | `/api/v1/plans/{planId}` | 항목마다 장소 요약(주소·실내·대표 이미지와 이용 조건·좌표) 포함. `petIds` 동행 목록 |
 | PUT | `/api/v1/plans/{planId}/days/{day}/items` | 그날 항목 통째 교체. **일정 전체 항목 최대 100개**(`Plan.MAX_ITEMS`) — 생성 `items` 도 같은 상한(`PLAN_136`), 교체 뒤 전체가 넘으면 `PLAN_028`. 상한 전에 넘은 일정은 늘리지 않는 교체만 받는다 (#1243) |
 | GET | `/api/v1/plans/{planId}/weather` | 일자별 날씨 브리핑 + 비 오는 날 실내 대안. 여러 마리는 아이별 판정 → 가장 낮은 아이 기준(`basisPetId`·`petSuitabilities`) |
-| GET·POST·DELETE | `/api/v1/favorites/places[/{placeId}]` | 장소 즐겨찾기 (멱등, 회원당 100곳, GET {placeId} = 여부 확인, 목록 항목에 저장일 `savedAt`) |
+| GET·POST·DELETE | `/api/v1/favorites/places[/{placeId}]` | 장소 즐겨찾기 (멱등, 회원당 100곳, GET {placeId} = 여부 확인, 목록 항목에 저장일 `savedAt` · 유형 코드 `contentTypeCode` · 사진 이용 조건 `cpyrhtDivCd`) |
 | PUT | `/api/v1/plans/{planId}/items/{planItemId}/visited` | 항목 방문 체크 (다녀옴) |
 | GET | `/api/v1/plans/{planId}/emergency` | 일자별 방문 장소 주변 동물병원·약국 브리핑 |
 | GET·POST·PUT | `/api/v1/plans/{planId}/reviews` | 완료된 일정당 후기 하나. 전체 만족도 + 방문 장소별 한 줄. 사진·공개 없음 |
@@ -81,8 +81,8 @@
 | GET | `/api/v1/ai-plans/jobs/{jobId}/stream` | SSE — 상태 변경 시에만 이벤트, 종결 시 서버가 닫음. 페이로드는 폴링과 동일(`conditions` 포함) |
 | POST | `/api/v1/ai-plans/packing-list/{planId}` | 반려견 여행 준비물 AI 생성 (동기, 예보·특성·일정 근거) |
 
-LLM 연동 완료(**Spring AI + Ollama**, 공유 인프라 로컬 LLM, 구조화 출력).
-모델 교체는 `AI_LLM_MODEL` 값 하나, provider 교체는 어댑터·모델 빈 추가로 끝난다.
+LLM 연동 완료(**Spring AI**, 구조화 출력). provider 는 `AI_LLM_PROVIDER` 로 Ollama(로컬 LLM) · OpenAI 중에서 고른다 (#1560).
+모델 교체는 `AI_LLM_MODEL` 값 하나, 새 provider 는 모델 빈·요청 옵션 추가로 끝난다.
 on/off 스위치와 스텁 어댑터는 두지 않는다(2026-09-03 제거). 프론트 개발자가 백엔드를 로컬에
 띄우지 않고 dev 서버에 직접 붙기로 해서, LLM 없는 환경을 위한 분기가 필요 없어졌다.
 

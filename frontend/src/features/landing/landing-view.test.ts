@@ -25,7 +25,7 @@ describe('LandingView (#1134)', () => {
   it('검색어 그대로의 h1 이 보인다 — sr-only 가 아니다', () => {
     const markup = render()
 
-    expect(markup).toMatch(/<h1 class="[^"]*text-title-1[^"]*">제주 애견동반 숙소<\/h1>/)
+    expect(markup).toMatch(/<h1 class="[^"]*text-display[^"]*">제주 애견동반 숙소<\/h1>/)
     expect(markup).not.toContain('<h1 class="sr-only"')
   })
 

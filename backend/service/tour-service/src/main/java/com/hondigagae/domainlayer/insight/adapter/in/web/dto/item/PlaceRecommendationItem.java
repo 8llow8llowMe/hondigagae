@@ -44,6 +44,10 @@ public record PlaceRecommendationItem(
     @Schema(description = "대표 이미지 썸네일 URL", nullable = true)
     String firstImage2,
 
+    @Schema(description = "대표 이미지의 이용 조건(공공누리 유형 코드). 장소 상세의 cpyrhtDivCd 와 같은 값이다. "
+        + "Type1 은 출처표시, Type3 은 출처표시·변경금지. null 이면 원천에 정보가 없다", example = "Type1", nullable = true)
+    String cpyrhtDivCd,
+
     @Schema(description = "반려동물 동반 구분 metadata. 추천에는 동반 가능(ALLOWED) · 일부 허용(PARTIALLY_ALLOWED)만 온다")
     CodeNameDescriptionMetadata petAllowanceType,
 
@@ -53,7 +57,8 @@ public record PlaceRecommendationItem(
     @Schema(description = "실내 여부. null 이면 원천에 정보가 없다", example = "false", nullable = true)
     Boolean indoor,
 
-    @Schema(description = "적합도 점수(0~100). 추천에 오른 장소는 점수가 있다 — 점수를 못 낸 곳은 추천하지 않는다", example = "82")
+    @Schema(description = "적합도 점수(0~100). 추천에 오른 장소는 점수가 있다 — 점수를 못 낸 곳과 '주의 필요'(60점 미만)는 "
+        + "추천하지 않는다. 주의보 날은 특보 감점이 반영돼 60 아래일 수 있다", example = "82")
     Integer score,
 
     @Schema(description = "적합도 등급 metadata")

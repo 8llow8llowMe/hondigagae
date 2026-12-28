@@ -2,6 +2,8 @@
 
 import { useId, useState } from 'react'
 
+import { ChevronDownIcon } from '@/components/icons'
+import { TEXT_BUTTON_CLASS } from '@/features/place/place-section-parts'
 import { messages } from '@/lib/messages'
 import { cn } from '@/lib/utils/cn'
 
@@ -37,11 +39,11 @@ export function PlaceOverview({ text }: { text: string }) {
   const desktopCollapsible = text.length > DESKTOP_COLLAPSE_THRESHOLD
 
   return (
-    <div className="flex flex-col">
+    <div className="flex flex-col items-start">
       <p
         id={bodyId}
         className={cn(
-          'text-body-2 md:text-body-1 text-fg break-keep whitespace-pre-line',
+          'text-body-1 text-fg font-normal break-keep whitespace-pre-line',
           // 모바일은 네 줄, 데스크톱은 긴 글만 세 줄에서 접는다
           collapsible && !expanded && 'line-clamp-4',
           collapsible &&
@@ -60,12 +62,17 @@ export function PlaceOverview({ text }: { text: string }) {
           onClick={() => setExpanded((previous) => !previous)}
           // 높이 44 — 규칙이 아니라 이 자리에서 고른 값이다 (#883 이 §7 하한을 지도 타깃으로 좁혔다)
           className={cn(
-            'text-body-2 text-link hover:text-link-hover focus-visible:ring-brand-500 inline-flex h-11 items-center self-start font-semibold focus-visible:ring-2 focus-visible:outline-none',
+            TEXT_BUTTON_CLASS,
             // 데스크톱에서 접지 않는 길이면 버튼도 없다 — 눌러도 아무 일이 없는 버튼이 된다
             !desktopCollapsible && 'md:hidden',
           )}
         >
           {expanded ? messages.place.detailOverviewLess : messages.place.detailOverviewMore}
+          <ChevronDownIcon
+            size={18}
+            aria-hidden
+            className={cn('shrink-0 transition-transform', expanded && 'rotate-180')}
+          />
         </button>
       )}
     </div>

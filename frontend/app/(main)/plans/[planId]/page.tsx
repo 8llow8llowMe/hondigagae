@@ -4,13 +4,14 @@ import { notFound } from 'next/navigation'
 import { dehydrate, HydrationBoundary } from '@tanstack/react-query'
 import type { Metadata } from 'next'
 
-import { Canvas } from '@/components/surface'
+import { PageShell } from '@/features/plan/page-shell'
 import { PlanDetailView } from '@/features/plan/plan-detail-view'
 import { planKeys } from '@/features/plan/queries'
 import { ApiError } from '@/lib/api/error'
 import { planDetailPath } from '@/lib/api/plan'
 import { serverFetch } from '@/lib/api/server'
 import { readSession } from '@/lib/auth/session'
+import { serviceTodayDay } from '@/lib/date/day'
 import { planDetailTitle } from '@/lib/plan/detail-title'
 import { getServerQueryClient } from '@/lib/query/query-client'
 import type { PlanDetail } from '@/types/plan'
@@ -96,13 +97,15 @@ export default async function PlanDetailPage({ params }: { params: Params }) {
   /*
     **`today` 를 서버에서 만들어 내려보낸다.** 클라이언트가 따로 `new Date()` 를 부르면
     자정 근처에서 서버 렌더와 하이드레이션의 D-day 가 하루 갈린다 (목록과 같은 결정).
+    시각이 아니라 달력의 칸을 넘긴다 — 시각은 브라우저 시간대가 날짜를 다시 정한다 (#1490).
+    칸은 서울의 칸(`serviceTodayDay`)이다 — 컨테이너 `TZ` 와 무관하게 백엔드와 같은 오늘 (#1507).
   */
   // `main` 이 L0 바닥이다 (`DESIGN.md §0`, #447) — 카드를 쌓는 일은 `PlanDetailSection` 의 `SurfaceStack` 이 맡는다
   return (
-    <Canvas as="main" id="main-content">
+    <PageShell>
       <HydrationBoundary state={dehydrate(queryClient)}>
-        <PlanDetailView planId={planId} today={new Date().toISOString()} />
+        <PlanDetailView planId={planId} today={serviceTodayDay(new Date())} />
       </HydrationBoundary>
-    </Canvas>
+    </PageShell>
   )
 }

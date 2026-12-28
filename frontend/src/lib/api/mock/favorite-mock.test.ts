@@ -122,6 +122,7 @@ describe('즐겨찾기 mock — 목록 항목', () => {
     const source = MOCK_PLACES.find((place) => place.placeId === SAVED)!
 
     expect(item?.title).toBe(source.title)
+    expect(item?.contentTypeCode).toBe(source.contentType.code)
     expect(item?.contentTypeName).toBe(source.contentType.name)
     expect(item?.petAllowanceName).toBe(source.petAllowanceType.name)
   })

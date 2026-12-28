@@ -246,7 +246,7 @@ export function DateField({
               32px 을 먹는다. `pr-10`(40) 이면 글자와 아이콘 사이가 8px 남는다 — 예전
               `pr-11`(44) 은 스케일 밖 값이었고(§4) 필요보다 4px 넓었다.
             */
-            'text-body-1 h-11 w-full cursor-pointer rounded-md border pr-10 pl-3 text-left',
+            'text-body-1 h-13 w-full cursor-pointer rounded-md border pr-11 pl-4 text-left font-normal',
             'placeholder:text-fg-subtle',
             'focus-visible:ring-1 focus-visible:ring-offset-0 focus-visible:outline-none',
             // 오류 상태의 링은 테두리와 같은 빨강이다 — 이유는 `input.tsx` 같은 자리 주석 (#1084 L5)
@@ -258,7 +258,7 @@ export function DateField({
         {/* 장식이다 — 입력 자체가 이미 열기 버튼이라 여기에 별도 버튼을 두지 않는다 */}
         <PlanIcon
           size={20}
-          className="text-fg-subtle pointer-events-none absolute end-3 top-1/2 -translate-y-1/2"
+          className="text-fg-subtle pointer-events-none absolute end-4 top-1/2 -translate-y-1/2"
         />
       </div>
 

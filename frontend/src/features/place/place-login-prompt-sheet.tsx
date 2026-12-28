@@ -5,6 +5,7 @@ import { Button, ButtonLink } from '@/components/button'
 import { toLoginHref } from '@/features/nav/menu-items'
 import { messages } from '@/lib/messages'
 import { withObjectParticle } from '@/lib/text/korean'
+import { fillTemplate } from '@/lib/text/template'
 
 /**
  * 미로그인이 담기·저장을 눌렀을 때 — 아트보드 `혼디가개 장소 상세` 04 ④.
@@ -32,24 +33,25 @@ export function PlaceLoginPromptSheet({
   const withParticle = withObjectParticle(place.title)
 
   const title = intent === 'add' ? messages.plan.addToPlanLoginTitle : messages.favorite.loginTitle
-  const description = (
-    intent === 'add' ? messages.plan.addToPlanLoginDescription : messages.favorite.loginDescription
-  ).replace('{title}', withParticle)
+  const description = fillTemplate(
+    intent === 'add' ? messages.plan.addToPlanLoginDescription : messages.favorite.loginDescription,
+    { title: withParticle },
+  )
 
   const returnTo = intent === 'add' ? `/places/${place.placeId}?add=1` : `/places/${place.placeId}`
 
   return (
     <BottomSheet open={open} onClose={onClose} title={title}>
-      <div className="flex flex-col gap-4 px-4 pt-1 pb-5">
+      <div className="flex flex-col gap-4 px-6 pt-1 pb-5">
         <p className="text-body-2 text-fg-muted break-keep">{description}</p>
 
-        <div className="flex flex-col gap-2">
-          <ButtonLink href={toLoginHref(returnTo)} size="lg">
-            {messages.plan.addToPlanLoginAction}
-          </ButtonLink>
-          <Button variant="secondary" size="lg" onClick={onClose}>
+        <div className="flex gap-2">
+          <Button variant="secondary" size="lg" className="flex-1" onClick={onClose}>
             {messages.plan.addToPlanLoginDismiss}
           </Button>
+          <ButtonLink href={toLoginHref(returnTo)} size="lg" className="flex-1">
+            {messages.plan.addToPlanLoginAction}
+          </ButtonLink>
         </div>
       </div>
     </BottomSheet>

@@ -10,6 +10,7 @@ import {
   type PackingListPanelProps,
 } from '@/features/plan/plan-packing-list'
 import { messages } from '@/lib/messages'
+import { readSourceWithoutComments } from '@/test/source'
 import type { CodeNameMetadata } from '@/types/api'
 import type { PlanPackingDetailItem, PlanPackingListResponse } from '@/types/plan'
 
@@ -78,20 +79,6 @@ function render(overrides: Partial<PackingListPanelProps> = {}) {
   }
 
   return renderToStaticMarkup(createElement(PackingListPanel, props))
-}
-
-/**
- * `text` 를 라벨로 갖는 버튼의 여는 태그. 외형(variant)을 클래스로 확인할 때 쓴다.
- *
- * **닫는 태그까지 붙여 찾는다.** 글자만 찾으면 **다른 요소의 본문에 걸린다** —
- * `packingRegenerateNote`('다시 만들어도 **직접 추가**한 것과…')가 `Result` 에서 버튼보다
- * 먼저 나와서, 그때 돌아오는 것은 바로 위 재생성 버튼의 태그였다(조용히 통과했다).
- */
-function buttonTag(markup: string, text: string) {
-  const at = markup.indexOf(`>${text}</button>`)
-  expect(at).toBeGreaterThan(-1)
-
-  return markup.slice(markup.lastIndexOf('<button', at), at)
 }
 
 describe('PackingListPanel — 상태 배타성', () => {
@@ -171,7 +158,6 @@ describe('PackingListPanel — AI 항목이 없을 때', () => {
     const markup = render({ list: saved(ITEMS) })
 
     expect(markup).toContain(messages.plan.packingRetryCta)
-    expect(markup).toContain(messages.plan.packingResultBasis)
   })
 
   /** AI 를 부르기 전에도 직접 적어 둘 수 있어야 한다 */
@@ -181,89 +167,46 @@ describe('PackingListPanel — AI 항목이 없을 때', () => {
 })
 
 /*
-  **빈 상태가 미완성으로 읽히지 않게 한다** (#841).
-
-  읽을 것은 두 문장 63자인데 CTA 는 하나였고, **AI 가 무엇을 골라 주는지 짐작할 단서는
-  0** 이었다 — 사료? 배변봉투? 상비약? 전부 문장으로만 있었다. 단서는 일러스트가 맡고,
-  저장 안내는 목록이 생긴 뒤(`Result`)로 내려간다.
-
-  **결과의 모양을 칩으로 미리 보여 주지 않는다** — 칩 문구가 실제 AI 응답과 어긋나면
-  화면이 하지 않은 약속을 한 것이 된다.
-*/
+ **빈 상태** (#841). 읽을 것은 AI 를 주어로 한 한 문장이고, 저장 안내는 목록이 생긴 뒤에 선다.
+ */
 describe('PackingListPanel — 빈 상태 (#841)', () => {
-  it('빈 칸을 일러스트가 채운다', () => {
-    expect(render()).toContain('/illustrations/packing-empty.svg')
-  })
-
   /*
     **반려견 이름으로 채우지 않는다.** 대표 아이 이름(`{petName}`)으로 치환하는 안을
     #841 이 적었다가 걷었다 — #179 로 서버가 **동행 반려견 전체**를 근거로 삼는데 몇
-    마리가 실제로 들어갔는지 응답에 없어서, 한 아이 이름만 말하면 `packingSinglePetNote`
-    ('대표 반려견 기준이에요')가 지워진 이유가 그대로 되살아난다. 치환자가 남아 있으면
-    화면에 `{petName}` 이 그대로 그려지므로 그것도 함께 막는다.
+    마리가 실제로 들어갔는지 응답에 없다. 치환자가 남아 있으면 화면에 그대로 그려진다.
   */
   it('안내 문장에 치환자가 남아 있지 않다 — 이름으로 채우지 않기로 했다', () => {
     expect(messages.plan.packingIntro).not.toContain('{')
   })
 
-  /** 저장 여부가 궁금해지는 것은 목록이 생긴 뒤다 — `Result` 가 그 자리를 갖는다 */
   it('저장 안내가 빈 상태에 서지 않는다', () => {
-    expect(render()).not.toContain(messages.plan.packingSavedNote)
+    expect(render()).not.toContain('저장돼요')
   })
 
-  /*
-    **같은 버튼이 두 자리에서 다른 외형을 갖는다** — 옆에 선 것이 다르기 때문이다.
-    빈 카드에서 `ghost` 는 테두리도 채움도 없어 CTA 아래 **맨텍스트**로 읽혔고, 절이 아직
-    만들어지는 중인 것처럼 보였다. 반대로 `Result` 에서 테두리를 주면 바로 위의 AI 재생성
-    (`ghost sm`)보다 강하게 선다.
-  */
-  it('직접 추가는 빈 상태에서만 테두리를 갖는다 — 결과에서는 재생성을 덮지 않는다', () => {
-    expect(buttonTag(render(), messages.plan.packingAddAction)).toContain('border-border-strong')
-    expect(buttonTag(render({ list: saved(ITEMS) }), messages.plan.packingAddAction)).not.toContain(
-      'border-border-strong',
-    )
-  })
-
-  /*
-    **빈 카드의 주요 액션은 CTA 다** (`DESIGN.md` §2-4 — 주요 액션은 채운 버튼).
-    `직접 추가` 가 테두리를 갖게 되면서 둘의 외형이 같아졌고, 크기(44/32)만으로는 무엇을
-    먼저 누르는 화면인지 읽히지 않았다.
-  */
-  it('CTA 는 채운 버튼이고 직접 추가는 아니다', () => {
+  it('AI 생성이 직접 추가보다 앞에 선다', () => {
     const markup = render()
 
-    expect(buttonTag(markup, messages.plan.packingCta)).toContain('bg-brand-600')
-    expect(buttonTag(markup, messages.plan.packingAddAction)).not.toContain('bg-brand-600')
-  })
-
-  /*
-    높이가 다른 두 버튼(`h-11` · `h-8`)이 한 행에 선다. 접힘 버튼이 `self-start` 를 들면
-    행의 `items-center` 를 이겨 작은 쪽이 12px 위로 붙는다 — 이 갈래에서 정렬은 행이 갖는다.
-  */
-  it('빈 상태의 직접 추가는 정렬을 스스로 갖지 않는다', () => {
-    expect(buttonTag(render(), messages.plan.packingAddAction)).not.toContain('self-start')
-  })
-
-  /*
-    **실패 갈래는 반대다.** 그쪽 래퍼는 `flex-col` 이라 `align-items` 기본값이 `stretch`
-    이고, 버튼이 정렬을 스스로 들지 않으면 **카드 폭 전체로 늘어나** 바로 위
-    `다시 시도`(`md`)보다 넓게 선다 — 더 작은 버튼이 더 넓은 색면을 갖는다.
-  */
-  it('실패 갈래의 직접 추가는 정렬을 스스로 갖는다 — 카드 폭으로 늘어나지 않게', () => {
-    expect(buttonTag(render({ generateFailed: true }), messages.plan.packingAddAction)).toContain(
-      'self-start',
+    expect(markup.indexOf(messages.plan.packingCta)).toBeGreaterThan(-1)
+    expect(markup.indexOf(messages.plan.packingCta)).toBeLessThan(
+      markup.indexOf(messages.plan.packingAddAction),
     )
   })
 
-  /*
-    다시 눌렀을 때 무엇이 만들어지는지가 화면에 있어야 한다. **`직접 추가` 도 남는다** —
-    생성이 막힌 사람에게는 직접 적는 것이 준비물을 남기는 유일한 길이라, 이 갈래에서 빼면
-    화면이 할 수 있는 일을 감추는 것이 된다.
-  */
-  it('생성 실패에도 일러스트·안내 문장·직접 추가가 남는다', () => {
+  /* 두 버튼은 가로줄에 서서 폭으로 늘어나지 않는다 — 실패 갈래에서도 같다 */
+  it('직접 추가는 가로줄 안에 선다 — 카드 폭으로 늘어나지 않는다', () => {
+    for (const markup of [render(), render({ generateFailed: true })]) {
+      const at = markup.indexOf(`>${messages.plan.packingAddAction}</button>`)
+      const row = markup.lastIndexOf('<div class="flex flex-wrap items-center gap-2"', at)
+
+      expect(at).toBeGreaterThan(-1)
+      expect(row).toBeGreaterThan(-1)
+      expect(markup.slice(row, at)).not.toContain('</div>')
+    }
+  })
+
+  it('생성 실패에도 안내 문장·직접 추가가 남는다', () => {
     const markup = render({ generateFailed: true })
 
-    expect(markup).toContain('/illustrations/packing-empty.svg')
     expect(markup).toContain(messages.plan.packingIntro)
     expect(markup).toContain(messages.plan.packingAddAction)
   })
@@ -279,21 +222,23 @@ describe('PackingListPanel — 결과', () => {
     }
   })
 
-  /*
-    분류는 enum 이 아니라 서버가 주는 문자열이다. 가나다로 정렬하면 "필수" 가 "날씨 대비"
-    뒤로 밀린다 — 서버가 보낸 순서가 곧 중요도다.
-  */
-  it('분류로 묶되 서버 순서를 유지한다', () => {
+  /* 다섯 개까지는 분류 없이 서버 순서 그대로다 — 서버가 보낸 순서가 곧 중요도다 */
+  it('접힌 목록은 서버 순서를 유지한다', () => {
     const markup = render({ list: saved(ITEMS) })
+    const positions = ITEMS.map((entry) => markup.indexOf(`>${entry.name}, `))
 
-    expect(markup.indexOf('필수')).toBeLessThan(markup.indexOf('날씨 대비'))
+    expect(positions.every((position) => position > -1)).toBe(true)
+    expect(positions).toEqual([...positions].sort((left, right) => left - right))
   })
 
-  it('같은 분류의 항목이 한 묶음으로 모인다', () => {
-    const markup = render({ list: saved(ITEMS) })
+  /*
+    펼친 상태는 `useState` 라 정적 렌더로 열 수 없다. 묶는 규칙 자체는 `lib/plan/packing.test.ts`
+    가 보고, 여기서는 펼침이 분류 제목(`h3`)으로 묶는지만 소스로 본다.
+  */
+  it('펼치면 분류 제목으로 묶는다', () => {
+    const source = readSourceWithoutComments('src/features/plan/plan-packing-list.tsx')
 
-    // '필수' 는 제목 하나로만 나온다 — 항목마다 반복되지 않는다
-    expect(markup.split('>필수<').length - 1).toBe(1)
+    expect(source).toMatch(/expanded \? \(\s*groupByCategory\(list\.items\)\.map[\s\S]*?<h3/)
   })
 
   /*
@@ -323,7 +268,7 @@ describe('PackingListPanel — 결과', () => {
     const markup = render({ list: saved([item({ name: '리드줄', checked: true }), ITEMS[1]!]) })
 
     expect(markup).toContain(
-      messages.plan.packingCheckedSummary.replace('{checked}', '1').replace('{total}', '2'),
+      messages.plan.packingProgress.replace('{checked}', '1').replace('{total}', '2'),
     )
   })
 
@@ -355,7 +300,12 @@ describe('PackingListPanel — 저장된다는 사실을 말한다 (#586)', () =
     서지 않는다는 것은 `빈 상태` 블록이 잠근다.
   */
   it('결과에서 저장된다고 말한다', () => {
-    expect(render({ list: saved(ITEMS) })).toContain(messages.plan.packingSavedNote)
+    const markup = render({ list: saved(ITEMS) })
+
+    expect(markup).toContain(
+      messages.plan.packingProgress.replace('{total}', '3').replace('{checked}', '0'),
+    )
+    expect(messages.plan.packingProgress).toContain('이 일정에 저장돼요')
   })
 
   /*
@@ -372,8 +322,7 @@ describe('PackingListPanel — 저장된다는 사실을 말한다 (#586)', () =
       list: saved([item({ name: '배변봉투', reason: null, source: USER_SOURCE })]),
     })
 
-    expect(markup).toContain(messages.plan.packingUserBadge)
-    expect(markup).toContain(messages.plan.packingUserNoReason)
+    expect(markup).toContain(`배변봉투, ${messages.plan.packingUserNoReason}`)
   })
 })
 
@@ -383,14 +332,6 @@ describe('PackingListPanel — 저장된다는 사실을 말한다 (#586)', () =
   그 상태에 들어온 사용자에게는 여전히 체크리스트다.
 */
 describe('PackingListPanel — AI 산출물임을 말한다 (#397)', () => {
-  it('제목 옆에 AI 배지가 선다 — 헤더 nav 와 같은 낱말이다', () => {
-    const markup = render()
-
-    expect(markup).toContain(messages.plan.packingAiBadge)
-    // accent 는 "AI 가 생성·판단한 것" 표시 전용이다 (DESIGN.md §2-5)
-    expect(markup).toContain('bg-accent-100')
-  })
-
   /*
     **#841 이 이 문장을 한 문장으로 줄였지만 주어는 줄이지 않았다.** 주어가 없어 절이
     부가 기능으로 읽힌 것이 #397 의 원인이었다 — 짧게 만드는 일과 주어를 빼는 일은 다르다.
@@ -402,16 +343,12 @@ describe('PackingListPanel — AI 산출물임을 말한다 (#397)', () => {
     expect(render()).toContain(messages.plan.packingIntro)
   })
 
-  /*
-    이 문장이 CTA 를 누를지 정하는 유일한 근거다. caption 톤으로 흐려 두면
-    절이 토글처럼 읽힌다 — 그것이 이 이슈의 원인이었다.
-  */
-  it('만들기 전 안내를 흐리게 두지 않는다', () => {
+  /* 이 문장이 CTA 를 누를지 정하는 유일한 근거다 — 캡션 크기로 줄이지 않는다 */
+  it('만들기 전 안내를 작은 글자로 두지 않는다', () => {
     const line = new RegExp(`<p class="([^"]*)">${messages.plan.packingIntro}`).exec(render())?.[1]
 
     expect(line).toBeDefined()
-    expect(line).toContain('text-body-2')
-    expect(line).not.toContain('text-fg-muted')
+    expect(line).toContain('text-body-1')
     expect(line).not.toContain('text-caption')
   })
 
@@ -435,84 +372,61 @@ describe('PackingListPanel — AI 산출물임을 말한다 (#397)', () => {
   })
 
   /*
-    **이유는 이 기능이 다른 체크리스트와 다른 유일한 지점인데 가장 작은 글자였다.**
-    품목 이름보다 크게 두지는 않는다 — 챙기는 것은 품목이고 이유는 그 근거다.
-
-    **그래서 `Checkbox` 의 `description` 에 넘기지 않는다** — 그 자리는 `text-caption`
-    으로 고정돼 있어 넘기는 순간 #397 이 되돌려진다.
+    **이유는 이 기능이 다른 체크리스트와 다른 지점이다.** 이름 뒤에 이어 읽는 체크박스
+    라벨이라 캡션(`description`)으로 내려가지 않는다.
   */
-  it('이유를 caption 이 아니라 body-2 로 둔다 — 품목 이름과 크기가 같고 톤으로만 갈린다', () => {
+  it('이유를 품목 이름과 같은 라벨에 둔다 — caption 으로 줄이지 않는다', () => {
     const markup = render({ list: saved(ITEMS) })
-    const reason = ITEMS[0]?.reason as string
-    const cls = new RegExp(`<span class="([^"]*)">${reason}`).exec(markup)?.[1]
+    const label = `${ITEMS[0]?.name}, ${ITEMS[0]?.reason}`
 
-    expect(cls).toBeDefined()
-    expect(cls).toContain('text-body-2')
-    expect(cls).not.toContain('text-caption')
-    // 품목 이름(체크박스 라벨)도 body-2 다 — 톤만 다르다
-    expect(markup).toContain(`<span class="text-body-2 text-fg">${ITEMS[0]?.name}</span>`)
+    expect(markup).toContain(`<span class="text-body-2 text-fg">${label}</span>`)
   })
 })
 
 /**
- * 요약 모드 (#732 · 진단 665-3).
- *
- * 승격된 자리에서 이 카드가 답해야 하는 것은 *"짐을 얼마나 쌌는가"* 다 — 목록 전체를
- * 펴면 그날의 다른 과업(브리핑)이 아래로 밀린다.
+ * 접힌 목록 (#732 · 진단 665-3). 목록 전체를 펴면 그날의 다른 과업이 아래로 밀리므로 다섯까지만
+ * 보인다.
  */
-describe('PackingListPanel — 요약 모드 (#732)', () => {
+describe('PackingListPanel — 접힌 목록 (#732)', () => {
   const MANY = Array.from({ length: PACKING_PREVIEW_MAX_ITEMS + 2 }, (_, index) =>
     item({ name: `준비물 ${index}`, sortOrder: index, checked: index < 3 }),
   )
 
   it('진행률을 문장 한 줄로 먼저 말한다', () => {
-    const markup = render({ preview: true, list: saved(MANY) })
+    const markup = render({ list: saved(MANY) })
+    const progress = messages.plan.packingProgress
+      .replace('{total}', String(MANY.length))
+      .replace('{checked}', '3')
 
-    expect(markup).toContain(
-      messages.plan.packingProgress
-        .replace('{total}', String(MANY.length))
-        .replace('{checked}', '3'),
-    )
+    expect(markup).toContain(progress)
+    expect(markup.indexOf(progress)).toBeLessThan(markup.indexOf('준비물 0'))
   })
 
   it('항목을 다섯까지만 직접 보여 준다', () => {
-    const markup = render({ preview: true, list: saved(MANY) })
+    const markup = render({ list: saved(MANY) })
 
     expect(markup).toContain('준비물 0')
     expect(markup).toContain(`준비물 ${PACKING_PREVIEW_MAX_ITEMS - 1}`)
     expect(markup).not.toContain(`준비물 ${PACKING_PREVIEW_MAX_ITEMS}`)
   })
 
+  it('넘치면 전체 개수를 말하는 펴기 버튼이 선다', () => {
+    expect(render({ list: saved(MANY) })).toContain(
+      `>${messages.plan.packingExpandAction.replace('{count}', String(MANY.length))}</button>`,
+    )
+  })
+
   /* 요약이 읽기 전용이면 짐을 싸면서 체크하려고 매번 펴야 한다 */
-  it('요약에서도 체크할 수 있다', () => {
-    const markup = render({ preview: true, list: saved(MANY) })
-
-    expect(markup).toContain('type="checkbox"')
+  it('접힌 채로도 체크할 수 있다', () => {
+    expect(render({ list: saved(MANY) })).toContain('type="checkbox"')
   })
 
-  /*
-    **이 버튼이 여는 것은 나머지 항목만이 아니다** — 재생성·직접 추가도 그 뒤에 있다.
-    다섯 개짜리 목록에서 버튼이 사라지면 승격된 동안 준비물을 더할 방법이 없어진다.
-  */
-  it('항목이 다섯 이하여도 전체 보기가 남는다', () => {
-    const markup = render({ preview: true, list: saved(ITEMS) })
+  it('다섯 이하이면 펴기 버튼이 없고 도구가 바로 선다', () => {
+    const markup = render({ list: saved(ITEMS) })
 
-    expect(markup).toContain(messages.plan.packingExpandAction)
-  })
-
-  it('접힌 동안에는 도구와 긴 안내를 세우지 않는다 — 카드가 개요보다 길어지지 않게', () => {
-    const markup = render({ preview: true, list: saved(MANY) })
-
-    expect(markup).not.toContain(messages.plan.packingAddAction)
-    expect(markup).not.toContain(messages.plan.packingRegenerateNote)
-  })
-
-  it('요약 모드가 아니면 예전 그대로다 — 분류 머리와 도구가 함께 선다', () => {
-    const markup = render({ list: saved(MANY) })
-
-    expect(markup).toContain(`준비물 ${PACKING_PREVIEW_MAX_ITEMS}`)
+    expect(markup).not.toContain('모두 보기')
     expect(markup).toContain(messages.plan.packingAddAction)
-    expect(markup).not.toContain(messages.plan.packingExpandAction)
+    expect(markup).toContain(messages.plan.packingRetryCta)
   })
 })
 

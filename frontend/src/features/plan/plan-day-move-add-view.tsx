@@ -77,10 +77,10 @@ export function PlanDayMoveAddView({
       size="md"
       footer={
         <>
-          <Button variant="secondary" onClick={close} disabled={saving}>
+          <Button size="lg" variant="secondary" onClick={close} disabled={saving}>
             {messages.plan.editCancel}
           </Button>
-          <Button type="submit" form={FORM_ID} loading={saving} disabled={blocked}>
+          <Button size="lg" type="submit" form={FORM_ID} loading={saving} disabled={blocked}>
             {messages.plan.addMoveSubmit}
           </Button>
         </>

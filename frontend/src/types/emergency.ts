@@ -103,7 +103,7 @@ export type FacilityFilters = {
 }
 
 /**
- * **`openNowOnly` 만 기본이 `true` 다** (#654 E-3).
+ * **`openNowOnly` 는 기본이 `true` 다** (#654 E-3).
  *
  * 이 화면을 여는 사람의 과업은 *"지금 갈 수 있는 곳에 전화"* 하나다. 감사 실측에서
  * `지금 진료중` 은 칩 여섯 개 중 **여섯 번째**였고, 급한 사용자가 그것을 찾아 누르기
@@ -120,7 +120,11 @@ export type FacilityFilters = {
  * "끄고 공유한 링크가 켜진 채로 열린다".
  */
 export const DEFAULT_FACILITY_FILTERS: FacilityFilters = {
-  type: null,
+  /*
+    **병원이 기본이다.** 급한 사람이 찾는 것은 병원이고 약국은 옆 탭 하나다. 전체(`null`)는
+    세 번째 탭으로 남아 있고 주소에는 `type=ALL` 로 실린다 (`lib/url/emergency-filters.ts`).
+  */
+  type: 'ANIMAL_HOSPITAL',
   open24Only: false,
   openNowOnly: true,
   keyword: null,

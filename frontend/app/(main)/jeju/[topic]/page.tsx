@@ -3,8 +3,8 @@ import { notFound } from 'next/navigation'
 import type { Metadata } from 'next'
 
 import { JsonLd } from '@/components/json-ld'
-import { Canvas } from '@/components/surface'
 import { LandingView } from '@/features/landing/landing-view'
+import { PlacePageFrame } from '@/features/place/place-page-frame'
 import { type PlaceSlice } from '@/lib/api/place'
 import { serverFetch } from '@/lib/api/server'
 import {
@@ -74,7 +74,7 @@ export default async function LandingPage({
   const base = siteUrl()
 
   return (
-    <Canvas as="main" id="main-content">
+    <PlacePageFrame>
       <JsonLd
         data={[
           breadcrumbJsonLd(
@@ -102,7 +102,7 @@ export default async function LandingPage({
         explorerHref={landingExplorerHref(topic)}
         related={relatedLinks(topic)}
       />
-    </Canvas>
+    </PlacePageFrame>
   )
 }
 

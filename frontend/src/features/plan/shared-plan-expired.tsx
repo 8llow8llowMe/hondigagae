@@ -1,6 +1,6 @@
 import { ButtonLink } from '@/components/button'
 import { EmptyState } from '@/components/empty-state'
-import { SurfaceStack } from '@/components/surface'
+import { PageBack, PageShell } from '@/features/plan/page-shell'
 import { messages } from '@/lib/messages'
 
 /**
@@ -27,20 +27,20 @@ import { messages } from '@/lib/messages'
  */
 export function SharedPlanExpired() {
   return (
-    <SurfaceStack className="content-container">
-      <h1 className="sr-only">{messages.plan.sharedExpiredTitle}</h1>
-
+    <PageShell>
+      <PageBack back={{ label: messages.common.notFoundHomeAction, href: '/' }} />
       <EmptyState
-        title={messages.plan.sharedExpiredTitle}
+        headingLevel={1}
         character="sitLookup"
+        title={messages.plan.sharedExpiredTitle}
         description={messages.plan.sharedExpiredDescription}
-        inset="card"
+        inset="main"
         action={
           <ButtonLink href="/" variant="secondary">
             {messages.common.notFoundHomeAction}
           </ButtonLink>
         }
       />
-    </SurfaceStack>
+    </PageShell>
   )
 }

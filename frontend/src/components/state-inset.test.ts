@@ -35,6 +35,8 @@ import { fileURLToPath } from 'node:url'
 
 import { describe, expect, it } from 'vitest'
 
+import { INSET_CLASS } from '@/lib/ui/inset'
+
 const ROOT = fileURLToPath(new URL('../../', import.meta.url))
 
 /** 블록 주석과 줄 주석을 걷은 소스 — 계약은 코드에만 있다 */
@@ -145,11 +147,11 @@ describe('카드 안 상태 컴포넌트는 인셋을 명시한다 (#485)', () =
  */
 describe('홈 판정 자리 — 세 상태가 같은 세로선에 선다 (#485)', () => {
   it('로딩 스켈레톤이 카드 인셋을 쓴다', () => {
-    const source = code('src/features/home/home-view.tsx')
+    const skeleton = code('src/features/home/walk-verdict-skeleton.tsx')
 
-    expect(source).toContain('INSET_CLASS.card')
-    // 레일 인셋(md 40)이 이 카드 안으로 돌아오지 않는다
-    expect(source).not.toContain('INSET_CLASS.rail')
+    expect(skeleton).toMatch(/INSET_CLASS\.card|px-6 md:px-0/)
+    // 레일 인셋(md 40)이 이 구획 안으로 돌아오지 않는다
+    expect(code('src/features/home/home-view.tsx')).not.toContain('INSET_CLASS.rail')
   })
 
   it('오류가 카드 인셋을 쓴다', () => {
@@ -160,29 +162,7 @@ describe('홈 판정 자리 — 세 상태가 같은 세로선에 선다 (#485)'
     }
   })
 
-  it('성공(WalkVerdict · ProfileCard)이 같은 값을 쓴다 — 짝의 반대쪽', () => {
-    for (const path of [
-      'src/features/home/walk-verdict.tsx',
-      'src/features/home/profile-card.tsx',
-    ]) {
-      expect(code(path)).toContain("'px-4 md:px-5'")
-    }
-  })
-})
-
-/**
- * **카드 밖인데 `inset="card"` 를 쓰는 자리** — 반대 방향의 의도적 예외다.
- *
- * AI 작업 화면의 담기 패널은 `AiPlanJobShell bare` 안이라 카드가 아니지만, 위 카드의 첫
- * 글자와 세로선을 맞추려고 카드 글줄 축을 쓴다. 근거가 호출처 주석에 남아 있다 —
- * **이 자리를 "빠뜨린 곳" 으로 오해해 되돌리지 않도록** 여기 적어 둔다.
- */
-describe('카드 밖인데 card 인셋을 쓰는 예외', () => {
-  it('ai-plan-job-view 의 담기 패널은 의도적으로 card 다', () => {
-    const raw = readFileSync(`${ROOT}src/features/ai-plan/ai-plan-job-view.tsx`, 'utf8')
-
-    expect(stateTags(strip(raw)).some((tag) => tag.includes('inset="card"'))).toBe(true)
-    // 근거가 주석으로 남아 있다 (걷지 않은 원본에서 본다)
-    expect(raw).toContain('카드 밖 L0 이고 인셋만 카드 안 글줄과 같은 축이라')
+  it('성공(WalkVerdict)이 같은 값을 쓴다 — 짝의 반대쪽', () => {
+    expect(code('src/features/home/walk-verdict.tsx')).toContain(INSET_CLASS.card)
   })
 })

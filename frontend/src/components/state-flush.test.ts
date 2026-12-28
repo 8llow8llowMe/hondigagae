@@ -24,7 +24,7 @@ describe('ErrorState — flush (#1079)', () => {
     const outer = classOf(renderToStaticMarkup(createElement(ErrorStateView, ERROR_BASE)))
 
     expect(outer).toContain('py-12')
-    expect(outer).toContain('px-4 md:px-10')
+    expect(outer).toContain('px-6 md:px-10')
   })
 
   it('flush 면 자기 여백을 갖지 않는다', () => {
@@ -51,7 +51,7 @@ describe('EmptyState — flush · h1 (#1079)', () => {
     const markup = renderToStaticMarkup(createElement(EmptyState, { title: '없어요' }))
 
     expect(classOf(markup)).toContain('py-12')
-    expect(classOf(markup)).toContain('px-4 md:px-10')
+    expect(classOf(markup)).toContain('px-6 md:px-10')
     expect(markup).toContain('<h2')
   })
 

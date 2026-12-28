@@ -87,7 +87,7 @@ export function Input({
       aria-describedby={describedBy}
       className={cn(
         // 높이 44 — §7 의 하한이 아니라 **폼 컨트롤 높이**다 (#883). 같은 줄의 입력·버튼이 서로 맞는 값이라 한쪽만 내리면 어긋난다
-        'text-body-1 h-11 w-full rounded-md border px-3',
+        'text-body-1 h-13 w-full rounded-md border px-4 font-normal',
         /*
           **배경을 명시한다** (#531). 예전에는 투명이라 담는 면의 색을 그대로 입었다 —
           흰 카드 위(로그인·회원가입·반려견 폼·모달 열둘)에서는 `--bg` 와 같은 색이라 차이가
@@ -123,7 +123,7 @@ export function Input({
           값을 예외 없이 잡는다. 스케일 안의 다음 값인 48 을 쓰면 남는 4px 이 글자와
           버튼 사이 간격이 되어 오히려 낫다 — 44 면 커서가 버튼에 닿는다.
         */
-        action === undefined ? (suffix === undefined ? '' : 'pr-10') : 'pr-12',
+        action === undefined ? (suffix === undefined ? '' : 'pr-10') : 'pr-14',
         // 오른쪽에 무언가 서면 배치 className 은 감싸는 span 이 받는다 — 둘 다 주면
         // `w-1/2` 같은 값이 두 겹으로 걸려 실제 폭이 절반의 절반이 된다
         trailing === undefined ? className : '',

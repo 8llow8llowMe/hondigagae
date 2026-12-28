@@ -42,7 +42,7 @@ export type WalkCourseActivityFit = { kind: 'known'; levels: string } | { kind: 
  * 활동량 이름을 잇는 구분자. **번역이 아니라 나열이다** — 목록의 `활동량({level})` 괄호
  * 형식을 그대로 물려받는다 (D5-4 ②).
  */
-const SEPARATOR = ' · '
+const SEPARATOR = ', '
 
 /**
  * @returns 그릴 갈래. **빈 배열이면 `null`** — 줄 자체를 그리지 않는다.

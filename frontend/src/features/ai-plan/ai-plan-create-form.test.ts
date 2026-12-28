@@ -28,6 +28,8 @@ const SEOGWIPO_SI = SIGUNGU_LABEL['3'] ?? ''
 */
 const OPEN_BY_BUDGET = { budgetManwon: '30' } as const
 const OPEN_BY_REGION = { sigunguCode: '4' } as const
+// 접힌 줄 요약 span — `AiPlanDetailsDisclosure` 가 접혔을 때만 낸다
+const SUMMARY_LINE = /<span class="[^"]*ms-auto [^"]*truncate[^"]*">([^<]*)<\/span>/
 
 function pet(petId: string, name: string): Pet {
   return {
@@ -77,7 +79,7 @@ describe('AiPlanCreateForm — 자유 입력은 선택이다 (아트보드 01)',
   })
 
   it('예시 문구를 함께 둔다 — "뭘 써야 하지" 에서 막히지 않게', () => {
-    expect(render()).toContain(messages.aiPlan.fieldNoteHint)
+    expect(render()).toContain('예) “차 없이 다닐 수 있게”, “숙소는 서귀포 근처”')
   })
 
   it('500자로 상한을 건다 (AIPLAN_107)', () => {
@@ -144,6 +146,20 @@ describe('AiPlanCreateForm — 반려견은 체크박스 여러 마리 (#128)', 
     expect(html).not.toContain('type="radio"')
   })
 
+  /*
+    **체크박스의 이름은 반려견 이름이다** (#1431). 값(`value`)은 Snowflake 숫자 id 라, 이름이 그것으로
+    읽히면 스크린리더가 `765037894317510656 체크박스` 를 듣는다. 크기 · 민감도 설명은 이름이 아니라
+    설명(`aria-describedby`)이다.
+  */
+  it('체크박스 이름은 반려견 이름을 가리키고, 설명은 따로 잇는다', () => {
+    const html = render()
+    const box = /<input type="checkbox" id="petIds-1"[^>]*>/.exec(html)?.[0] ?? ''
+
+    expect(box).toContain('aria-labelledby="petIds-1-label"')
+    expect(box).toContain('aria-describedby="petIds-1-description"')
+    expect(html).toMatch(/<span id="petIds-1-label"[^>]*>몽실이<\/span>/)
+  })
+
   it('여러 마리가 동시에 선택된 상태로 렌더된다', () => {
     const html = render({ values: { ...EMPTY_AI_PLAN_FORM_VALUES, petIds: ['1', '2'] } })
 
@@ -151,15 +167,18 @@ describe('AiPlanCreateForm — 반려견은 체크박스 여러 마리 (#128)', 
   })
 
   /*
-    #1066 — 선택 근거는 상시 줄이 아니라 라벨 옆 `InfoTip` 이다. 첫 렌더는 닫힌 상태라
-    본문은 서지 않고 여는 버튼만 선다 (내용은 연 뒤 — `info-tip.test.ts`).
+    선택 근거는 한 줄이 늘 보이고, 어디에 쓰는지는 버튼으로 연 다이얼로그에 있다. 닫힌 첫
+    렌더에는 자세한 설명이 서지 않는다.
   */
-  it('선택 근거를 라벨 옆 InfoTip 으로 연다 — 상시 줄로 세우지 않는다', () => {
+  it('선택 근거 한 줄과 44px 다이얼로그 버튼을 낸다', () => {
     const html = render()
-    const legend = html.slice(html.indexOf('<legend'), html.indexOf('</legend>'))
+    const button =
+      new RegExp(`<button[^>]*>${messages.aiPlan.fieldPetHintLabel}`).exec(html)?.[0] ?? ''
 
-    expect(legend).toContain(`aria-label="${messages.aiPlan.fieldPetHintLabel}"`)
-    expect(html).not.toContain(messages.aiPlan.fieldPetHint)
+    expect(html).toContain(messages.aiPlan.fieldPetHint)
+    expect(button).toContain('aria-haspopup="dialog"')
+    expect(button).toContain('min-h-11')
+    expect(html).not.toContain(messages.aiPlan.fieldPetUsage)
   })
 })
 
@@ -179,6 +198,57 @@ describe('AiPlanCreateForm — 예산은 칩 + 직접 입력', () => {
     })
     // exclusive 칩은 role="radio" + aria-checked 다
     expect(html).toContain('aria-checked="true"')
+  })
+
+  /*
+    **칩 · 입력칸 · 접힌 줄 요약이 한 값(`budgetManwon`)에서 나온다** (#1431). `30만원` 을 눌렀는데 칸은
+    30 이고 `상관없음` 이 골라진 채였다는 재현이 있었다 — 셋이 같은 값을 읽는 한 그 조합은 그릴 수
+    없다. 칸만 값과 갈라지는 길(하이드레이션 전에 친 값을 React 가 덮지 않고 남겨 두는 것)은 #1381
+    의 하이드레이션 게이트가 닫았다. 여기서는 세 표시가 같은 값을 말하는 것을 잠근다.
+  */
+  it.each(['20', '30', '50'])(
+    '%s만원을 고르면 그 칩만 골라지고 칸 · 요약도 같은 값이다',
+    (preset) => {
+      const html = render({
+        values: { ...EMPTY_AI_PLAN_FORM_VALUES, ...OPEN_BY_REGION, budgetManwon: preset },
+      })
+      const checked = [...html.matchAll(/aria-checked="true"[^>]*>([^<]*)</g)].map((m) => m[1])
+
+      expect(checked).toContain(`${preset}${messages.aiPlan.fieldBudgetUnit}`)
+      expect(checked).not.toContain(messages.aiPlan.budgetAny)
+      expect(html).toMatch(new RegExp(`id="budgetManwon"[^>]*value="${preset}"`))
+    },
+  )
+
+  /*
+    **접힌 줄 요약은 접혔을 때만 선다** (`AiPlanDetailsDisclosure`). 칩은 펼친 패널 안에 있어 둘이 한
+    렌더에 함께 서는 일이 없다 — 예전 단언 `toContain('30만원')` 은 칩 글자만으로 늘 맞았다.
+    그래서 요약이 말하는 값은 여기서 요소를 좁혀 잠근다. 예산이 있으면 펼쳐 열리므로 요약 줄이
+    없어야 하고(칩이 말하는 값과 갈라질 자리 자체가 없다), 요약 문구의 조합은 `details.test.ts` 가 맡는다.
+  */
+  it.each(['20', '30', '50'])('%s만원이면 펼쳐 열려 접힌 줄 요약이 서지 않는다', (preset) => {
+    const html = render({
+      values: { ...EMPTY_AI_PLAN_FORM_VALUES, budgetManwon: preset },
+    })
+
+    expect(html).toContain('aria-expanded="true"')
+    expect(html).not.toMatch(SUMMARY_LINE)
+  })
+
+  it('예산이 비어 접혀 있으면 접힌 줄 요약이 상관없음을 말한다', () => {
+    const html = render({ values: EMPTY_AI_PLAN_FORM_VALUES })
+
+    expect(html.match(SUMMARY_LINE)?.[1]).toContain(messages.aiPlan.detailsBudgetAny)
+  })
+
+  it('칸을 비우면 상관없음만 골라진다', () => {
+    const html = render({
+      values: { ...EMPTY_AI_PLAN_FORM_VALUES, ...OPEN_BY_REGION, budgetManwon: '' },
+    })
+    const checked = [...html.matchAll(/aria-checked="true"[^>]*>([^<]*)</g)].map((m) => m[1])
+
+    expect(checked).toContain(messages.aiPlan.budgetAny)
+    expect(checked.filter((label) => label?.endsWith(messages.aiPlan.fieldBudgetUnit))).toEqual([])
   })
 
   it('만원 단위임을 라벨로 밝힌다', () => {
@@ -228,12 +298,19 @@ describe('AiPlanCreateForm — 기대를 미리 맞춘다', () => {
     expect(render()).toContain(messages.aiPlan.createSubmitHint)
   })
 
-  it('기간을 다 고르면 일수를 말한다', () => {
-    expect(render({ totalDays: 3 })).toContain('3일 일정이에요.')
+  /* `3일 일정이에요` 는 숙박이 몇 번인지 다시 세게 했다 (#1431) */
+  it('기간을 다 고르면 N박 M일로 말한다', () => {
+    expect(render({ totalDays: 3 })).toContain('2박 3일이에요.')
   })
 
-  it('기간이 덜 채워졌으면 일수를 말하지 않는다', () => {
-    expect(render({ totalDays: null })).not.toContain('일정이에요.')
+  it('하루면 당일치기라고 말한다', () => {
+    expect(render({ totalDays: 1 })).toContain('당일치기예요.')
+  })
+
+  it('기간이 덜 채워졌으면 기간을 말하지 않는다', () => {
+    const html = render({ totalDays: null })
+    expect(html).not.toContain('일이에요.')
+    expect(html).not.toContain('당일치기')
   })
 
   it('제출 중에는 버튼을 잠근다', () => {
@@ -310,7 +387,9 @@ describe('AiPlanCreateForm — 선택 항목을 접는다', () => {
   })
 
   it('접힌 줄이 기본값을 읽어 준다', () => {
-    expect(render()).toContain('제주 전체 · 예산 상관없음')
+    expect(render()).toContain(
+      `${messages.aiPlan.fieldRegionAll}, ${messages.aiPlan.detailsBudgetAny}`,
+    )
   })
 
   it('예산이 이미 있으면 펼친 채로 연다 — 조건 바꾸기로 돌아온 경우다', () => {

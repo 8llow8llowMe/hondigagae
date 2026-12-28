@@ -73,6 +73,16 @@ export type PlanAlternativePlaceItem = {
    * 붙인다 — 제주는 산간·해안도로가 많아 주행거리와 크게 다르다 (일정상세-세부명세 D3).
    */
   distanceMeters: number
+  /**
+   * 장소 유형 (#1461 BE · #1516). 장소 목록의 `contentType` 과 같은 값이다 — `담기` 가 음식점을
+   * `MEAL` 로 싣는 데 쓴다(`placeItemTypeOf`).
+   *
+   * **nullable 이다.** 배포 직후 최대 600초의 옛 추천 캐시, 옛 tour, 원천에 유형이 없는 장소면 null —
+   * 그때는 `PLACE` 로 담는다.
+   */
+  contentType: CodeNameMetadata | null
+  /** 원본 분류 (원천이 준 값 그대로 — `카페` 등). 없으면 null */
+  sourceCategory: string | null
 }
 
 /**
@@ -190,14 +200,31 @@ export const MID_TERM_FORECAST_CODE = 'MID_TERM'
 /**
  * 그날 일정에 장소 항목이 없다. **항목이 하나도 없는 날이면 빈 일차 안내가 같은 말을 이미
  * 한다** — 그때만 서버 문장을 감춘다 (#497).
+ *
+ * **브리핑의 `BRIEFING_REASON_NO_PLACE_ITEM`(`lib/plan/briefing.ts`)과 별개 계약이라 합치지
+ * 않는다 (#1506).** 문자열만 같다 — 이쪽은 일자 날씨(`PlanDayWeatherUnavailableReason`), 저쪽은
+ * 브리핑 골든타임(`PlanBriefingWalkTimesUnavailableReason`) enum 이고 서버가 일부러 나눠 둔다.
  */
 export const NO_PLACE_ITEM_REASON_CODE = 'NO_PLACE_ITEM'
 
 /**
  * 이미 지난 날짜. **예보는 소급되지 않으므로 재시도를 권하지 않는다.** 코드가 사실을 다
  * 말해 주므로 화면이 자기 말투로 옮긴다 (#497).
+ *
+ * **항목 산책 위험도(`lib/plan/walk-safety.ts`)도 이 상수를 쓴다** (#1500) — 같은 문자열을
+ * 두 곳에 두지 않는다.
  */
 export const PAST_DATE_REASON_CODE = 'PAST_DATE'
+
+/**
+ * 예보 범위 밖의 날 (#1426). **일자 카드가 문장을 말하지 않는다** — 날마다 같은 문장이라
+ * 일정 상단에서 한 번만 말하고(`planForecastNotice`) 일자에는 `예보 전` 칩만 붙는다.
+ * 문장 자체는 서버 것을 쓴다 — 예보 범위(11일)는 서버 상수다.
+ *
+ * **항목 산책 위험도(`lib/plan/walk-safety.ts`)도 이 상수를 쓴다** (#1491) — 같은 문자열을
+ * 두 곳에 두지 않는다. 타입 계층에 두는 이유는 `lib` 가 `types` 를 읽고 그 반대는 없어서다.
+ */
+export const BEYOND_FORECAST_RANGE_REASON_CODE = 'BEYOND_FORECAST_RANGE'
 
 /** `GET /plans/{planId}/weather` */
 export type PlanWeatherResponse = {
@@ -690,9 +717,21 @@ export type PlanItemPlace = {
    */
   indoor: boolean | null
   firstImage: string | null
+  /** 대표 사진의 이용 조건. 상세의 `cpyrhtDivCd` 와 같은 값이다. 옛 응답에는 이 칸이 없다 (#1546) */
+  cpyrhtDivCd?: string | null
   /** 항목 간 이동 거리 계산에 쓴다 */
   lat: number | null
   lng: number | null
+  /**
+   * 장소 유형 (#1461 BE · #1516). tour-service 장소 목록의 `contentType` 과 같은 값이다 — 확정 전 점검이
+   * `PLACE` 로 저장된 음식점을 식사로 세는 데 쓴다(`confirm-check.ts`).
+   *
+   * **nullable 이다** — 유형을 모르면 객체 통째로 null 이다(옛 tour · 원천에 유형 없음). 그때는 식사로
+   * 세지 않는다.
+   */
+  contentType: CodeNameMetadata | null
+  /** 원본 분류 (원천이 준 값 그대로 — `카페` 등). 없으면 null */
+  sourceCategory: string | null
 }
 
 /**

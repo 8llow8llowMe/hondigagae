@@ -4,18 +4,24 @@ import { useEffect, useState } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 
 import { usePlaceFavorite } from '@/features/favorite/use-place-favorite'
+import { useWalkTimes } from '@/features/insight/use-walk-times'
 import { useSelectedPet } from '@/features/nav/use-selected-pet'
 import { PlaceDetailSection } from '@/features/place/place-detail-section'
 import { PlaceLoginPromptSheet } from '@/features/place/place-login-prompt-sheet'
+import { PlacePhotoActions } from '@/features/place/place-photo-actions'
 import { usePlaceCongestion } from '@/features/place/use-place-congestion'
 import { usePlaceDetail } from '@/features/place/use-place-detail'
+import { usePlacePlanBasis } from '@/features/place/use-place-plan-basis'
 import { usePlaceSuitability } from '@/features/place/use-place-suitability'
 import { usePlaceWalkSafety } from '@/features/place/use-place-walk-safety'
 import { PlaceAddToPlanSheet } from '@/features/plan/place-add-to-plan-sheet'
 import { ApiError, toErrorStatus } from '@/lib/api/error'
 import { toPetCondition } from '@/lib/api/insight'
+import { toLatLng } from '@/lib/geo/coord'
 import { CONGESTION_DEFAULT_DAYS, type CongestionDays } from '@/lib/insight/congestion'
 import { writeRecentPlaceId } from '@/lib/insight/recent-place'
+import { basisPetOf, tripOfBasis } from '@/lib/place/plan-context'
+import { placeItemTypeOf } from '@/lib/plan/day-items'
 
 /**
  * 로그인 후 돌아왔을 때 담기 시트를 다시 열라는 표시 (아트보드 04 ④).
@@ -26,7 +32,16 @@ import { writeRecentPlaceId } from '@/lib/insight/recent-place'
 const RESUME_ADD_PARAM = 'add'
 
 /** 조회 상태를 presentational 컴포넌트가 쓰는 props 로 변환한다 */
-export function PlaceDetailView({ placeId, authed }: { placeId: string; authed: boolean }) {
+export function PlaceDetailView({
+  placeId,
+  authed,
+  today,
+}: {
+  placeId: string
+  authed: boolean
+  /** 서버가 정한 오늘 (`yyyy-MM-dd`) — 지난 여행일을 가른다 (#1476) */
+  today: string
+}) {
   const query = usePlaceDetail(placeId)
 
   /**
@@ -41,15 +56,36 @@ export function PlaceDetailView({ placeId, authed }: { placeId: string; authed: 
    * 반려견이 없다.
    */
   const { pet } = useSelectedPet(authed)
-  const condition = toPetCondition(pet)
-  const suitability = usePlaceSuitability(placeId, condition)
 
   /*
-    산책 위험도 (#197). **적합도와 같은 조건을 쓰되 별도 query 다** — 엔드포인트가 다르고
-    한쪽만 실패할 수 있다. 조건을 한 번만 만들어 둘에 넘기는 이유는 두 key 가 같은
-    `conditionKey` 로 갈려야 반려견 전환이 두 판정에 동시에 반영되기 때문이다.
+    **일정에서 들어왔으면 그 일정의 반려견 · 날짜로 판정한다** (#1429 · #1450 · 장소상세-세부명세 D1-5).
+    `?plan=&day=` 가 없거나 틀렸거나 일정을 못 읽으면 `none` 이라 헤더의 반려견 · 오늘 그대로다.
+
+    **적합도와 산책 위험도가 같은 기준을 쓴다** (#1450). 한 화면의 두 판정이 다른 아이 · 다른 날을
+    말하면 사용자는 어느 쪽이 그 여행일의 답인지 알 수 없다. 기준이 정해지는 동안(`pending`)은
+    둘 다 조회를 켜지 않는다: 헤더 반려견으로 먼저 부르면 요청이 두 번 나가고 판정이 한 번 뒤바뀐다.
   */
-  const walkSafety = usePlaceWalkSafety(placeId, condition)
+  const planBasis = usePlacePlanBasis(authed, today)
+  /*
+    **지난 여행일이면 날짜는 오늘로 물러선다** (#1476 · D1-5-5). 지난 날짜로 물으면 서버가 판단 근거
+    부족과 "내일 일정으로 확인해 주세요" 를 돌려준다. 반려견은 그 일정의 아이 그대로다(`basisPetOf`).
+  */
+  const trip = tripOfBasis(planBasis)
+  /*
+    **동반 조건 절도 같은 아이로 대조한다** (#1459 · D1-5-4). 판정은 "보리에게" 인데 크기 대조가
+    헤더의 "몽" 이면 한 화면이 두 아이를 말한다. 하단 바 · 담기 시트는 반려견을 표기하지 않아
+    맞출 것이 없다.
+  */
+  const basisPet = basisPetOf(planBasis, pet)
+  /*
+    조건을 한 번만 만들어 두 판정에 넘긴다 — 두 key 가 같은 `conditionKey` 로 갈려야 반려견
+    전환이 두 판정에 동시에 반영된다. 산책 위험도(#197)는 **적합도와 별도 query 다** —
+    엔드포인트가 다르고 한쪽만 실패할 수 있다.
+  */
+  const condition = toPetCondition(basisPet)
+  const basisOptions = { targetDate: trip?.date ?? null, ready: planBasis.status !== 'pending' }
+  const suitability = usePlaceSuitability(placeId, condition, basisOptions)
+  const walkSafety = usePlaceWalkSafety(placeId, condition, basisOptions)
 
   /*
     기간 혼잡도 (#430). **반려견 조건을 넘기지 않는다** — 붐빔은 장소와 날짜의 속성이라
@@ -62,7 +98,17 @@ export function PlaceDetailView({ placeId, authed }: { placeId: string; authed: 
   const [congestionDays, setCongestionDays] = useState<CongestionDays>(CONGESTION_DEFAULT_DAYS)
   const congestion = usePlaceCongestion(placeId, congestionDays)
 
-  const favorite = usePlaceFavorite({ placeId, authed })
+  /*
+    오늘의 시간대는 여행일을 보고 있을 때 부르지 않는다. 기준(일정 · 반려견)이 정해지기 전에
+    부르면 같은 주소를 두 번 부르게 된다.
+  */
+  const coord =
+    query.data === undefined || trip !== null || planBasis.status === 'pending'
+      ? null
+      : toLatLng({ lat: query.data.lat, lng: query.data.lng })
+  const walkTimes = useWalkTimes(coord, condition)
+
+  const favorite = usePlaceFavorite({ placeId, title: query.data?.title ?? null, authed })
 
   const [addOpen, setAddOpen] = useState(false)
   const [loginIntent, setLoginIntent] = useState<'add' | 'save' | null>(null)
@@ -97,8 +143,9 @@ export function PlaceDetailView({ placeId, authed }: { placeId: string; authed: 
           loading: suitability.isPending,
           failed: suitability.isError,
           onRetry: () => void suitability.refetch(),
-          petName: pet?.name ?? null,
+          petName: basisPet?.name ?? null,
           authed,
+          trip: trip !== null,
         }}
         /*
           산책 위험도는 **게스트에게도 그린다** — 적합도가 `GuestBlock` 으로 갈리는 것과
@@ -110,7 +157,8 @@ export function PlaceDetailView({ placeId, authed }: { placeId: string; authed: 
           loading: walkSafety.isPending,
           failed: walkSafety.isError,
           onRetry: () => void walkSafety.refetch(),
-          petName: pet?.name ?? null,
+          petName: basisPet?.name ?? null,
+          tripDate: trip?.date ?? null,
         }}
         /*
           기간 혼잡도는 **게스트에게도 그린다** — 산책 위험도와 같다. 붐빔은 장소와 날짜의
@@ -123,10 +171,14 @@ export function PlaceDetailView({ placeId, authed }: { placeId: string; authed: 
           onRetry: () => void congestion.refetch(),
           days: congestionDays,
           onDaysChange: setCongestionDays,
+          tripDates: trip?.tripDates ?? null,
         }}
-        petName={pet?.name ?? null}
-        petSizeCode={pet?.sizeType.code ?? null}
-        petSizeName={pet?.sizeType.name ?? null}
+        hourly={walkTimes.data?.hourly ?? []}
+        hourlyLoading={coord !== null && walkTimes.isPending}
+        photoActions={<PlacePhotoActions placeId={placeId} title={title} />}
+        petName={basisPet?.name ?? null}
+        petSizeCode={basisPet?.sizeType.code ?? null}
+        petSizeName={basisPet?.sizeType.name ?? null}
         actions={{
           authed,
           saved: favorite.saved,
@@ -149,7 +201,8 @@ export function PlaceDetailView({ placeId, authed }: { placeId: string; authed: 
         <PlaceAddToPlanSheet
           open={addOpen}
           onClose={() => setAddOpen(false)}
-          place={{ placeId, title }}
+          // 음식점은 식사(`MEAL`)로 담는다 (#1447 · 일정상세 D26-5)
+          place={{ placeId, title, itemType: placeItemTypeOf(query.data) }}
           onAdded={() => setAdded(true)}
         />
       )}

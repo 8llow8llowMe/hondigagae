@@ -16,6 +16,7 @@ import { apiErrorToFormErrors } from '@/lib/form/field-errors'
 import { messages } from '@/lib/messages'
 import { petDeleteCompanionLines } from '@/lib/pet/delete-companions'
 import { withObjectParticle } from '@/lib/text/korean'
+import { fillTemplate } from '@/lib/text/template'
 import type { PlanCompanionSummary } from '@/types/plan'
 
 /**
@@ -61,14 +62,14 @@ export function PetDeleteConfirm({
   onConfirm,
 }: PetDeleteConfirmProps) {
   return (
-    <div className="flex flex-col items-center gap-2">
+    <div>
       {/*
         **채운 빨강이 아니다** (`dangerOutline`). 이 화면의 주 행동은 `저장하기` 인데
         채운 삭제 버튼이 그 바로 아래에서 더 강하게 서 있었다 — 거의 누르지 않는 것이
         화면에서 가장 눈에 띄는 요소였다. 확정의 무게는 확인 다이얼로그가 갖는다
         (`ConfirmModal destructive` 가 거기서 채운 빨강을 쓴다).
       */}
-      <Button variant="dangerOutline" onClick={onStart}>
+      <Button variant="dangerOutline" size="lg" className="w-full" onClick={onStart}>
         {messages.pet.delete}
       </Button>
 
@@ -76,7 +77,7 @@ export function PetDeleteConfirm({
         open={confirming}
         onClose={onCancel}
         onConfirm={onConfirm}
-        title={messages.pet.deleteConfirmTitle.replace('{name}', withObjectParticle(petName))}
+        title={fillTemplate(messages.pet.deleteConfirmTitle, { name: withObjectParticle(petName) })}
         description={
           /*
             **일정 문장을 설명 안에 둔다.** `alertdialog` 의 `aria-describedby` 가 이 자리를
@@ -114,7 +115,8 @@ function CompanionLines({ companions }: { companions: PetDeleteCompanions }) {
   if (companions.state === 'loading') return <p>{messages.pet.deleteCompanionLoading}</p>
   if (companions.state === 'failed') return <p>{messages.pet.deleteCompanionFailed}</p>
 
-  return petDeleteCompanionLines(companions.summary).map((line) => <p key={line}>{line}</p>)
+  const lines = petDeleteCompanionLines(companions.summary)
+  return lines.length === 0 ? null : <p>{lines.join(' ')}</p>
 }
 
 /**

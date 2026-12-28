@@ -27,12 +27,20 @@ export type FavoritePlaceItem = {
   placeId: string
   /** 장소명. 요약 조회 실패 시 null */
   title: string | null
+  /**
+   * 장소 유형 코드 (#1541). 그림은 이것으로 고르고 이름은 표시만 한다.
+   *
+   * **없을 수 있다(`?`).** plan-service 가 프런트보다 늦게 배포되는 동안 옛 응답에는 이 칸이 없다.
+   */
+  contentTypeCode?: string | null
   contentTypeName: string | null
   addr: string | null
   petAllowanceName: string | null
   /** 실내 여부. **null 은 "야외" 가 아니라 "원천에 정보 없음" 이다** (`types/place.ts` 와 같은 축) */
   indoor: boolean | null
   firstImage: string | null
+  /** 대표 사진의 이용 조건. 상세의 `cpyrhtDivCd` 와 같은 값이다. 옛 응답에는 이 칸이 없다 (#1546) */
+  cpyrhtDivCd?: string | null
 }
 
 /** `GET /favorites/places` — 최근 저장순. `SliceResponse` 가 아니다 */

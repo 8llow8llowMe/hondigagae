@@ -17,34 +17,19 @@ const globals = readGlobalsCss()
 const design = readDesignMd()
 
 describe('콘텐츠 컨테이너 — 토큰 (#376)', () => {
-  it('--content-max 가 1440px 로 선언돼 있다', () => {
-    expect(tokens).toMatch(/--content-max:\s*1440px;/)
+  it('--content-max 가 1200px 로 선언돼 있다', () => {
+    expect(tokens).toMatch(/--content-max:\s*1200px;/)
   })
 
   it('1584 에서 레일을 480 으로 넓히던 규칙이 남아 있지 않다', () => {
-    // 컨테이너가 1440 에서 멈추므로 99rem(1584) 미디어쿼리는 발동할 수 없다
+    // 컨테이너가 1200 에서 멈추므로 99rem(1584) 미디어쿼리는 발동할 수 없다
     expect(tokens).not.toMatch(/--rail-context:\s*480px/)
     expect(tokens).not.toContain('99rem')
   })
-
-  it('--rail-context 는 400 고정이다', () => {
-    expect(tokens).toMatch(/--rail-context:\s*400px;/)
-  })
 })
 
-/*
-  **두 클래스가 캡을 다르게 표현한다 — 값만 같다** (이슈 #553).
-
-  `.content-container` 는 배경을 칠하지 않는 것에 붙어 폭을 직접 줄이고,
-  `.rail-layout` 은 **스스로 L0 바닥을 칠하는 `Canvas`** 에도 붙어 전폭으로 남아야 한다
-  (1600 실측에서 좌우 각 77px 이 흰 `body` 로 남았다). 그래서 후자는 좌우 패딩으로 캡한다.
-
-  검사가 지키는 것은 "한 규칙" 이 아니라 **값이 갈라지지 않는 것**이다 — 둘 다
-  `var(--content-max)` 를 쓰는지, 그리고 `.rail-layout` 이 폭을 직접 줄이지 않는지를 본다.
-*/
 describe('콘텐츠 컨테이너 — 캡 규칙 (#376 · #553)', () => {
   const container = globals.match(/^\.content-container\s*\{[^}]*\}/m)?.[0]
-  const rail = globals.match(/^\.rail-layout\s*\{[^}]*\}/m)?.[0]
 
   it('.content-container 는 폭으로 캡한다', () => {
     expect(container).toBeDefined()
@@ -52,25 +37,16 @@ describe('콘텐츠 컨테이너 — 캡 규칙 (#376 · #553)', () => {
     expect(container).toContain('margin-inline: auto')
   })
 
-  it('.rail-layout 은 좌우 패딩으로 캡한다 — 바닥이 1440 에서 끊기지 않게', () => {
-    expect(rail).toBeDefined()
-    expect(rail).toContain('padding-inline: max(0px, calc((100% - var(--content-max)) / 2))')
-    // 폭을 직접 줄이면 `Canvas` 의 회색 바닥이 그 폭에서 끝나고 바깥이 흰색으로 남는다
-    expect(rail).not.toContain('max-inline-size')
-  })
-
-  it('토큰으로 캡한다 — 리터럴 1440 을 다시 적지 않는다', () => {
-    expect(container).not.toContain('1440')
-    expect(rail).not.toContain('1440')
+  it('토큰으로 캡한다 — 리터럴 폭을 다시 적지 않는다', () => {
+    expect(container).not.toContain('1200')
   })
 
   it('캡 규칙이 @media 밖 최상위에 있다', () => {
     /*
-      헤더는 lg 미만에서도 이 클래스를 쓰고, 레일의 grid 선언만 lg 안에 남는다.
+      헤더는 lg 미만에서도 이 클래스를 쓴다.
       최상위 규칙은 들여쓰기가 0 이고 @media 안은 2 다 (prettier 가 강제한다).
     */
     expect(globals).toMatch(/^\.content-container\s*\{/m)
-    expect(globals).toMatch(/^\.rail-layout\s*\{/m)
   })
 })
 
@@ -123,34 +99,14 @@ describe('콘텐츠 컨테이너 — 헤더 (#376)', () => {
   })
 })
 
-/*
-  #1287 → #1300 → #1397 — 지도 아일랜드 알약은 **콘텐츠 열에 매달지 않는다**. #1300 까지는 콘텐츠 열 끝 − 40 이라
-  지도 조작 카드(#412)와 x 를 맞췄는데, 1912 에서 알약이 화면 끝에서 276 떨어져 지도 한복판에 떴다. 아일랜드에는 맞출
-  띠 헤더가 없으므로 뷰포트 끝 − 16(왼쪽 로고와 대칭)으로 옮겼고, 지도 조작 줄도 같은 16 이다(#1397).
-*/
-describe('콘텐츠 컨테이너 — 지도 아일랜드 알약 (#1287 · #1300 · #1397)', () => {
-  const island = repoSource('src/features/nav/island-header.tsx')
-  const bar = /(?:^|\n)\.island-bar\s*\{[^}]*\}/.exec(globals)?.[0] ?? ''
-
-  it('허용 상자 오른쪽은 --content-max 를 쓰지 않고 뷰포트 끝 − 16 이다', () => {
-    expect(bar).toContain('inset-inline-end: 16px;')
-    expect(bar).not.toContain('--content-max')
-  })
-
-  it('바(<header>)는 캡하지 않는다 — 전폭 fixed 줄이다', () => {
-    const barClasses = island.match(/<header className="([^"]*)"/)?.[1]
-
-    expect(barClasses).toBeDefined()
-    expect(barClasses).not.toContain('content-container')
-  })
-})
-
 describe('콘텐츠 컨테이너 — 레일 밖 형제 (#376)', () => {
-  it('장소 상세의 폐업 안내가 컨테이너에 가입한다', () => {
+  it('장소 상세의 폐업 안내가 컨테이너 안에 선다', () => {
     const section = repoSource('src/features/place/place-detail-section.tsx')
-    const notice = section.match(/function DelistedNotice\(\)[\s\S]{0,200}/)?.[0]
+    const open = section.indexOf('<article className="content-container')
+    const notice = section.indexOf('<DelistedNotice />')
 
-    expect(notice).toBeDefined()
-    expect(notice).toContain('content-container')
+    expect(open).toBeGreaterThan(-1)
+    expect(notice).toBeGreaterThan(open)
+    expect(notice).toBeLessThan(section.indexOf('</article>', open))
   })
 })

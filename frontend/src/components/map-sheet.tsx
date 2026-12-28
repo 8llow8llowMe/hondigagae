@@ -60,14 +60,6 @@ const DRAG_THRESHOLD_PX = 24
 export const MAP_TOP_CONTROLS_INSET = 136
 
 /**
- * **지도 아일랜드**(`/places`, #1287 · #1300)의 `maxTopInset` 은 숫자가 아니라 **CSS 변수**다 —
- * `var(--map-island-inset)`. 알약이 768 이상에만 서서 바닥이 폭으로 갈린다(<768 = 60, ≥768 = 120). 값과 유도는
- * `.map-island` 규칙 한 곳(`app/globals.css`)에 있고, 고른 핀 보정은 계산된 값을 읽는다(`place-map-view.tsx`).
- * 136 은 `/emergency` · 담기 지도가 계속 쓴다.
- */
-export const MAP_ISLAND_INSET_VAR = 'var(--map-island-inset)'
-
-/**
  * 여기서 시작한 제스처는 드래그로 치지 않는다 — **입력칸과 표식(`data-sheet-no-drag`)뿐이다.**
  *
  * **칩 · 버튼 · 링크는 뺐다** (#1278, 사용자 결정 2026-10-08). 2026-10-07 에 "칩을 누르려다 시트가
@@ -184,9 +176,6 @@ export function MapSheet({
    * 그리고 비율은 **기기가 작을수록 더 덮는다**: 667px 기기라면 `85dvh` 의 상단이
    * y=100 으로 내려가 지금보다 나빠진다. 헤더 높이는 기기 높이와 무관하게 거의
    * 일정하므로 px 이 안정적이다.
-   *
-   * **CSS 변수도 받는다** (#1300) — 폭에 따라 바닥이 갈리는 지도 아일랜드는 `var(--map-island-inset)` 을 넘긴다.
-   * 폭 판정을 JS(`matchMedia`)로 옮기면 하이드레이션 불일치 · 회전 때 어긋난다.
    */
   maxTopInset?: number | `var(--${string})` | undefined
   /** 머리 밀도 — `sm` 은 개수 줄을 작은 글줄로 좁힌다 (`MapSheetHeaderSize` 주석, #1314) */

@@ -55,11 +55,14 @@ export function PlaceMiniMap({
   title,
   lat,
   lng,
+  directions = true,
 }: {
   placeId: string
   title: string
   lat: number | null
   lng: number | null
+  /** 길찾기 버튼이 화면 위쪽에 이미 있으면 끈다 */
+  directions?: boolean
 }) {
   const [failure, setFailure] = useState<MapSdkFailure | null>(null)
 
@@ -117,7 +120,7 @@ export function PlaceMiniMap({
         />
       )}
 
-      {href !== null && (
+      {directions && href !== null && (
         <a
           href={href}
           target="_blank"

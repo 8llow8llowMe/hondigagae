@@ -35,11 +35,13 @@ public class FavoritePlaceLookupClientAdapter implements FavoritePlaceLookupPort
             .map(item -> FavoritePlaceQueryResult.builder()
                 .placeId(item.placeId())
                 .title(item.title())
+                .contentTypeCode(item.contentTypeCode())
                 .contentTypeName(item.contentTypeName())
                 .addr(item.addr())
                 .petAllowanceName(item.petAllowanceName())
                 .indoor(item.indoor())
                 .firstImage(item.firstImage())
+                .cpyrhtDivCd(item.cpyrhtDivCd())
                 .build())
             .toList();
     }

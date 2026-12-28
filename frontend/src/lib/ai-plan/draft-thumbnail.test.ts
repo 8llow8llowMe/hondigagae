@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
-import { draftItemThumbnail, settledDraftThumbnail } from '@/lib/ai-plan/draft-thumbnail'
+import {
+  draftItemThumbnail,
+  type DraftPhoto,
+  settledDraftThumbnail,
+} from '@/lib/ai-plan/draft-thumbnail'
 import { aiPlanItem } from '@/test/fixtures/ai-plan'
 
 const SMALL = 'http://tong.visitkorea.or.kr/cms/resource/01/1_image3_1.jpg'
@@ -15,20 +19,26 @@ describe('settledDraftThumbnail — 보강 결과에서 썸네일 꺼내기 (#11
     expect(
       settledDraftThumbnail({
         pending: false,
-        detail: { firstImage: LARGE, firstImage2: SMALL },
+        detail: { firstImage: LARGE, firstImage2: SMALL, cpyrhtDivCd: 'Type3' },
       }),
-    ).toBe(SMALL.replace('http:', 'https:'))
+    ).toEqual({ src: SMALL.replace('http:', 'https:'), cpyrhtDivCd: 'Type3' })
   })
 
   it('작은 사진이 없으면 큰 사진을 쓴다', () => {
     expect(
-      settledDraftThumbnail({ pending: false, detail: { firstImage: LARGE, firstImage2: null } }),
-    ).toBe(LARGE.replace('http:', 'https:'))
+      settledDraftThumbnail({
+        pending: false,
+        detail: { firstImage: LARGE, firstImage2: null, cpyrhtDivCd: null },
+      }),
+    ).toEqual({ src: LARGE.replace('http:', 'https:'), cpyrhtDivCd: null })
   })
 
   it('사진이 없는 장소는 null 이다 — 확정된 "없음" 이라 일러스트로 떨어진다', () => {
     expect(
-      settledDraftThumbnail({ pending: false, detail: { firstImage: null, firstImage2: null } }),
+      settledDraftThumbnail({
+        pending: false,
+        detail: { firstImage: null, firstImage2: null, cpyrhtDivCd: null },
+      }),
     ).toBeNull()
   })
 
@@ -36,7 +46,7 @@ describe('settledDraftThumbnail — 보강 결과에서 썸네일 꺼내기 (#11
     expect(
       settledDraftThumbnail({
         pending: false,
-        detail: { firstImage: 'https://example.com/a.jpg', firstImage2: null },
+        detail: { firstImage: 'https://example.com/a.jpg', firstImage2: null, cpyrhtDivCd: null },
       }),
     ).toBeNull()
   })
@@ -47,15 +57,14 @@ describe('settledDraftThumbnail — 보강 결과에서 썸네일 꺼내기 (#11
 })
 
 describe('draftItemThumbnail — 항목 한 줄의 썸네일 (#1127)', () => {
-  const thumbnails: ReadonlyMap<string, string | null> = new Map([
-    ['1', 'https://tong.visitkorea.or.kr/a.jpg'],
+  const photo: DraftPhoto = { src: 'https://tong.visitkorea.or.kr/a.jpg', cpyrhtDivCd: 'Type1' }
+  const thumbnails: ReadonlyMap<string, DraftPhoto | null> = new Map([
+    ['1', photo],
     ['2', null],
   ])
 
   it('보강이 끝난 장소는 그 값을 쓴다', () => {
-    expect(draftItemThumbnail(aiPlanItem({ placeId: '1' }), thumbnails)).toBe(
-      'https://tong.visitkorea.or.kr/a.jpg',
-    )
+    expect(draftItemThumbnail(aiPlanItem({ placeId: '1' }), thumbnails)).toBe(photo)
     expect(draftItemThumbnail(aiPlanItem({ placeId: '2' }), thumbnails)).toBeNull()
   })
 

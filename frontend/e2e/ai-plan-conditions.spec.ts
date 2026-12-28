@@ -111,8 +111,8 @@ test.describe('AI 조건 폼 시작일 최소일 (#562)', () => {
   test('지난 날짜는 고를 수 없다 — 서버 400 왕복 뒤에 거절하지 않는다', async ({ page }) => {
     await page.goto('/ai-plans/new')
 
-    await page.getByLabel('여행 시작일').click()
-    await expect(page.getByRole('dialog', { name: '여행 시작일' })).toBeVisible()
+    await page.getByLabel('시작일').click()
+    await expect(page.getByRole('dialog', { name: '시작일' })).toBeVisible()
 
     // 어제는 막히고 오늘·내일은 열려 있다 — 경계가 오늘이라는 뜻이다
     await expect(page.getByRole('button', { name: dayLabel(-1) })).toBeDisabled()
@@ -123,8 +123,8 @@ test.describe('AI 조건 폼 시작일 최소일 (#562)', () => {
   test('시작일을 고르기 전에도 종료일이 지난 날짜를 막는다', async ({ page }) => {
     await page.goto('/ai-plans/new')
 
-    await page.getByLabel('여행 종료일').click()
-    await expect(page.getByRole('dialog', { name: '여행 종료일' })).toBeVisible()
+    await page.getByLabel('종료일').click()
+    await expect(page.getByRole('dialog', { name: '종료일' })).toBeVisible()
 
     // 시작일이 오늘 이후로 묶인 이상 종료일이 그보다 이를 수 없다
     await expect(page.getByRole('button', { name: dayLabel(-1) })).toBeDisabled()

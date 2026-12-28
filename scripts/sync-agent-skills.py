@@ -60,7 +60,7 @@ def validate_skill_files(root: Path) -> list[str]:
         for target in re.findall(r"\[[^\]]+\]\(([^)]+)\)", text):
             if target.startswith(("http://", "https://", "#")):
                 continue
-            target_path = (path.parent / target).resolve()
+            target_path = (path.parent / target.split("#", 1)[0]).resolve()
             if not target_path.exists():
                 errors.append(f"Broken local link: {relative}: {target}")
 

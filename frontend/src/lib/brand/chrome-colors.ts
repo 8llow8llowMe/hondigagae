@@ -21,7 +21,7 @@
  * 그냥 사라진다 — 아트보드가 "예외가 아니라 규칙" 이라고 못박았다.
  */
 // eslint-disable-next-line no-restricted-syntax -- 위 주석 참고: meta/link 속성은 CSS 변수를 못 읽는다
-export const MASK_ICON_COLOR = '#2E9B6B'
+export const MASK_ICON_COLOR = '#3D7A62'
 
 /**
  * `--bg`. PWA 상태바 색.

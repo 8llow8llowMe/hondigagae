@@ -3,7 +3,7 @@
 import { CheckIcon } from '@/components/icons'
 import { PlanStatusBadge } from '@/features/plan/plan-status-badge'
 import { messages } from '@/lib/messages'
-import { formatPlanDateRange } from '@/lib/plan/date'
+import { spokenDateRange } from '@/lib/plan/spoken-date'
 import { cn } from '@/lib/utils/cn'
 import type { PlanSummaryItem } from '@/types/plan'
 
@@ -69,24 +69,22 @@ export function PlaceAddToPlanPicker({
                 onClick={() => onSelectPlan(plan.planId)}
                 aria-pressed={selected}
                 className={cn(
-                  'focus-visible:ring-brand-500 flex w-full items-center gap-3 px-4 py-3 text-left focus-visible:ring-2 focus-visible:-outline-offset-2 focus-visible:outline-none',
+                  'focus-visible:ring-brand-500 flex w-full items-center gap-3 px-6 py-4 text-left focus-visible:ring-2 focus-visible:-outline-offset-2 focus-visible:outline-none',
                   selected && 'bg-band',
                 )}
               >
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-2">
-                    <span className="text-body-1 text-fg font-semibold break-keep">
-                      {plan.title}
-                    </span>
+                    <span className="text-title-2 text-fg font-bold break-keep">{plan.title}</span>
                     <PlanStatusBadge status={plan.status} />
                   </span>
-                  <span className="text-caption text-fg-muted mt-1 block font-medium tabular-nums">
-                    {formatPlanDateRange(plan.startDate, plan.endDate)}
+                  <span className="text-body-2 text-fg-muted block tabular-nums">
+                    {spokenDateRange(plan.startDate, plan.endDate, new Date().getFullYear())}
                   </span>
                 </span>
 
                 {/* 고른 것을 체크로 말한다 — 배경 tint 만으로는 대비가 약하다 */}
-                {selected && <CheckIcon size={20} strokeWidth={2} className="text-brand-700" />}
+                {selected && <CheckIcon size={20} strokeWidth={2} className="text-fg" />}
               </button>
 
               {/*
@@ -94,7 +92,7 @@ export function PlaceAddToPlanPicker({
                 고른 일정과 일자가 한 화면에 함께 보이지 않는다.
               */}
               {selected && (
-                <div className="px-4 pt-1 pb-4">
+                <div className="px-6 pt-1 pb-4">
                   <h3 className="text-caption text-fg-muted mb-2 font-semibold">
                     {messages.plan.addToPlanDayTitle}
                   </h3>
@@ -162,7 +160,7 @@ function DayButton({
         // `option.disabled` 가 없는 호출부(PLACE 담기)의 마크업에는 이 클래스도 안 남는다 —
         // `place-add-to-plan-picker.test.ts` 의 "잠그지 않는다" 회귀가 문자열로 이것까지 본다
         option.disabled === true && 'disabled:cursor-not-allowed disabled:opacity-60',
-        selected ? 'border-brand-700 bg-band' : 'border-border',
+        selected ? 'border-fg bg-band' : 'border-border',
       )}
     >
       <span className="text-body-2 text-fg font-semibold">

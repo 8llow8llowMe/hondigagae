@@ -13,7 +13,7 @@ import { expect, test } from '@playwright/test'
  * mock 데이터의 동반 미확인 장소는 `제주현대미술관` 이다 (`lib/api/mock/place-data.ts`).
  */
 const UNKNOWN_PLACE = '제주현대미술관'
-const ALLOWED_ONLY = '반려견 동반 가능만'
+const ALLOWED_ONLY = '반려견 동반 가능'
 
 test.describe('장소 찾기 — 동반 기본 조건 (#1379)', () => {
   test.use({ viewport: { width: 375, height: 812 } })
@@ -24,7 +24,7 @@ test.describe('장소 찾기 — 동반 기본 조건 (#1379)', () => {
     const list = page.locator('#place-list')
     await expect(list.getByRole('listitem').first()).toBeVisible()
 
-    await expect(page.getByRole('button', { name: ALLOWED_ONLY })).toHaveAttribute(
+    await expect(page.getByRole('button', { name: ALLOWED_ONLY, exact: true })).toHaveAttribute(
       'aria-pressed',
       'true',
     )
@@ -36,7 +36,7 @@ test.describe('장소 찾기 — 동반 기본 조건 (#1379)', () => {
     await page.goto('/places?view=list')
     await expect(page.locator('#place-list').getByRole('listitem').first()).toBeVisible()
 
-    await page.getByRole('button', { name: ALLOWED_ONLY }).click()
+    await page.getByRole('button', { name: ALLOWED_ONLY, exact: true }).click()
 
     await expect(page).toHaveURL(/petAllowanceType=ALL(&|$)/)
     await expect(page).toHaveURL(/view=list/)
@@ -55,10 +55,10 @@ test.describe('장소 찾기 — 동반 기본 조건 (#1379)', () => {
     await page.goto('/places?view=list&petAllowanceType=ALL')
     await expect(page.locator('#place-list').getByRole('listitem').first()).toBeVisible()
 
-    await page.getByRole('button', { name: '초기화' }).first().click()
+    await page.getByRole('button', { name: '초기화', exact: true }).first().click()
 
     await expect(page).toHaveURL(/\/places\?view=list$/)
-    await expect(page.getByRole('button', { name: ALLOWED_ONLY })).toHaveAttribute(
+    await expect(page.getByRole('button', { name: ALLOWED_ONLY, exact: true })).toHaveAttribute(
       'aria-pressed',
       'true',
     )

@@ -104,8 +104,8 @@
 | 계약 점검 | `backend-api-check` | `fe-api-check` | |
 | 경계 점검 | `hexagonal-guard` | `fe-boundary-guard` | |
 | 멀티 에이전트 | `backend-multi-agent` | `fe-multi-agent` | |
-| 개발 오케스트레이션 | | | `dev-orchestrator` |
-| 협업 문서 | | | `issue`, `pr`, `mr` |
+| 개발 오케스트레이션 | | | `orchestrator`, `cloud-supervisor` |
+| 협업 문서 | | | `issue`, `issue-start`, `pr`, `mr` |
 
 작업 상태 동기화(`/sync` · `/sync out`)는 이 저장소 스킬이 아니라 **전역 스킬**이다 (`seonghoho/dev-dotfiles` → `~/.claude/skills/sync`). 이 저장소의 규칙은 `docs/git-workflow.md` 를 정본으로 읽어 적용한다.
 
@@ -115,15 +115,15 @@
 
 | 구분 | 역할 |
 |------|------|
-| 공용 | `explorer`, `crud-implementer`, `implementer`, `bug-investigator`, `reviewer`, `refactorer`, `architect` |
+| 공용 | `explorer`, `crud-implementer`, `implementer`, `bug-investigator`, `reviewer`, `refactorer`, `architect`, `git-ops` |
 | 백엔드 | `be-executor`, `be-hexagonal-reviewer`, `be-db-reviewer`, `be-security-reviewer` |
 | 프론트엔드 | `fe-spec-writer`, `fe-implementer`, `fe-reviewer`, `fe-api-contract`, `fe-design-reviewer`, `fe-test-author`, `fe-map-reviewer` |
 
-- 모델 배정: 설계·아키텍처는 **Fable**, 어려운 구현·버그 분석·리팩토링·최종 검토는 **Opus**, 탐색·DTO·매핑 같은 저비용 반복은 **Sonnet**. FE 역할 7종도 같은 기준으로 배정돼 있다(`docs/claude-agents.md`). 복잡도 `T0`–`T3` 판정은 `dev-orchestrator`가 맡고, Claude Code는 `T3`에서도 이 모델 배정을 유지한 채 검토 역할을 추가한다.
-- **세션 모델과 하위 에이전트 모델은 따로다.** 메인 세션이 Fable 이면 계획·설계·최종 판단은 메인이 직접 하고, 하위 에이전트(구현·검토·탐색)는 역할 파일의 `model`(Opus / Sonnet)로 돈다. 세션 모델을 하위 에이전트에 상속시키지 않는다.
+- 모델 배정: 설계·아키텍처는 **Fable**, 어려운 구현·버그 분석·리팩토링·최종 검토는 **Opus**, DTO·매핑 같은 저비용 반복은 **Sonnet**, 탐색과 git 작업은 **Haiku**. FE 역할 7종도 같은 기준으로 배정돼 있다(`docs/claude-agents.md`). 복잡도 `T0`–`T3` 판정은 `orchestrator`가 맡고, 등급별 `model`·`effort`는 Claude Code 어댑터(`.agents/skills/orchestrator/adapters/claude-code.md`)를 따라 Agent 호출마다 지정한다.
+- **세션 모델과 하위 에이전트 모델은 따로다.** 메인 세션이 Fable 이면 계획·설계·최종 판단은 메인이 직접 하고, 하위 에이전트(구현·검토·탐색)는 역할 파일의 `model`(Opus / Sonnet / Haiku)로 돈다. 세션 모델을 하위 에이전트에 상속시키지 않는다.
 - 검토 역할은 `tools` 로 읽기 전용을 강제한다. Write/Edit를 부여하지 않는다.
 - **모든 작업을 병렬화하지 않는다.** 서로 독립적인 읽기 전용 조사·검토만 한 메시지 안에서 병렬 호출하고, 같은 파일을 고치는 쓰기 역할은 한 번에 하나만 실행한다.
-- 작업 분류와 라우팅은 `dev-orchestrator` 스킬을 쓴다.
+- 작업 분류와 라우팅은 `orchestrator` 스킬을 쓴다.
 - 정의를 바꾸면 `sh scripts/check-claude-agents.sh` 로 검사한다.
 
 세부 역할 조합은 `backend/docs/team-playbook.md`, `frontend/docs/team-playbook.md`.

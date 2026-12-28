@@ -1,15 +1,21 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
-import { describe, expect, it } from 'vitest'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { describe, expect, it, vi } from 'vitest'
 
-import { PlanAddPlaceShell } from '@/features/plan/plan-add-place-view'
+import { ToastProvider } from '@/components/toast'
+import { PlanAddPlaceShell, PlanAddPlaceView } from '@/features/plan/plan-add-place-view'
+import { PlanDayEditor } from '@/features/plan/plan-day-editor'
 import {
   PlanDayMoveAddView,
   type PlanDayMoveAddViewProps,
 } from '@/features/plan/plan-day-move-add-view'
 import { PlanDaySection } from '@/features/plan/plan-day-section'
+import { planKeys } from '@/features/plan/queries'
 import { messages } from '@/lib/messages'
+import { toEditItems } from '@/lib/plan/day-items'
+import { PLACES_DEFAULT_FILTERS } from '@/lib/url/place-filters'
 import {
   planAlternative,
   planDayAdd,
@@ -19,14 +25,21 @@ import {
   planDetail,
   planVerdict,
 } from '@/test/fixtures/plan'
+import { readSourceWithoutComments } from '@/test/source'
 import type { PlaceDetail } from '@/types/place'
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ replace: () => undefined, push: () => undefined }),
+  usePathname: () => '/plans/1/days/1/add',
+  useSearchParams: () => new URLSearchParams(),
+}))
 
 /**
  * '다녀옴' 초기화 경고의 자리 — 이슈 #1066 (#124 의 경고를 옮겼다).
  *
  * 예전에는 체크가 있는 날마다 **일자 제목 아래 상시 한 줄**이었다. 다녀옴은 여행 중에 쓰는
  * 기능이라 여행 기간 내내 일자마다 붙어 있게 되어, **고치러 들어간 순간**에 알리도록
- * 옮겼다: `순서 편집` 편집기 위 · `장소 추가` 화면 머리 · `이동·휴식 추가` 모달 안.
+ * 옮겼다: `순서 편집` 편집기의 저장 단추 위 · `장소 추가` 화면 머리 · `이동·휴식 추가` 모달 안.
  *
  * 세 자리 모두 **체크가 있는 날에만** 선다 — 잃을 것이 없는 날에 띄우면 경고가 배경음이
  * 된다 (#124 의 판단 그대로).
@@ -51,9 +64,7 @@ function renderDaySection(overrides = {}) {
       basisPetName: null,
       verdictFailed: false,
       onRetryVerdict: () => undefined,
-      editing: false,
       onStartEdit: () => undefined,
-      editor: createElement('div', { 'data-editor': '' }),
       add: planDayAdd,
       visit: planDayVisit,
       walkSafety: planDayWalkSafety,
@@ -71,26 +82,52 @@ describe('일자 카드 — 상시 줄을 걷는다 (#1066)', () => {
   it('체크가 있는 날에도 편집 전에는 경고를 세우지 않는다', () => {
     const markup = renderDaySection()
 
-    expect(markup).not.toContain(messages.plan.visitResetOnEditNotice)
+    expect(markup).not.toContain(messages.plan.editDistanceNoteWithVisits)
     expect(markup).not.toContain(OLD_NOTICE)
   })
 })
 
-describe('순서 편집 — 편집기 위에 선다 (#1066)', () => {
-  it('체크가 있는 날 편집을 열면 편집기보다 앞에 선다', () => {
-    const markup = renderDaySection({ editing: true })
-
-    expect(markup).toContain(messages.plan.visitResetOnEditNotice)
-    expect(markup.indexOf(messages.plan.visitResetOnEditNotice)).toBeLessThan(
-      markup.indexOf('data-editor'),
+/* 편집기는 저장 단추 위 안내 한 덩어리에서 거리 재계산과 초기화를 한 문장으로 말한다 */
+describe('순서 편집 — 저장하기 전에 말한다 (#1066)', () => {
+  const renderEditor = (resetsVisits: boolean) =>
+    renderToStaticMarkup(
+      createElement(PlanDayEditor, {
+        day: 1,
+        resetsVisits,
+        items: toEditItems([VISITED]),
+        dirty: true,
+        saving: false,
+        error: null,
+        announcement: '',
+        focusTarget: null,
+        onClearFocus: () => undefined,
+        onMove: () => undefined,
+        onToggleRemoved: () => undefined,
+        onSave: () => undefined,
+        onCancel: () => undefined,
+        onSaveWithTimes: () => undefined,
+      }),
     )
+
+  it('체크가 있는 날에는 저장 단추보다 앞에 초기화를 말한다', () => {
+    const markup = renderEditor(true)
+    const notice = markup.indexOf(messages.plan.editDistanceNoteWithVisits)
+
+    expect(notice).toBeGreaterThan(-1)
+    expect(notice).toBeLessThan(markup.indexOf(`>${messages.plan.editSave}<`))
   })
 
-  it('체크가 없는 날에는 편집을 열어도 서지 않는다', () => {
-    const markup = renderDaySection({ editing: true, rows: [row(PLAIN)] })
+  it('체크가 없는 날에는 초기화를 말하지 않는다', () => {
+    const markup = renderEditor(false)
 
-    expect(markup).toContain('data-editor')
-    expect(markup).not.toContain(messages.plan.visitResetOnEditNotice)
+    expect(markup).toContain(messages.plan.editDistanceNote)
+    expect(markup).not.toContain(messages.plan.editDistanceNoteWithVisits)
+  })
+
+  it('상세가 편집하는 날의 체크 여부를 편집기에 넘긴다', () => {
+    expect(readSourceWithoutComments('src/features/plan/plan-detail-section.tsx')).toContain(
+      'resetsVisits={days[editingDay - 1]?.items.some((item) => item.visited) ?? false}',
+    )
   })
 })
 
@@ -155,17 +192,37 @@ describe('이동·휴식 추가 — 모달 안에 선다 (#1066)', () => {
   })
 })
 
-function renderAddShell(notice: string | null, beforeLodging = false) {
+function renderAddView(item: typeof PLAIN) {
+  const client = new QueryClient()
+  client.setQueryData(planKeys.detail(planDetail.planId), { ...planDetail, items: [item] })
+
+  return renderToStaticMarkup(
+    createElement(
+      QueryClientProvider,
+      { client },
+      createElement(
+        ToastProvider,
+        null,
+        createElement(PlanAddPlaceView, {
+          planId: planDetail.planId,
+          day: 1,
+          filters: PLACES_DEFAULT_FILTERS,
+          view: 'list',
+          listHref: '/plans/1/days/1/add?view=list',
+          mapHref: '/plans/1/days/1/add',
+        }),
+      ),
+    ),
+  )
+}
+
+function renderAddShell(beforeLodging = false) {
   return renderToStaticMarkup(
     createElement(PlanAddPlaceShell, {
       day: 1,
       backHref: '/plans/1#day1',
-      planTitle: '몽실이와 제주 2박 3일',
-      notice,
       beforeLodging,
-      listHref: '/plans/1/days/1/add?view=list',
       mapHref: '/plans/1/days/1/add',
-      view: 'list',
       children: createElement('ul', { 'data-list': '' }),
     }),
   )
@@ -173,19 +230,18 @@ function renderAddShell(notice: string | null, beforeLodging = false) {
 
 describe('장소 추가 — 화면 머리에 선다 (#1066)', () => {
   it('경고가 있으면 부제 뒤, 목록 앞에 선다', () => {
-    const markup = renderAddShell(messages.plan.visitResetOnAddNotice)
+    const markup = renderAddView(VISITED)
     const subtitle = messages.plan.addPlaceSubtitle.replace('{day}', '1')
+    const notice = markup.indexOf(messages.plan.visitResetOnAddNotice)
 
-    expect(markup.indexOf(messages.plan.visitResetOnAddNotice)).toBeGreaterThan(
-      markup.indexOf(subtitle),
-    )
-    expect(markup.indexOf(messages.plan.visitResetOnAddNotice)).toBeLessThan(
-      markup.indexOf('data-list'),
-    )
+    expect(markup.indexOf(subtitle)).toBeGreaterThan(-1)
+    expect(notice).toBeGreaterThan(markup.indexOf(subtitle))
+    // 상세만 있고 목록은 아직이라 골격이 서 있다
+    expect(notice).toBeLessThan(markup.indexOf('<ul aria-busy="true"'))
   })
 
   it('없으면 줄 자체가 없다', () => {
-    const markup = renderAddShell(null)
+    const markup = renderAddView(PLAIN)
 
     expect(markup).not.toContain(messages.plan.visitResetOnAddNotice)
     expect(markup).not.toContain(OLD_NOTICE)
@@ -198,13 +254,13 @@ describe('장소 추가 — 화면 머리에 선다 (#1066)', () => {
 */
 describe('장소 추가 — 부제가 담길 자리를 말한다 (#1175)', () => {
   it('끝에 숙박이 있는 날은 숙소 앞이라고 말한다', () => {
-    const markup = renderAddShell(null, true)
+    const markup = renderAddShell(true)
 
     expect(markup).toContain(messages.plan.addPlaceSubtitleBeforeLodging.replace('{day}', '1'))
     expect(markup).not.toContain(messages.plan.addPlaceSubtitle.replace('{day}', '1'))
   })
 
   it('아니면 맨 뒤다', () => {
-    expect(renderAddShell(null)).toContain(messages.plan.addPlaceSubtitle.replace('{day}', '1'))
+    expect(renderAddShell()).toContain(messages.plan.addPlaceSubtitle.replace('{day}', '1'))
   })
 })

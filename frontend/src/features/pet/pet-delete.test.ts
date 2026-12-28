@@ -109,9 +109,9 @@ describe('PetDeleteConfirm — 동행 일정 (#1042)', () => {
       companions: { state: 'ready', summary: petCompanionSummary },
     })
 
-    expect(markup).toContain('이 아이가 동행하는 일정 2개에서 빠져요.')
+    expect(markup).toContain('함께 가는 일정 2개에서 빠져요')
     expect(markup).toContain('그중 1개는 동행 반려견이 없는 일정으로 남아요.')
-    expect(markup).toContain('다녀온 일정 3개의 기록은 그대로 남아요.')
+    expect(markup).toContain('다녀온 일정 3개의 기록은 그대로예요.')
   })
 
   /*

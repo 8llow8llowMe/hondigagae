@@ -35,6 +35,10 @@ public record PlaceItem(
     @Schema(description = "대표 이미지 썸네일 URL")
     String firstImage2,
 
+    @Schema(description = "대표 이미지의 이용 조건(공공누리 유형 코드). 장소 상세의 cpyrhtDivCd 와 같은 값이다. "
+        + "Type1 은 출처표시, Type3 은 출처표시·변경금지. null 이면 원천에 정보가 없다", example = "Type1", nullable = true)
+    String cpyrhtDivCd,
+
     @Schema(description = "반려동물 동반 구분 metadata")
     CodeNameDescriptionMetadata petAllowanceType,
 
@@ -50,7 +54,8 @@ public record PlaceItem(
     @Schema(description = "실내 여부. null 이면 원천에 정보가 없다", example = "true", nullable = true)
     Boolean indoor,
 
-    @Schema(description = "원본 분류 (원천이 준 값 그대로)", example = "카페", nullable = true)
+    @Schema(description = "원본 분류 (원천이 준 값 그대로. 단 식약처 휴게음식점 중 이름이 카페인 곳과 "
+        + "관광정보 신분류가 카페(FD05)인 곳 · 신분류가 없을 때 구분류 A05020900 인 곳은 카페)", example = "카페", nullable = true)
     String sourceCategory,
 
     @Schema(description = "정보 출처", example = "문화정보원")

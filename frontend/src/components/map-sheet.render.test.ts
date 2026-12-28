@@ -4,7 +4,6 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 
 import {
-  MAP_ISLAND_INSET_VAR,
   MAP_TOP_CONTROLS_INSET,
   MapSheet,
   SHEET_STOPS,
@@ -190,42 +189,8 @@ describe('MAP_TOP_CONTROLS_INSET — 지도 위 컨트롤을 비켜 간다 (#901
   })
 })
 
-/**
- * #1300 — **지도 아일랜드**(`/places`)의 `max` 윗변은 CSS 변수다. 알약이 768 이상에만 서서 조작 줄 바닥이 폭으로
- * 갈린다(`지도-아일랜드알약-정리-세부명세.md` D1-2 · D2-1). 값 · 유도는 `.map-island` 규칙 한 곳에 있다.
- */
-describe('MAP_ISLAND_INSET_VAR — 아일랜드 지도 위 컨트롤을 비켜 간다 (#1300)', () => {
-  const css = readGlobalsCss()
-
-  it('변수를 주면 max 가 max(45dvh, 100dvh - var(--map-island-inset)) 로 선다', () => {
-    const markup = render('max', { maxTopInset: MAP_ISLAND_INSET_VAR })
-
-    expect(MAP_ISLAND_INSET_VAR).toBe('var(--map-island-inset)')
-    expect(markup).toContain('max(45dvh, 100dvh - var(--map-island-inset))')
-    expect(markup).not.toContain('85dvh')
-  })
-
-  it('max 가 아닌 단계에는 변수가 걸리지 않는다', () => {
-    expect(render('mid', { maxTopInset: MAP_ISLAND_INSET_VAR })).not.toContain('--map-island-inset')
-  })
-
-  /* 768–1023 은 흰 띠 아래가 지도 윗변이라 알약 몫이 없다 — 60 이다 (#1409) */
-  it('<1024 = 위 8 + 검색 44 + 여유 8 = 60 · ≥1024 = 위 8 + 알약 48 + 간격 12 + 검색 44 + 여유 8 = 120 이 CSS 값이다', () => {
-    const base = /(?:^|\n)\.map-island\s*\{[^}]*\}/.exec(css)?.[0] ?? ''
-    const wide = /@media \(width >= 64rem\) \{\s*\.map-island\s*\{[^}]*\}/.exec(css)?.[0] ?? ''
-
-    expect(base).toContain(`--map-island-inset: ${String(8 + 44 + 8)}px`)
-    expect(wide).toContain(`--map-island-inset: ${String(8 + 48 + 12 + 44 + 8)}px`)
-  })
-
-  it('미리보기 시트 상한(CSS)이 같은 변수를 쓴다 — 한쪽만 바뀌면 두 시트의 윗변이 갈린다', () => {
-    const rule = /\.map-island \.map-preview-sheet\s*\{[^}]*\}/.exec(css)?.[0]
-
-    expect(rule).toBeDefined()
-    expect(rule).toContain(MAP_ISLAND_INSET_VAR)
-  })
-
-  it('헤더 띠가 있는 지도(136)는 그대로다 — /emergency · 담기가 계속 쓴다', () => {
+describe('MAP_TOP_CONTROLS_INSET — CSS 와 같은 값을 쓴다', () => {
+  it('시트 상한 136 이 JS 와 CSS 에서 같다', () => {
     expect(MAP_TOP_CONTROLS_INSET).toBe(136)
     expect(css136()).toContain('136px')
     expect(render('max', { maxTopInset: MAP_TOP_CONTROLS_INSET })).toContain(

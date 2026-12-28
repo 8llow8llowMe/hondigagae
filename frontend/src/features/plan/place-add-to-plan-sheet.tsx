@@ -10,6 +10,7 @@ import { Button } from '@/components/button'
 import { EmptyState } from '@/components/empty-state'
 import { ErrorState } from '@/components/error-state'
 import { FormAlert } from '@/components/form-alert'
+import { PlusIcon } from '@/components/icons'
 import { useToast } from '@/components/toast'
 import { usePetList } from '@/features/pet/use-pet-list'
 import {
@@ -30,6 +31,7 @@ import { useForm } from '@/lib/form/use-form'
 import { messages } from '@/lib/messages'
 import { addPlanDays } from '@/lib/plan/date'
 import {
+  type AddedPlace,
   addPlaceToastMessage,
   appendPlaceItemPayload,
   insertedItemStartTime,
@@ -39,6 +41,7 @@ import { groupItemsByDay } from '@/lib/plan/detail'
 import { toPlanCreatePayload } from '@/lib/plan/form'
 import { toPlanDaySaveError } from '@/lib/plan/save-error'
 import { withTopicParticle } from '@/lib/text/korean'
+import { fillTemplate } from '@/lib/text/template'
 import { EMPTY_PLAN_FORM_VALUES, type PlanDetail, type PlanFormValues } from '@/types/plan'
 
 /**
@@ -63,7 +66,7 @@ export function PlaceAddToPlanSheet({
 }: {
   open: boolean
   onClose: () => void
-  place: { placeId: string; title: string }
+  place: AddedPlace
   /** 담기에 성공했다. 호출부가 하단 바 라벨을 `다른 일정에도 담기` 로 바꾼다 */
   onAdded: () => void
 }) {
@@ -119,7 +122,7 @@ function SelectPlanStep({
 }: {
   open: boolean
   onClose: () => void
-  place: { placeId: string; title: string }
+  place: AddedPlace
   onAdded: () => void
   onCreate: () => void
 }) {
@@ -172,7 +175,7 @@ function SelectPlanStep({
     >
       <div className="pb-2">
         {/* 제목 줄에 장소명을 다시 쓴다 — 시트만 보고 무엇을 담는지 알 수 있어야 한다 */}
-        <p className="text-body-2 text-fg-muted px-4 pb-3 break-keep">{place.title}</p>
+        <p className="text-body-2 text-fg-muted px-6 pb-3 break-keep">{place.title}</p>
 
         {list.isPending ? (
           <PlanListSkeleton rows={2} />
@@ -202,8 +205,14 @@ function SelectPlanStep({
         )}
 
         {/* **두 번째 갈래.** 일정이 있든 없든 항상 연다 — 아트보드 02-A 의 목록 아래 항목 */}
-        <div className="border-border mt-2 border-t px-4 pt-4">
-          <Button variant="secondary" size="lg" className="w-full" onClick={onCreate}>
+        <div className="px-6 pt-2">
+          <Button
+            variant="outline"
+            size="lg"
+            leading={<PlusIcon size={20} />}
+            className="w-full"
+            onClick={onCreate}
+          >
             {messages.plan.addToPlanCreateAction}
           </Button>
         </div>
@@ -223,7 +232,7 @@ function CreatePlanStep({
   onAdded,
   onClose,
 }: {
-  place: { placeId: string; title: string }
+  place: AddedPlace
   onAdded: () => void
   onClose: () => void
 }) {
@@ -265,14 +274,15 @@ function CreatePlanForm({
   onClose,
 }: {
   pets: NonNullable<ReturnType<typeof usePetList>['data']>['pets']
-  place: { placeId: string; title: string }
+  place: AddedPlace
   onAdded: () => void
   onClose: () => void
 }) {
   const add = useAddPlaceToPlan({ place, onAdded, onClose })
   /*
     **여기서 오늘을 읽는다.** 이 본문은 시트가 열린 뒤에만 렌더돼 서버가 그린 적이 없다 —
-    하이드레이션이 어긋날 서버 출력 자체가 없다. 근거는 `use-today.ts` 주석.
+    하이드레이션이 어긋날 서버 출력 자체가 없다. 값은 브라우저 시간대가 아니라 서울의 칸이다
+    (#1499). 근거는 `use-today.ts` 주석.
   */
   const today = useToday()
 
@@ -301,9 +311,9 @@ function CreatePlanForm({
   })
 
   return (
-    <div className="px-4 pb-4">
+    <div className="px-6 pb-4">
       <p className="text-body-2 text-fg-muted pb-4 break-keep">
-        {messages.plan.addToPlanCreateHint.replace('{title}', withTopicParticle(place.title))}
+        {fillTemplate(messages.plan.addToPlanCreateHint, { title: withTopicParticle(place.title) })}
       </p>
 
       <FormAlert message={add.error} />
@@ -335,7 +345,7 @@ function useAddPlaceToPlan({
   onAdded,
   onClose,
 }: {
-  place: { placeId: string; title: string }
+  place: AddedPlace
   onAdded: () => void
   onClose: () => void
 }) {

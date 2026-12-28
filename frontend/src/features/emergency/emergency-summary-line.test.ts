@@ -5,7 +5,16 @@ import {
   emergencyHeadSubtitle,
 } from '@/features/emergency/emergency-summary-line'
 import { messages } from '@/lib/messages'
+import { fillTemplate } from '@/lib/text/template'
 import { facility, facilityResult, pharmacy } from '@/test/fixtures/emergency'
+
+const NOUN = messages.emergency.subtitleNoun
+const ofRegion = (region: string, total: number, openNow: number, noun: string = NOUN.ALL) =>
+  fillTemplate(messages.emergency.subtitle, { region, noun, total, openNow })
+const ofKeyword = (keyword: string, total: number, openNow: number, noun: string = NOUN.ALL) =>
+  fillTemplate(messages.emergency.subtitleKeyword, { keyword, noun, total, openNow })
+const ofUncounted = (region: string, total: number, noun: string = NOUN.ALL) =>
+  fillTemplate(messages.emergency.subtitleUnknown, { region, noun, total })
 /*
   **기준 문구를 한 곳에 모았다** (#639). 예전에는 목록이 두 갈래, 지도가 세 갈래를 각자
   인라인으로 갖고 있어 `region` 이 늘었을 때 한쪽만 고쳐질 자리였다.
@@ -37,31 +46,59 @@ describe('emergencyHeadSubtitle — 카드 부제 (#639 · #675)', () => {
   */
   describe('네 갈래 — 검색어 × 권역', () => {
     it('검색어 없음 × 권역 없음 — 제주 전체를 말한다', () => {
-      const line = emergencyHeadSubtitle(facilityResult(), null, null)
+      const line = emergencyHeadSubtitle(facilityResult(), null, null, null)
 
-      expect(line).toBe('제주 2곳 · 지금 진료중 1곳')
+      expect(line).toBe(ofRegion('제주', 2, 1))
     })
 
     it('검색어 없음 × 서귀포 — "제주" 가 아니라 고른 권역을 말한다', () => {
-      const line = emergencyHeadSubtitle(facilityResult(), null, 'SEOGWIPO')
+      const line = emergencyHeadSubtitle(facilityResult(), null, 'SEOGWIPO', null)
 
-      expect(line).toBe('서귀포 2곳 · 지금 진료중 1곳')
+      expect(line).toBe(ofRegion('서귀포', 2, 1))
       expect(line).not.toContain('제주')
     })
 
     it('검색 "한라" × 권역 없음 — 수가 검색 결과 수와 같다', () => {
       /* '한라' 는 약국(`한라동물약국`)만 haystack 에 있다 — 병원은 걸러진다 */
-      const line = emergencyHeadSubtitle(facilityResult(), '한라', null)
+      const line = emergencyHeadSubtitle(facilityResult(), '한라', null, null)
 
-      expect(line).toBe('‘한라’ 1곳 · 지금 진료중 0곳')
+      expect(line).toBe(ofKeyword('한라', 1, 0))
     })
 
     it('검색 "한라" × 서귀포 — 검색 중에는 지역명을 붙이지 않는다', () => {
-      const line = emergencyHeadSubtitle(facilityResult(), '한라', 'SEOGWIPO')
+      const line = emergencyHeadSubtitle(facilityResult(), '한라', 'SEOGWIPO', null)
 
       /* 권역 없음 갈래와 완전히 같은 문자열 — region 이 검색 중엔 조용하다 */
-      expect(line).toBe('‘한라’ 1곳 · 지금 진료중 0곳')
+      expect(line).toBe(ofKeyword('한라', 1, 0))
       expect(line).not.toContain('서귀포')
+    })
+  })
+
+  /* 병원 탭인데 약국까지 더해 말하면 목록 수와 어긋난다 (#1547) */
+  describe('고른 유형 안에서 센다', () => {
+    const result = facilityResult({
+      facilities: [
+        facility({ facilityId: '1' }),
+        facility({ facilityId: '2', openNow: false }),
+        pharmacy({ facilityId: '3', openNow: true }),
+      ],
+    })
+
+    it('병원 탭은 병원만, 약국 탭은 약국만 센다', () => {
+      expect(emergencyHeadSubtitle(result, null, null, 'ANIMAL_HOSPITAL')).toBe(
+        ofRegion('제주', 2, 1, NOUN.ANIMAL_HOSPITAL),
+      )
+      expect(emergencyHeadSubtitle(result, null, null, 'ANIMAL_PHARMACY')).toBe(
+        ofRegion('제주', 1, 1, NOUN.ANIMAL_PHARMACY),
+      )
+    })
+
+    it('잘린 목록이면 유형별로 말하지 않는다 — 총계는 병원과 약국을 더한 수다', () => {
+      const truncated = { ...result, totalCount: 136 }
+
+      expect(emergencyHeadSubtitle(truncated, null, null, 'ANIMAL_HOSPITAL')).toBe(
+        ofUncounted('제주', 136),
+      )
     })
   })
 
@@ -70,18 +107,18 @@ describe('emergencyHeadSubtitle — 카드 부제 (#639 · #675)', () => {
     it('반경 안 0건 — 줄째로 감춘다', () => {
       const empty = facilityResult({ facilities: [], totalCount: 0 })
 
-      expect(emergencyHeadSubtitle(empty, null, null)).toBeNull()
+      expect(emergencyHeadSubtitle(empty, null, null, null)).toBeNull()
     })
 
     it('검색 0건 — 줄째로 감춘다', () => {
       const result = facilityResult()
 
-      expect(emergencyHeadSubtitle(result, '존재하지않는키워드', null)).toBeNull()
+      expect(emergencyHeadSubtitle(result, '존재하지않는키워드', null, null)).toBeNull()
     })
 
     /*
       **감추지 않는다.** 검색은 1건을 찾았고, 그 곳이 지금은 닫혀 있을 뿐이다.
-      "‘청사’ 1곳 · 지금 진료중 0곳" 은 0건 본문과 싸우지 않고 relief 버튼
+      "‘청사’ 1곳, 지금 진료 중 0곳" 은 0건 본문과 싸우지 않고 relief 버튼
       (`지금 진료중 끄기 1곳`)과 같은 근거를 말한다.
     */
     it('검색 1건인데 그 곳이 지금 닫혀 있으면 — 감추지 않는다', () => {
@@ -89,7 +126,7 @@ describe('emergencyHeadSubtitle — 카드 부제 (#639 · #675)', () => {
         facilities: [facility({ name: '청사동물약국', openNow: false })],
       })
 
-      expect(emergencyHeadSubtitle(result, '청사', null)).toBe('‘청사’ 1곳 · 지금 진료중 0곳')
+      expect(emergencyHeadSubtitle(result, '청사', null, null)).toBe(ofKeyword('청사', 1, 0))
     })
 
     /*
@@ -103,21 +140,21 @@ describe('emergencyHeadSubtitle — 카드 부제 (#639 · #675)', () => {
         facilities: [facility({ openNow: false }), pharmacy({ openNow: false })],
       })
 
-      expect(emergencyHeadSubtitle(result, null, null)).toBe('제주 2곳 · 지금 진료중 0곳')
+      expect(emergencyHeadSubtitle(result, null, null, null)).toBe(ofRegion('제주', 2, 0))
     })
   })
 
   /* 현행 유지 갈래 — 새 시그니처로 호출만 고친다 */
   describe('현행 유지 갈래', () => {
     it('응답 전에는 그리지 않는다 — 숫자 없는 부제는 빈 말이다', () => {
-      expect(emergencyHeadSubtitle(null, null, null)).toBeNull()
+      expect(emergencyHeadSubtitle(null, null, null, null)).toBeNull()
     })
 
     /* `openNow === null`(영업시간 미등록)은 진료중으로 세지 않는다 */
     it('영업 여부를 모르는 곳은 진료중에 넣지 않는다', () => {
       const result = facilityResult({ facilities: [facility({ openNow: null })] })
 
-      expect(emergencyHeadSubtitle(result, null, null)).toBe('제주 1곳 · 지금 진료중 0곳')
+      expect(emergencyHeadSubtitle(result, null, null, null)).toBe(ofRegion('제주', 1, 0))
     })
   })
 
@@ -133,25 +170,24 @@ describe('emergencyHeadSubtitle — 카드 부제 (#639 · #675)', () => {
     it('총계는 확언하고 진료중 수만 뺀다 — 줄째로 사라지지 않는다', () => {
       const truncated = facilityResult({ totalCount: 136 })
 
-      expect(emergencyHeadSubtitle(truncated, null, null)).toBe(
-        '제주 136곳 · 지금 진료중은 세지 못했어요',
-      )
+      expect(emergencyHeadSubtitle(truncated, null, null, null)).toBe(ofUncounted('제주', 136))
     })
 
     /* `{region}` 출처는 온전한 갈래와 같다 — 두 줄이 갈려 보이던 #675 D16-1 ② 재발 방지 */
     it('권역을 골랐으면 그 이름으로 말한다', () => {
       const truncated = facilityResult({ totalCount: 136 })
 
-      expect(emergencyHeadSubtitle(truncated, null, 'SEOGWIPO')).toBe(
-        '서귀포 136곳 · 지금 진료중은 세지 못했어요',
+      expect(emergencyHeadSubtitle(truncated, null, 'SEOGWIPO', null)).toBe(
+        ofUncounted('서귀포', 136),
       )
     })
 
     /* 잘려도 받아 온 목록에서 센 수는 말하지 않는다 — 틀린 개수는 없는 개수보다 나쁘다 */
     it('받아 온 목록에서 센 진료중 수를 흘리지 않는다', () => {
-      const line = emergencyHeadSubtitle(facilityResult({ totalCount: 136 }), null, null)
+      const line = emergencyHeadSubtitle(facilityResult({ totalCount: 136 }), null, null, null)
 
-      expect(line).not.toContain('진료중 1곳')
+      expect(line).not.toBe(ofRegion('제주', 136, 1))
+      expect(line).not.toMatch(/진료 중 \d/)
     })
 
     /*
@@ -162,7 +198,7 @@ describe('emergencyHeadSubtitle — 카드 부제 (#639 · #675)', () => {
     it('검색 중이면 줄째로 감춘다 — 참인 절이 하나도 없다', () => {
       const truncated = facilityResult({ totalCount: 136 })
 
-      expect(emergencyHeadSubtitle(truncated, '한라', null)).toBeNull()
+      expect(emergencyHeadSubtitle(truncated, '한라', null, null)).toBeNull()
     })
 
     /*
@@ -172,9 +208,7 @@ describe('emergencyHeadSubtitle — 카드 부제 (#639 · #675)', () => {
     it('한 곳도 못 받았어도 총계는 말한다 — 진료중 0곳이라고 하지 않는다', () => {
       const truncated = facilityResult({ facilities: [], totalCount: 5 })
 
-      expect(emergencyHeadSubtitle(truncated, null, null)).toBe(
-        '제주 5곳 · 지금 진료중은 세지 못했어요',
-      )
+      expect(emergencyHeadSubtitle(truncated, null, null, null)).toBe(ofUncounted('제주', 5))
     })
   })
 })

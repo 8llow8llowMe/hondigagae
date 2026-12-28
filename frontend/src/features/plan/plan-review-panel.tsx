@@ -5,11 +5,12 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { Button } from '@/components/button'
-import { EmptyState } from '@/components/empty-state'
+import { Checkbox } from '@/components/checkbox'
 import { ErrorState } from '@/components/error-state'
 import { Field } from '@/components/field'
 import { FormAlert } from '@/components/form-alert'
 import { Skeleton } from '@/components/skeleton'
+import { Surface } from '@/components/surface'
 import { Textarea } from '@/components/textarea'
 import { PLAN_QUERY_OPTIONS, planKeys } from '@/features/plan/queries'
 import { createPlanReview, fetchPlanReview, updatePlanReview } from '@/lib/api/plan'
@@ -150,24 +151,23 @@ export function PlanReviewPanel({
   onSubmit,
 }: PlanReviewPanelProps) {
   return (
-    <div className={cn('flex flex-col gap-3 py-4 md:py-5', INSET_CLASS.card)}>
-      <h2 className="text-title-2 text-fg lg:text-title-1 font-semibold lg:font-bold">
-        {messages.plan.reviewHeading}
-      </h2>
-      <Body
-        status={status}
-        review={review}
-        places={places}
-        mode={mode}
-        submitting={submitting}
-        submitError={submitError}
-        errorMessage={errorMessage}
-        onRetry={onRetry}
-        onStartWrite={onStartWrite}
-        onCancelWrite={onCancelWrite}
-        onSubmit={onSubmit}
-      />
-    </div>
+    <Surface title={messages.plan.reviewHeading}>
+      <div className={INSET_CLASS.card}>
+        <Body
+          status={status}
+          review={review}
+          places={places}
+          mode={mode}
+          submitting={submitting}
+          submitError={submitError}
+          errorMessage={errorMessage}
+          onRetry={onRetry}
+          onStartWrite={onStartWrite}
+          onCancelWrite={onCancelWrite}
+          onSubmit={onSubmit}
+        />
+      </div>
+    </Surface>
   )
 }
 
@@ -197,17 +197,14 @@ function Body(props: PlanReviewPanelProps) {
 
   if (status === 'missing' && mode === 'view') {
     return (
-      <EmptyState
-        inset="card"
-        headingLevel={3}
-        title={messages.plan.reviewEmptyTitle}
-        description={messages.plan.reviewEmptyDescription}
-        action={
-          <Button type="button" onClick={props.onStartWrite}>
-            {messages.plan.reviewWriteAction}
-          </Button>
-        }
-      />
+      <div className="flex flex-col items-start gap-4">
+        <p className="text-body-1 text-fg-muted break-keep">
+          {messages.plan.reviewEmptyDescription}
+        </p>
+        <Button type="button" variant="secondary" size="md" onClick={props.onStartWrite}>
+          {messages.plan.reviewWriteAction}
+        </Button>
+      </div>
     )
   }
 
@@ -300,11 +297,31 @@ function ReviewForm({
   const [body, setBody] = useState(initialBody)
   const [drafts, setDrafts] = useState(places)
   const [fieldErrors, setFieldErrors] = useState<ReviewFieldErrors | null>(null)
+  // 체크한 곳만 만족도와 한 줄 후기를 적는다. 이미 쓴 후기를 고칠 때는 적어 둔 곳이 체크된 채 열린다
+  const [picked, setPicked] = useState<ReadonlySet<string>>(
+    () =>
+      new Set(
+        places
+          .filter((place) => place.rating !== null || place.comment.length > 0)
+          .map((place) => place.planItemId),
+      ),
+  )
 
   function patchPlace(planItemId: string, patch: Partial<ReviewPlaceDraft>) {
     setDrafts((current) =>
       current.map((place) => (place.planItemId === planItemId ? { ...place, ...patch } : place)),
     )
+  }
+
+  /** 체크를 풀면 그 장소에 적은 것도 지운다. 보이지 않는 값이 저장되지 않게 한다 */
+  function togglePlace(planItemId: string, next: boolean) {
+    setPicked((current) => {
+      const copy = new Set(current)
+      if (next) copy.add(planItemId)
+      else copy.delete(planItemId)
+      return copy
+    })
+    if (!next) patchPlace(planItemId, { rating: null, comment: '' })
   }
 
   function handleSubmit() {
@@ -319,7 +336,7 @@ function ReviewForm({
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-6">
       <FormAlert message={submitError} />
       {fieldErrors?.items !== undefined && <FormAlert message={fieldErrors.items} />}
 
@@ -351,48 +368,74 @@ function ReviewForm({
       </Field>
 
       {drafts.length > 0 && (
-        <div className="flex flex-col gap-3">
-          <div className="flex flex-col gap-1">
-            <p className="text-body-2 text-fg font-medium">{messages.plan.reviewPlacesLabel}</p>
-            <p className="text-caption text-fg-muted">{messages.plan.reviewPlacesHint}</p>
+        <div>
+          <div className="mb-1 flex flex-col">
+            <p className="text-body-2 text-fg font-semibold">{messages.plan.reviewPlacesLabel}</p>
+            <p className="text-body-2 text-fg-muted">{messages.plan.reviewPlacesHint}</p>
           </div>
-          {drafts.map((place) => (
-            <div key={place.planItemId} className="flex flex-col gap-3">
-              <p className="text-body-2 text-fg font-medium">{place.title}</p>
-              <RatingPicker
-                label={messages.plan.reviewPlaceRatingLabel}
-                value={place.rating}
-                error={fieldErrors?.ratings[place.planItemId]}
-                disabled={submitting}
-                onChange={(rating) => patchPlace(place.planItemId, { rating })}
-              />
-              <Field
-                id={`plan-review-comment-${place.planItemId}`}
-                label={messages.plan.reviewPlaceCommentLabel}
-                hint={messages.plan.reviewPlaceCommentHint}
-                error={fieldErrors?.comments[place.planItemId]}
-              >
-                <Textarea
-                  id={`plan-review-comment-${place.planItemId}`}
-                  value={place.comment}
-                  onValueChange={(value) => patchPlace(place.planItemId, { comment: value })}
-                  invalid={fieldErrors?.comments[place.planItemId] !== undefined}
-                  maxLength={REVIEW_COMMENT_MAX}
-                  rows={2}
+          {drafts.map((place) => {
+            const chosen = picked.has(place.planItemId)
+            return (
+              <div key={place.planItemId}>
+                <Checkbox
+                  id={`plan-review-place-${place.planItemId}`}
+                  label={place.title}
+                  checked={chosen}
                   disabled={submitting}
+                  onCheckedChange={(next) => togglePlace(place.planItemId, next)}
                 />
-              </Field>
-            </div>
-          ))}
+                {chosen && (
+                  <div className="flex flex-col gap-4 pt-2 pb-4">
+                    <RatingPicker
+                      label={messages.plan.reviewPlaceRatingLabel}
+                      value={place.rating}
+                      error={fieldErrors?.ratings[place.planItemId]}
+                      disabled={submitting}
+                      onChange={(rating) => patchPlace(place.planItemId, { rating })}
+                    />
+                    <Field
+                      id={`plan-review-comment-${place.planItemId}`}
+                      label={messages.plan.reviewPlaceCommentLabel}
+                      hint={messages.plan.reviewPlaceCommentHint}
+                      error={fieldErrors?.comments[place.planItemId]}
+                    >
+                      <Textarea
+                        id={`plan-review-comment-${place.planItemId}`}
+                        value={place.comment}
+                        onValueChange={(value) => patchPlace(place.planItemId, { comment: value })}
+                        invalid={fieldErrors?.comments[place.planItemId] !== undefined}
+                        maxLength={REVIEW_COMMENT_MAX}
+                        rows={2}
+                        placeholder={messages.plan.reviewPlaceCommentPlaceholder}
+                        disabled={submitting}
+                      />
+                    </Field>
+                  </div>
+                )}
+              </div>
+            )
+          })}
         </div>
       )}
 
-      <div className="flex flex-wrap gap-2">
-        <Button type="button" loading={submitting} onClick={handleSubmit}>
-          {submitLabel}
-        </Button>
-        <Button type="button" variant="secondary" disabled={submitting} onClick={onCancel}>
+      <div className="flex gap-2">
+        <Button
+          type="button"
+          variant="secondary"
+          size="lg"
+          disabled={submitting}
+          onClick={onCancel}
+        >
           {messages.plan.reviewCancelAction}
+        </Button>
+        <Button
+          type="button"
+          size="lg"
+          loading={submitting}
+          onClick={handleSubmit}
+          className="flex-1"
+        >
+          {submitLabel}
         </Button>
       </div>
     </div>
@@ -415,28 +458,33 @@ function RatingPicker({
   onChange: (value: number) => void
 }) {
   return (
-    <div className="flex flex-col gap-1">
-      <p className="text-body-2 text-fg font-medium">
+    <div className="flex flex-col gap-2">
+      <p className="text-body-2 text-fg font-semibold">
         {label}
         {required && (
-          <span aria-hidden="true" className="text-danger-500 ml-1">
-            *
+          <span className="text-caption text-fg-muted ml-1.5 font-medium">
+            {messages.form.requiredMark}
           </span>
         )}
       </p>
-      <div role="group" aria-label={label} className="flex flex-wrap gap-2">
+      <div role="group" aria-label={label} className="grid grid-cols-5 gap-2">
         {RATING_SCORES.map((score) => (
-          <Button
+          <button
             key={score}
             type="button"
-            variant={value === score ? 'primary' : 'secondary'}
-            size="sm"
             aria-pressed={value === score}
             disabled={disabled}
             onClick={() => onChange(score)}
+            className={cn(
+              'text-body-1 text-fg flex h-12 cursor-pointer items-center justify-center rounded-md font-semibold tabular-nums',
+              'focus-visible:ring-brand-500 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50',
+              value === score
+                ? 'inset-ring-fg inset-ring-2'
+                : 'inset-ring-border-strong hover:bg-band inset-ring',
+            )}
           >
             {String(score)}
-          </Button>
+          </button>
         ))}
       </div>
       {error !== undefined && <p className="text-caption text-danger-500">{error}</p>}

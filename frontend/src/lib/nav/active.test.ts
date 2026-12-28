@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { isActiveNav } from '@/lib/nav/active'
+import { isActiveNav, isActiveTab } from '@/lib/nav/active'
 
 describe('isActiveNav — 루트 판정 (명세 D7 #12)', () => {
   it('/ 는 정확히 일치할 때만 활성이다', () => {
@@ -27,5 +27,15 @@ describe('isActiveNav — 하위 경로 (명세 D7 #11)', () => {
   it('경로 경계를 지킨다 — /pets 가 /petsomething 에 걸리지 않는다', () => {
     expect(isActiveNav('/petsomething', '/pets')).toBe(false)
     expect(isActiveNav('/pets/new', '/pets')).toBe(true)
+  })
+})
+
+describe('isActiveTab', () => {
+  it('내 반려견과 저장한 장소에서 내 정보 탭이 켜진다', () => {
+    expect(isActiveTab('/pets', '/mypage')).toBe(true)
+    expect(isActiveTab('/pets/new', '/mypage')).toBe(true)
+    expect(isActiveTab('/favorites', '/mypage')).toBe(true)
+    expect(isActiveTab('/places', '/mypage')).toBe(false)
+    expect(isActiveTab('/pets', '/plans')).toBe(false)
   })
 })

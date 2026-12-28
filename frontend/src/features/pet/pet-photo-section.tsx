@@ -4,6 +4,8 @@ import { useState } from 'react'
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 
+import { Badge } from '@/components/badge'
+import { Button } from '@/components/button'
 import { PetPhoto } from '@/features/pet/pet-photo'
 import { PET_INVALIDATE_KEY } from '@/features/pet/queries'
 import { PROFILE_IMAGE_ACCEPT } from '@/lib/api/member'
@@ -11,6 +13,7 @@ import { markRepresentativePet, removePetImage, uploadPetImage } from '@/lib/api
 import { apiErrorToFormErrors } from '@/lib/form/field-errors'
 import { messages } from '@/lib/messages'
 import { withObjectParticle } from '@/lib/text/korean'
+import { fillTemplate } from '@/lib/text/template'
 import { INSET_CLASS } from '@/lib/ui/inset'
 import { cn } from '@/lib/utils/cn'
 import type { Pet } from '@/types/pet'
@@ -57,9 +60,9 @@ export function PetPhotoSection({ pet }: { pet: Pet }) {
   }
 
   return (
-    <div className={cn('flex flex-col gap-3 pt-2 pb-5', INSET_CLASS.card)}>
+    <div className={cn('flex flex-col gap-4 pt-2', INSET_CLASS.card)}>
       <div className="flex items-center gap-4">
-        <PetPhoto url={pet.profileImageUrl} size={80} />
+        <PetPhoto url={pet.profileImageUrl} />
 
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <div className="flex flex-wrap items-center gap-2">
@@ -68,11 +71,10 @@ export function PetPhotoSection({ pet }: { pet: Pet }) {
               (회원 프로필과 같은 이유 — features/member/profile-image-field.tsx)
             */}
             <label
-              className={
-                busy
-                  ? 'text-body-2 border-border-strong text-fg-muted inline-flex h-11 cursor-not-allowed items-center rounded-md border px-4 font-semibold opacity-50'
-                  : 'text-body-2 border-border-strong text-fg hover:bg-band focus-within:ring-brand-500 inline-flex h-11 cursor-pointer items-center rounded-md border px-4 font-semibold focus-within:ring-2'
-              }
+              className={cn(
+                'text-body-1 bg-band text-fg focus-within:ring-brand-500 inline-flex h-11 items-center rounded-md px-4 font-semibold focus-within:ring-2',
+                busy ? 'cursor-not-allowed opacity-50' : 'cursor-pointer',
+              )}
             >
               {upload.isPending
                 ? messages.pet.photoUploading
@@ -118,35 +120,36 @@ export function PetPhotoSection({ pet }: { pet: Pet }) {
             )}
           </div>
 
-          <p className="text-caption text-fg-muted">{messages.member.profileImageHint}</p>
+          <p className="text-body-2 text-fg-muted break-keep">{messages.member.profileImageHint}</p>
         </div>
       </div>
 
       {/* ── 대표 반려견 ─────────────────────────────────────────────────── */}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-col items-start gap-2">
         {pet.representative ? (
           // **해제 버튼을 두지 않는다.** 해제 API 가 없고, 회원당 하나가 유지되므로
           // 대표를 없애는 것은 가능한 상태가 아니다 — 다른 아이를 지정해 옮긴다
-          <p className="text-body-2 text-fg font-semibold">{messages.pet.representativeCurrent}</p>
+          <Badge tone="brand">{messages.pet.representativeCurrent}</Badge>
         ) : (
-          <button
-            type="button"
+          <Button
+            variant="secondary"
             disabled={busy}
             onClick={() =>
               void run(
                 () => represent.mutateAsync(),
                 // 목적격 조사(을/를)는 이름의 받침에 따라 갈린다 — 같은 화면의
                 // 삭제 확인 문구가 이미 같은 헬퍼를 거친다 (`pet-delete-section.tsx`)
-                messages.pet.representativeDone.replace('{name}', withObjectParticle(pet.name)),
+                fillTemplate(messages.pet.representativeDone, {
+                  name: withObjectParticle(pet.name),
+                }),
                 messages.pet.representativeFailed,
               )
             }
-            className="text-body-2 border-border-strong text-fg hover:bg-band focus-visible:ring-brand-500 inline-flex h-11 items-center rounded-md border px-4 font-semibold focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50"
           >
             {messages.pet.representativeSet}
-          </button>
+          </Button>
         )}
-        <p className="text-caption text-fg-muted">{messages.pet.representativeHelp}</p>
+        <p className="text-body-2 text-fg-muted break-keep">{messages.pet.representativeHelp}</p>
       </div>
 
       {/* 사진 교체·대표 변경은 스크린리더에 보이지 않는 변화라 문구로 알린다 */}

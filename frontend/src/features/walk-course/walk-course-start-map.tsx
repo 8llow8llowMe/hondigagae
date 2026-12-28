@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react'
 import dynamic from 'next/dynamic'
 
+import { DirectionsIcon } from '@/components/icons'
 import { Surface } from '@/components/surface'
 import type { MapPin } from '@/features/map/map-canvas'
 import { toLatLng } from '@/lib/geo/coord'
@@ -118,7 +119,7 @@ export function WalkCourseStartMap({ course }: { course: WalkCourseDetail }) {
 
   return (
     <Surface title={messages.walkCourse.startMapHeading}>
-      <div className={cn('flex flex-col gap-2 pb-4 md:pb-5', INSET_CLASS.card)}>
+      <div className={cn('flex flex-col items-start gap-4 pt-2', INSET_CLASS.card)}>
         {/*
           **높이를 폭이 아니라 값으로 고정한다** (`PlaceMiniMap` 과 같은 이유). 종횡비로
           두면 넓은 화면에서 지도가 카드 하나를 통째로 먹는다 — 이 지도는 보조 자료다.
@@ -148,7 +149,7 @@ export function WalkCourseStartMap({ course }: { course: WalkCourseDetail }) {
             */
             camera={camera}
             onFailure={setFailure}
-            className="h-44 w-full overflow-hidden rounded-md md:h-52"
+            className="h-60 w-full overflow-hidden rounded-lg"
           />
         )}
 
@@ -158,8 +159,9 @@ export function WalkCourseStartMap({ course }: { course: WalkCourseDetail }) {
             target="_blank"
             // 원문이 외부 링크다. opener 를 넘기지 않는다
             rel="noopener noreferrer"
-            className="border-border-strong text-fg hover:bg-band focus-visible:ring-brand-500 flex h-11 items-center justify-center rounded-md border font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
+            className="bg-band text-body-2 text-fg hover:bg-border focus-visible:ring-brand-500 flex h-11 w-full items-center justify-center gap-2 rounded-md px-4 font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none md:w-auto"
           >
+            <DirectionsIcon size={20} aria-hidden />
             {messages.map.directions}
           </a>
         )}

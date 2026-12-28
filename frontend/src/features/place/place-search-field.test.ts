@@ -81,18 +81,13 @@ describe('PlaceSearchField — compact (지도 오버레이)', () => {
   it('짧은 placeholder 를 쓴다', () => {
     const markup = render(DEFAULT_PLACE_FILTERS, { compact: true })
 
-    expect(markup).toContain(messages.place.searchPlaceholderShort)
-    expect(markup).not.toContain(messages.place.searchPlaceholder)
+    expect(markup).toContain(`placeholder="${messages.place.searchPlaceholderShort}"`)
   })
 
-  /*
-    같은 줄의 보기 토글·내 위치 버튼이 `shadow-md` 다. `box-shadow` 가 아니라 `drop-shadow`
-    인 것이 핵심 — 배경 없는 `flex gap-2` 폼이라 `shadow-md` 면 입력과 버튼 **사이 틈까지**
-    한 덩어리로 깔린다.
-  */
-  it('지도 위에서 뜨도록 drop-shadow 를 건다 — 목록 갈래에는 없다', () => {
-    expect(render(DEFAULT_PLACE_FILTERS, { compact: true })).toContain('drop-shadow')
-    expect(render()).not.toContain('drop-shadow')
+  it('지도 위에서는 흰 면에 테두리, 화면 안에서는 보조 면이다', () => {
+    expect(render(DEFAULT_PLACE_FILTERS, { compact: true })).toContain('border-border-strong bg-bg')
+    expect(render()).toContain('bg-band')
+    expect(render(DEFAULT_PLACE_FILTERS, { compact: true })).not.toContain('shadow')
   })
 
   /*
@@ -113,7 +108,7 @@ describe('PlaceSearchField — compact (지도 오버레이)', () => {
   */
   it('className 을 넘기지 않으면 목록 갈래의 카드 인셋을, 넘기면 그것만 쓴다', () => {
     // 기본 — `SurfaceStack` 직속이라 폼이 자기 인셋을 든다 (#531)
-    expect(render()).toContain('pt-3 px-4 md:px-5')
+    expect(render()).toContain('pt-3 px-6 md:px-0')
 
     // 담는 곳이 정했으면 그것만 — 카드 인셋이 따라붙으면 지도 위에서 두 번 밀린다
     const overlay = render(DEFAULT_PLACE_FILTERS, {
@@ -121,6 +116,6 @@ describe('PlaceSearchField — compact (지도 오버레이)', () => {
       id: 'place-keyword-map',
       className: 'pointer-events-auto min-w-0 max-w-md flex-1 lg:hidden',
     })
-    expect(overlay).not.toContain('pt-3 px-4 md:px-5')
+    expect(overlay).not.toContain('pt-3 px-6 md:px-0')
   })
 })

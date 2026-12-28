@@ -10,6 +10,7 @@ export function favoritePlaceItem(overrides: Partial<FavoritePlaceItem> = {}): F
   return {
     placeId: '212481712381923328',
     title: '협재해수욕장',
+    contentTypeCode: 'TOURIST_SPOT',
     contentTypeName: '관광지',
     addr: '제주특별자치도 제주시 한림읍',
     petAllowanceName: '동반 가능',
@@ -31,6 +32,7 @@ export function favoritePlaceItemWithoutSummary(
   return {
     placeId: '212481712381923999',
     title: null,
+    contentTypeCode: null,
     contentTypeName: null,
     addr: null,
     petAllowanceName: null,

@@ -3,16 +3,15 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { AmountInput } from '@/components/amount-input'
-import { Button } from '@/components/button'
+import { Button, ButtonLink } from '@/components/button'
 import { DateField } from '@/components/date-field'
 import { Field } from '@/components/field'
 import { FormAlert } from '@/components/form-alert'
 import { Input } from '@/components/input'
-import { RadioGroup } from '@/components/radio-group'
+import { PetTiles } from '@/features/plan/plan-pet-tiles'
 import type { FormErrors } from '@/lib/form/field-errors'
 import { focusFirstError } from '@/lib/form/focus-first-error'
 import { messages } from '@/lib/messages'
-import { describePet } from '@/lib/pet/describe'
 import type { Pet } from '@/types/pet'
 import type { PlanFormValues } from '@/types/plan'
 
@@ -33,6 +32,8 @@ export type PlanCreateFormProps = {
    * 생략하면 직접 만들기 화면의 기본 라벨을 쓴다.
    */
   submitLabel?: string
+  /** 화면으로 열렸을 때만 준다. 시트는 닫기 버튼이 따로 있다 */
+  cancelHref?: string
 }
 
 /**
@@ -53,6 +54,7 @@ export function PlanCreateForm({
   onValueChange,
   onSubmit,
   submitLabel = messages.plan.createSubmit,
+  cancelHref,
 }: PlanCreateFormProps) {
   const formRef = useRef<HTMLFormElement>(null)
 
@@ -87,7 +89,7 @@ export function PlanCreateForm({
         event.preventDefault()
         onSubmit()
       }}
-      className="flex flex-col gap-5"
+      className="flex flex-col gap-6"
     >
       <FormAlert message={errors.form} />
 
@@ -144,7 +146,7 @@ export function PlanCreateForm({
         적합도가 비고, 상세가 그 자리를 "지난 날이라 확인할 수 없어요" 로 채운다 — 만든 뒤에
         처음 알게 하지 않는다.
       */}
-      <div className="flex flex-col gap-5 sm:flex-row sm:gap-4">
+      <div className="grid grid-cols-2 items-start gap-2">
         <Field
           id="startDate"
           label={messages.plan.fieldStartDate}
@@ -155,7 +157,7 @@ export function PlanCreateForm({
               : undefined
           }
           error={errors.fields.startDate}
-          className="flex-1"
+          className="min-w-0"
         >
           <DateField
             id="startDate"
@@ -190,7 +192,7 @@ export function PlanCreateForm({
           label={messages.plan.fieldEndDate}
           required
           error={errors.fields.endDate}
-          className="flex-1"
+          className="min-w-0"
         >
           <DateField
             id="endDate"
@@ -211,17 +213,13 @@ export function PlanCreateForm({
         </Field>
       </div>
 
-      <RadioGroup
+      <PetTiles
         id="petId"
         label={messages.plan.fieldPet}
-        required
-        options={pets.map((pet) => ({
-          value: pet.petId,
-          label: pet.name,
-          description: describePet(pet),
-        }))}
-        value={values.petId}
-        onValueChange={(petId) => onValueChange('petId', petId)}
+        type="radio"
+        pets={pets}
+        selectedIds={[values.petId]}
+        onSelect={(petId) => onValueChange('petId', petId)}
         error={errors.fields.petId}
       />
 
@@ -245,15 +243,23 @@ export function PlanCreateForm({
         {/* 입력란에는 `300,000`, 폼 값은 숫자만이다. 숫자 키패드도 `AmountInput` 이 연다 (#986) */}
         <AmountInput
           id="budget"
+          placeholder={messages.plan.fieldBudgetPlaceholder}
           value={values.budget}
           onValueChange={(budget) => onValueChange('budget', budget)}
           invalid={errors.fields.budget !== undefined}
         />
       </Field>
 
-      <Button type="submit" size="lg" loading={submitting} className="mt-1">
-        {submitLabel}
-      </Button>
+      <div className="mt-2 flex gap-2">
+        {cancelHref !== undefined && (
+          <ButtonLink href={cancelHref} variant="secondary" size="lg">
+            {messages.plan.createCancel}
+          </ButtonLink>
+        )}
+        <Button type="submit" size="lg" loading={submitting} className="flex-1">
+          {submitLabel}
+        </Button>
+      </div>
     </form>
   )
 }

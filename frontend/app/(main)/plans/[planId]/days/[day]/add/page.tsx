@@ -2,9 +2,6 @@ import { notFound } from 'next/navigation'
 
 import { dehydrate, HydrationBoundary } from '@tanstack/react-query'
 
-import { SkipLink } from '@/components/skip-link'
-import { Canvas } from '@/components/surface'
-import { PlaceFilterRail } from '@/features/place/place-filter-rail'
 import { placeKeys } from '@/features/place/queries'
 import { PlanAddPlaceView } from '@/features/plan/plan-add-place-view'
 import { planKeys } from '@/features/plan/queries'
@@ -148,57 +145,15 @@ export default async function PlanAddPlacePage({
   }
 
   return (
-    /*
-      **3층 표면** (`DESIGN.md §0`, 이슈 #451). `main` 이 L0 바닥을 전폭으로 깔고, 카드를
-      쌓는 일은 `PlanAddPlaceView` 의 `SurfaceStack` 이 맡는다.
-
-      **열 구분선을 걷었다.** 2a 에서는 우측 열의 `border-left` 가 두 열을 갈랐는데,
-      3a 는 **L0 바닥이 그 일을 한다** — 카드 사이·열 사이로 바닥이 비친다
-      (`places/(list)/page.tsx` · 홈 #428 과 같은 이유). 선을 남기면 카드 테두리와 선이
-      나란히 두 줄로 읽힌다. 선을 걷고 나면 우측 열 래퍼는 할 일이 없어 함께 걷는다 —
-      뷰의 `SurfaceStack` 이 그대로 두 번째 열이 된다.
-    */
-    <Canvas as="main" id="main-content" className="rail-layout rail-layout-filter">
-      {/*
-        목록 화면과 같은 2단이다. 태블릿은 한 컬럼 — 280 레일을 더하면 768 을 넘는다.
-
-        **`aside` 다 — `complementary` 랜드마크** (#472). 레일은 목록을 좁히는 도구이고
-        본문이 아니다. 랜드마크로 내보내야 보조기기가 통째로 건너뛸 수 있다.
-
-        **건너뛰기 링크를 레일 맨 앞에 둔다.** 전역 스킵 링크(`#main`)는 레일 **앞**으로
-        보내므로 이 구간을 건너뛰지 못한다 — 키보드 사용자가 목록에 닿으려면 필터
-        컨트롤을 전부 지나야 했다. `relative` 는 그 링크가 레일 좌상단에 뜨게 한다.
-
-        **`h1` 이 이제 레일 앞에 선다** (#556). #451 은 제목이 **보이는** 페이지 머리라
-        위로 못 올렸고, 그래서 이 화면의 개요만 `h2 필터` 가 `h1` 보다 먼저였다. 제목이 우측
-        카드 머리(`Surface` 의 `h2`)로 들어가면서 그 제약이 풀려, `/places` · `/plans` 와 같이
-        `sr-only` 사본을 캔버스 맨 앞에 둔다 — `position: absolute` 라 grid 트랙을 만들지
-        않으므로 2단이 깨지지 않는다.
-
-        **지도 갈래에는 두지 않는다** (위 분기). 거기는 떠 있는 머리 카드가 **보이는** `h1` 을
-        그리므로 여기서 또 내면 문서에 `h1` 이 둘이 된다.
-      */}
-      <h1 className="sr-only">{messages.plan.addPlaceTitle.replace('{day}', String(day))}</h1>
-
-      <aside
-        aria-label={messages.place.filterTitle}
-        className="rail-column relative hidden lg:block"
-      >
-        <SkipLink href="#plan-add-place-list">{messages.common.skipToList}</SkipLink>
-        <PlaceFilterRail filters={filters} authed />
-      </aside>
-
-      {/* 모바일 필터 칩은 뷰가 제목과 목록 사이에 넣는다 — 목록 아래로 밀리면 못 쓴다 */}
-      <HydrationBoundary state={dehydrate(queryClient)}>
-        <PlanAddPlaceView
-          planId={planId}
-          day={day}
-          filters={filters}
-          view="list"
-          listHref={listHref}
-          mapHref={mapHref}
-        />
-      </HydrationBoundary>
-    </Canvas>
+    <HydrationBoundary state={dehydrate(queryClient)}>
+      <PlanAddPlaceView
+        planId={planId}
+        day={day}
+        filters={filters}
+        view="list"
+        listHref={listHref}
+        mapHref={mapHref}
+      />
+    </HydrationBoundary>
   )
 }

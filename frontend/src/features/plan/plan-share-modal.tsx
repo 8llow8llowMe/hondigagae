@@ -10,6 +10,7 @@ import { ErrorState } from '@/components/error-state'
 import { FormAlert } from '@/components/form-alert'
 import { Modal } from '@/components/modal'
 import { Skeleton } from '@/components/skeleton'
+import { TEXT_ACTION_CLASS } from '@/features/plan/page-shell'
 import { PLAN_QUERY_OPTIONS, planKeys } from '@/features/plan/queries'
 import { fetchPlanShareLink, issuePlanShareLink, revokePlanShareLink } from '@/lib/api/plan'
 import type { FailureAnnounce } from '@/lib/form/submit-failure-focus'
@@ -26,6 +27,7 @@ import {
   shareUrlOf,
   shouldRetryShareLinkQuery,
 } from '@/lib/plan/share-link'
+import { cn } from '@/lib/utils/cn'
 import type { PlanShareLink } from '@/types/plan'
 
 /** 복사됨 표시를 되돌리기까지 */
@@ -362,7 +364,7 @@ export function PlanShareContent({
 
   if (state === 'idle') {
     return (
-      <Button onClick={onIssue} loading={issuing}>
+      <Button size="lg" onClick={onIssue} loading={issuing} className="w-full">
         {messages.plan.shareIssueAction}
       </Button>
     )
@@ -379,33 +381,31 @@ export function PlanShareContent({
         value={url ?? ''}
         aria-label={messages.plan.shareLinkFieldLabel}
         onFocus={(event) => event.currentTarget.select()}
-        className="border-border text-body-2 text-fg-muted w-full rounded-md border px-3 py-2"
+        className="border-border-strong text-body-1 text-fg focus-visible:ring-brand-500 h-13 w-full truncate rounded-md border px-4 focus-visible:ring-2 focus-visible:outline-none"
       />
 
-      <div className="flex flex-wrap items-center gap-2">
-        {/*
-          **공유 시트가 있으면 맨 앞이다** (#1183) — 모바일에서 링크를 보내는 가장 짧은 길이다.
-          복사는 그대로 옆에 남는다: 시트에 원하는 앱이 없거나 주소를 붙여 넣을 곳이 따로 있다.
-        */}
+      {expiry !== null && <p className="text-caption text-fg-muted -mt-1">{expiry}</p>}
+      <div className="mt-1 flex gap-2 [&>*]:flex-1">
+        <Button variant="secondary" size="lg" onClick={onCopy} disabled={url === null}>
+          {copied ? messages.plan.shareCopiedLabel : messages.plan.shareCopyAction}
+        </Button>
+        {/* 공유 시트가 있는 기기에서만 선다. 없는 버튼을 눌러 보게 하지 않는다 */}
         {onShare !== null && (
-          <Button onClick={onShare} disabled={url === null}>
+          <Button size="lg" onClick={onShare} disabled={url === null}>
             {messages.plan.shareNativeAction}
           </Button>
         )}
-        <Button variant="secondary" onClick={onCopy} disabled={url === null}>
-          {copied ? messages.plan.shareCopiedLabel : messages.plan.shareCopyAction}
-        </Button>
-        <Button variant="ghost" onClick={onRevoke}>
-          {messages.plan.shareRevokeAction}
-        </Button>
       </div>
-
-      {/* 버튼 라벨만 바꾸면 스크린리더가 말하지 않는다 */}
+      <button
+        type="button"
+        onClick={onRevoke}
+        className={cn(TEXT_ACTION_CLASS, 'text-danger-700 self-start')}
+      >
+        {messages.plan.shareRevokeAction}
+      </button>
       <p aria-live="polite" className="sr-only">
         {copied ? messages.plan.shareCopiedLabel : ''}
       </p>
-
-      {expiry !== null && <p className="text-caption text-fg-subtle font-medium">{expiry}</p>}
 
       {copyFailed && <FormAlert message={messages.plan.shareCopyError} />}
       {shareFailed && <FormAlert message={messages.plan.shareNativeError} />}

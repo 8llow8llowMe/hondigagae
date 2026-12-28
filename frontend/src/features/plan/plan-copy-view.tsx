@@ -73,10 +73,10 @@ export function PlanCopyView({
       size="md"
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button size="lg" variant="secondary" onClick={onClose}>
             {messages.plan.copyCancel}
           </Button>
-          <Button onClick={onSubmit} loading={saving} disabled={submitDisabled}>
+          <Button size="lg" onClick={onSubmit} loading={saving} disabled={submitDisabled}>
             {messages.plan.copySubmit}
           </Button>
         </>
@@ -86,11 +86,11 @@ export function PlanCopyView({
         <p className="text-body-2 text-fg-muted">{messages.plan.copyDescription}</p>
 
         {/*
-          두 날짜를 한 줄에 — `PlanEditModal` 과 같은 배치(`flex-col sm:flex-row`)다.
+          두 날짜는 위아래로 둔다. 나란히 두면 연도까지 적힌 날짜가 칸에서 잘린다.
           **시작일에 `min={today}` 를 걸지 않는다** — 지난 일정을 복사하는 화면이라
           시작일도 과거일 수 있다(수정 모달과 같은 근거).
         */}
-        <div className="flex flex-col gap-4 sm:flex-row">
+        <div className="flex flex-col gap-4">
           <Field
             id="plan-copy-start-date"
             label={messages.plan.fieldStartDate}

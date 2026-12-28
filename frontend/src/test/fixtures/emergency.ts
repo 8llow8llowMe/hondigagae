@@ -1,4 +1,10 @@
-import type { NearbyFacilityItem, NearbyFacilityResult } from '@/types/emergency'
+import type {
+  NearbyFacilityItem,
+  NearbyFacilityResult,
+  PlanEmergencyFacility,
+  PlanEmergencyResponse,
+  PlanEmergencySpot,
+} from '@/types/emergency'
 
 /**
  * 긴급 시설 한 곳. 기본값은 **모든 정보가 갖춰진 병원**이다 —
@@ -47,6 +53,46 @@ export function facilityResult(
     radius: 10_000,
     open24Only: false,
     providerName: '제주특별자치도',
+    ...overrides,
+  }
+}
+
+/*
+  일정 응급 브리핑(`GET /plans/{planId}/emergency`) 모양 — `types/emergency.ts` 계약을 따랐고
+  실측 응답은 아니다. 위 시설과 달리 좌표 · facilityId 가 없고 `typeName` 이 표시명 문자열이다.
+*/
+export function planEmergencyFacility(
+  overrides: Partial<PlanEmergencyFacility> = {},
+): PlanEmergencyFacility {
+  return {
+    name: '제주특별자치도 수의사회 협력 24시 서귀포동물메디컬센터',
+    typeName: '동물병원',
+    addr: '제주특별자치도 서귀포시 일주동로 8657',
+    tel: '064-000-0000',
+    distanceMeters: 2400,
+    open24: false,
+    operatingHoursKnown: true,
+    ...overrides,
+  }
+}
+
+export function planEmergencySpot(overrides: Partial<PlanEmergencySpot> = {}): PlanEmergencySpot {
+  return {
+    planItemId: 'i-1-0',
+    placeId: '212481712381923328',
+    title: '제주특별자치도립김창열미술관',
+    facilities: [planEmergencyFacility()],
+    ...overrides,
+  }
+}
+
+export function planEmergency(
+  overrides: Partial<PlanEmergencyResponse> = {},
+): PlanEmergencyResponse {
+  return {
+    planId: '223456789012000001',
+    radiusMeters: 10_000,
+    days: [{ day: 1, spots: [planEmergencySpot()] }],
     ...overrides,
   }
 }

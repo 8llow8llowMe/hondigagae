@@ -73,6 +73,17 @@ describe('petInfoLines — 값이 없는 줄은 만들지 않는다', () => {
     expect(lines.map((line) => line.label)).not.toContain(messages.place.detailPetLeash)
   })
 
+  it('제한사항 원문은 넘겨받았을 때만 구역 · 크기 · 목줄 다음에 선다 (#1513)', () => {
+    const labels = petInfoLines(petInfo, null, '야외만 반려동물 동반 가능').map(
+      (line) => line.label,
+    )
+
+    expect(labels[PET_INFO_VISIBLE_LINES]).toBe(messages.place.detailPetRestriction)
+    expect(petInfoLines(petInfo, null).map((line) => line.label)).not.toContain(
+      messages.place.detailPetRestriction,
+    )
+  })
+
   it('원문 표기(chkPet)는 참고 값이라 맨 뒤에 붙는다', () => {
     const lines = petInfoLines(petInfo, '애완동물 동반 가능')
 
@@ -166,17 +177,27 @@ describe('PlacePetInfoSection — 우리 아이 기준 결론이 맨 위다 (#10
   })
 })
 
-function renderEmpty(allowance: { code: string; name: string; description: string | null } | null) {
+function renderEmpty(
+  allowance: { code: string; name: string; description: string | null } | null,
+  restriction?: string | null,
+) {
   return renderToStaticMarkup(
     createElement(PlacePetInfoSection, {
       petInfo: null,
       allowance,
       sourceText: null,
+      ...(restriction === undefined ? {} : { restriction }),
       petName: null,
       petSizeCode: null,
       petSizeName: null,
     }),
   )
+}
+
+const PARTIAL = {
+  code: 'PARTIALLY_ALLOWED',
+  name: '부분 동반 가능',
+  description: '일부 구역 또는 조건부로 반려동물 동반이 가능한 장소입니다.',
 }
 
 describe('petInfo 가 없을 때 — 동반 여부가 등록됐는지와 세부 조건이 있는지를 구분한다', () => {
@@ -221,6 +242,22 @@ describe('petInfo 가 없을 때 — 동반 여부가 등록됐는지와 세부 
   it('동반 구분 자체가 없으면 모름으로 다룬다', () => {
     expect(renderEmpty(null)).toContain(messages.place.detailPetInfoEmptyText)
   })
+
+  it('야외만이라는 원문이 있으면 그대로 싣고 조건이 없다고 말하지 않는다 (#1513)', () => {
+    const html = renderEmpty(PARTIAL, '야외만 반려동물 동반 가능')
+
+    expect(html).toContain(messages.place.detailPetRestriction)
+    expect(html).toContain('야외만 반려동물 동반 가능')
+    expect(html).toContain(messages.place.detailPetInfoDisclaimer)
+    expect(html).not.toContain(messages.place.detailPetInfoDetailsMissingText)
+  })
+
+  it.each([undefined, null, '목줄, 배변봉투'])(
+    '야외만이 아니면(%s) 지금까지의 안내 그대로다 (#1513)',
+    (restriction) => {
+      expect(renderEmpty(PARTIAL, restriction)).toBe(renderEmpty(PARTIAL))
+    },
+  )
 
   /** 다음 행동(전화)은 제목 머리의 방문 핵심 줄이 준다 (#1226) — 여기서 같은 번호를 다시 세우지 않는다 */
   it('전화 링크를 따로 세우지 않는다', () => {
@@ -269,31 +306,31 @@ describe('PlacePetInfoSection — 앞 5줄만 펼친다 (#1371)', () => {
     return html.slice(0, end).split('<li').length - 1
   }
 
-  it('펼쳐 두는 줄은 다섯이다', () => {
-    expect(PET_INFO_VISIBLE_LINES).toBe(5)
+  it('펼쳐 두는 줄은 셋이다', () => {
+    expect(PET_INFO_VISIBLE_LINES).toBe(3)
   })
 
-  it('일곱 줄이면 다섯을 펼치고 둘을 접는다 — 접힌 수를 말한다', () => {
+  it('일곱 줄이면 셋을 펼치고 넷을 접는다 — 접힌 수를 말한다', () => {
     const info = petInfoWith(7)
     const html = render(info)
 
     expect(petInfoLines(info, null)).toHaveLength(7)
-    expect(visibleCount(html)).toBe(5)
+    expect(visibleCount(html)).toBe(3)
     expect(html).toContain('<details')
-    expect(html).toContain(messages.place.detailPetInfoMore.replace('{count}', '2'))
-    expect(html.slice(html.indexOf('<details')).split('<li').length - 1).toBe(2)
+    expect(html).toContain(messages.place.detailPetInfoMore.replace('{count}', '4'))
+    expect(html.slice(html.indexOf('<details')).split('<li').length - 1).toBe(4)
   })
 
   /* `1개 더 보기` 는 펼치는 수고가 더 크다 */
-  it('여섯 줄이면 접지 않는다', () => {
-    const html = render(petInfoWith(6))
+  it('네 줄이면 접지 않는다', () => {
+    const html = render(petInfoWith(4))
 
     expect(html).not.toContain('<details')
-    expect(visibleCount(html)).toBe(6)
+    expect(visibleCount(html)).toBe(4)
   })
 
-  it('다섯 줄 이하면 접지 않는다', () => {
-    expect(render(petInfoWith(4))).not.toContain('<details')
+  it('세 줄이면 접지 않는다', () => {
+    expect(render(petInfoWith(3))).not.toContain('<details')
   })
 
   /* 열린 뒤에는 `접기` — 같은 summary 안에서 `open` 상태로 갈아 끼운다 */
@@ -302,7 +339,7 @@ describe('PlacePetInfoSection — 앞 5줄만 펼친다 (#1371)', () => {
     const summary = html.slice(html.indexOf('<summary'), html.indexOf('</summary>'))
 
     expect(html.split('<summary').length - 1).toBe(1)
-    expect(summary).toContain(messages.place.detailPetInfoMore.replace('{count}', '4'))
+    expect(summary).toContain(messages.place.detailPetInfoMore.replace('{count}', '6'))
     expect(summary).toContain(messages.place.detailPetInfoLess)
     expect(summary).toContain('min-h-11')
   })

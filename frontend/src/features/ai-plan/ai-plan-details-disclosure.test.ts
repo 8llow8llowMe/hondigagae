@@ -54,22 +54,15 @@ describe('AiPlanDetailsDisclosure — 접힘/펼침', () => {
     expect(render(true)).toContain('aria-controls')
   })
 
-  /*
-    **`h2` → `h3` 다** (#473). 3층 표면으로 옮기며 폼 전체가 `Surface` 카드 안에 들어갔고
-    그 카드가 `AI 일정 만들기` `<h2>` 를 그린다 — 여기가 `h2` 로 남으면 카드 제목의
-    형제가 되어, 카드 안의 한 구역일 뿐인 접기가 카드와 같은 무게로 읽힌다.
-    지금 순서는 h1(`sr-only`) → h2(카드) → h3(접기) → h4(`AiPlanOptionsSection`)다.
-
-    클래스는 보지 않는다 — 여기서 지키려는 것은 레이아웃이 아니라 제목 단계다.
-  */
-  it('머리글이 h3 로 선다 — 카드 h2 아래 한 단계다', () => {
-    expect(render(false)).toMatch(/<h3[^>]*><button/)
-    expect(render(true)).toMatch(/<h3[^>]*><button/)
+  /* 화면 제목(`PageHead` 의 h1) 바로 아래 구역이다 — 건너뛰면 h3 가 되어 단계가 빈다 */
+  it('머리글이 h2 로 선다 — 화면 h1 아래 한 단계다', () => {
+    for (const open of [false, true]) {
+      expect(render(open)).toMatch(/<h2[^>]*><button/)
+      expect(render(open)).not.toContain('<h3')
+    }
   })
 
-  /* 카드 제목과 같은 레벨로 되돌아가지 않는다 */
-  it('머리글이 h2 가 아니다', () => {
-    expect(render(false)).not.toContain('<h2')
-    expect(render(true)).not.toContain('<h2')
+  it('여는 단추가 44px 이상이다', () => {
+    expect(render(false)).toMatch(/<button[^>]*min-h-11/)
   })
 })

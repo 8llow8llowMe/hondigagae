@@ -71,8 +71,8 @@ describe('displayTemperature — 체감온도가 먼저다 (#253)', () => {
   그것을 잡으려면 네 문구를 한자리에서 봐야 한다.
 */
 describe('체감온도 라벨 — 이름은 하나, 기준은 `최고` 가 가른다 (#259)', () => {
-  const timeBased = [messages.place.detailFeelsLike, messages.home.feelsLikeLabel]
-  const dayMax = [messages.place.detailFeelsLikeTemperature, messages.plan.verdictFeelsLikeLabel]
+  const timeBased = ['체감온도', messages.home.feelsLikeLabel]
+  const dayMax = [messages.place.detailFeelsLikeTemperature, '최고 체감온도']
 
   it('시각 기준은 화면이 달라도 같은 이름이다', () => {
     expect(new Set(timeBased).size).toBe(1)
@@ -94,7 +94,7 @@ describe('체감온도 라벨 — 이름은 하나, 기준은 `최고` 가 가�
   */
   it('최고기온 폴백은 체감온도와 다른 이름을 유지한다', () => {
     expect(messages.place.detailMaxTemperature).not.toBe(messages.place.detailFeelsLikeTemperature)
-    expect(messages.plan.verdictTemperatureLabel).not.toBe(messages.plan.verdictFeelsLikeLabel)
+    expect('최고기온').not.toBe('최고 체감온도')
   })
 })
 

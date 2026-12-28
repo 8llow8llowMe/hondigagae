@@ -46,7 +46,7 @@ describe('MyFavoritesRow — 마이페이지 행', () => {
   }
 
   it('개수를 보여 준다 — 들어가기 전에 안이 비었는지 알 수 있어야 한다', () => {
-    expect(render(12)).toContain('12/100곳')
+    expect(render(12)).toContain('12곳')
   })
 
   it('0곳과 조회 실패를 같은 문구로 뭉개지 않는다', () => {

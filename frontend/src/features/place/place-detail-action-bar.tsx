@@ -3,7 +3,6 @@
 import { FormAlert } from '@/components/form-alert'
 import { BookmarkIcon } from '@/components/icons'
 import { messages } from '@/lib/messages'
-import { type Inset, INSET_CLASS } from '@/lib/ui/inset'
 import { cn } from '@/lib/utils/cn'
 
 export type PlaceDetailActions = {
@@ -63,20 +62,20 @@ export function PlaceDetailActionBar({
   onAddToPlan,
   onLogin,
   delisted,
-  inset = 'panel',
+  inline = false,
   className,
 }: PlaceDetailActions & {
-  /** 좌우 인셋 — 카드 안이면 `card`, sticky 띠면 `panel`(기본) */
-  inset?: Inset
+  /** 첫 줄 아래에 놓이는 갈래. 바닥 바의 위 선과 안쪽 여백을 뺀다 */
+  inline?: boolean
   className?: string
 }) {
   // 해제는 살려 둔다 — 잠기는 것은 **새로 저장하는 방향**뿐이다
   const saveBlocked = delisted && !saved
 
   return (
-    <div className={cn('border-border border-t', className)}>
+    <div className={cn(!inline && 'border-border border-t', className)}>
       {saveError !== null && (
-        <div className={cn('pt-3', INSET_CLASS[inset])}>
+        <div className={cn('pt-3', !inline && 'px-6')}>
           <FormAlert message={saveError} />
         </div>
       )}
@@ -86,12 +85,12 @@ export function PlaceDetailActionBar({
         얻지 못하고, 토스트로 흘리면 눌러 본 사람만 본다.
       */}
       {delisted && (
-        <p className={cn('text-body-2 text-fg-muted pt-3', INSET_CLASS[inset])}>
+        <p className={cn('text-body-2 text-fg-muted pt-3', !inline && 'px-6')}>
           {messages.place.detailDelistedActionsBlocked}
         </p>
       )}
 
-      <div className={cn('flex gap-2 py-3', INSET_CLASS[inset])}>
+      <div className={cn('flex gap-2', !inline && 'px-6 py-3')}>
         {authed ? (
           /*
             아이콘 버튼이라 이름이 `aria-label` 에만 있다. **누른 상태를 `aria-pressed` 로
@@ -105,7 +104,7 @@ export function PlaceDetailActionBar({
             aria-pressed={saved}
             aria-label={saved ? messages.favorite.unsave : messages.favorite.save}
             className={cn(
-              'border-border-strong focus-visible:ring-brand-500 flex size-13 shrink-0 items-center justify-center rounded-md border focus-visible:ring-2 focus-visible:outline-none disabled:opacity-60 lg:size-12',
+              'border-border-strong focus-visible:ring-brand-500 flex size-13 shrink-0 items-center justify-center rounded-md border focus-visible:ring-2 focus-visible:outline-none disabled:opacity-60',
               saved ? 'bg-band' : 'bg-bg',
             )}
           >
@@ -139,6 +138,6 @@ export function PlaceDetailActionBar({
   컴포넌트 `className` 으로 외형을 덮는 것은 금지돼 있다 (component-guide.md §3).
 */
 const SHARED =
-  'text-body-1 focus-visible:ring-brand-500 h-13 rounded-md font-semibold focus-visible:ring-2 focus-visible:outline-none lg:h-12'
-const PRIMARY = 'bg-brand-600 hover:bg-brand-700 text-fg-inverse'
+  'text-body-1 focus-visible:ring-brand-500 h-13 rounded-md font-semibold focus-visible:ring-2 focus-visible:outline-none'
+const PRIMARY = 'bg-fg hover:bg-fg/85 text-fg-inverse'
 const SECONDARY = 'border-border-strong text-fg bg-bg border'

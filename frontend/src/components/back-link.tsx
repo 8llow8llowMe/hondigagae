@@ -90,44 +90,25 @@ export function BackLink({
   return (
     <Link
       href={href}
+      // 모바일에서 이 표식이 있으면 전역 헤더가 물러난다 (`app/globals.css`)
+      data-back-bar={titleRow ? '' : undefined}
       className={cn(
         // 높이 44 — §7 하한이 아니라 이 자리에서 고른 값이다 (#883). 줄이려면 375 에서 재고 줄인다
-        'text-body-2 text-link hover:text-link-hover inline-flex h-11 items-center gap-1 font-semibold',
+        'text-body-2 text-fg-muted hover:text-fg inline-flex h-11 items-center gap-1 font-semibold',
         'focus-visible:ring-brand-500 rounded-md focus-visible:ring-2 focus-visible:outline-none',
         VARIANT_CLASS[variant],
         className,
       )}
     >
-      {/*
-        **화살표는 브레이크포인트를 탄다 — variant 가 아니다.**
-
-        처음에는 `titleRow` 전체를 `ChevronLeftIcon` 으로 뒀는데, 그러면 **데스크톱에서**
-        일정 세 화면만 `‹` 가 되고 마이페이지·장소 상세는 `←` 로 남아 같은 자리·같은 문구가
-        화살표만 갈린다. 바꾸기로 한 것은 모바일뿐인데 손대지 않기로 한 곳과의 불일치를
-        새로 만든 셈이라 되돌렸다.
-
-        둘 다 `aria-hidden` 이라 두 벌이어도 **이름의 출처는 여전히 하나**다 — 아래 `sr-only`
-        라벨이 그 일을 혼자 한다. 노드를 두 벌 두지 않는 규칙은 이름을 가진 것에만 건다.
-      */}
       {titleRow ? (
         <>
-          <ChevronLeftIcon size={20} aria-hidden className="shrink-0 md:hidden" />
-          <span aria-hidden className="hidden md:inline">
-            ←
-          </span>
+          <ChevronLeftIcon size={24} aria-hidden className="text-fg shrink-0 md:hidden" />
+          <ChevronLeftIcon size={16} aria-hidden className="hidden shrink-0 md:inline" />
         </>
       ) : (
-        <span aria-hidden>←</span>
+        <ChevronLeftIcon size={16} aria-hidden className="shrink-0" />
       )}
-      {/*
-        **`aria-label` 을 쓰지 않는다.** 라벨을 DOM 에 두고 시각적으로만 감추면 접근성
-        이름과 보이는 문구가 한 출처에서 나와 둘이 어긋날 수 없다 — `aria-label` 을 따로
-        두면 문구를 고칠 때 한쪽만 고치는 사고가 나고, 그때 보이는 말과 읽히는 말이 갈린다.
-        이름은 브레이크포인트와 무관하게 같다. (`DESIGN.md` §9 의 icon-only 규칙 예외)
-
-        `|| undefined` 로 빈 `class=""` 를 지운다 — `inline` 에서 `cn(false)` 가 `''` 를
-        내면 React 가 `class=""` 를 렌더해, 손대지 않기로 한 네 호출부의 DOM 이 바뀐다.
-      */}
+      {/* 라벨은 늘 DOM 에 있다. 모바일 `titleRow` 는 눈에만 감춘다 */}
       <span className={cn(titleRow && 'sr-only md:not-sr-only') || undefined}>{label}</span>
     </Link>
   )

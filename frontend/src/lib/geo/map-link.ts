@@ -30,3 +30,15 @@ export function directionsUrl(target: {
 
   return `${KAKAO_LINK_ORIGIN}/${name},${coord.lat},${coord.lng}`
 }
+
+/**
+ * 카카오맵 검색 링크. 좌표를 주지 않는 계약(일정 주변 병원)에서 길찾기 대신 쓴다.
+ * 이름만으로는 같은 상호가 여럿 나올 수 있어 주소를 같이 넣는다.
+ */
+export function mapSearchUrl(...words: readonly string[]): string {
+  const keyword = words
+    .map((word) => word.trim())
+    .filter((word) => word !== '')
+    .join(' ')
+  return `https://map.kakao.com/link/search/${encodeURIComponent(keyword)}`
+}

@@ -3,7 +3,6 @@ import { notFound } from 'next/navigation'
 
 import type { Metadata } from 'next'
 
-import { Canvas } from '@/components/surface'
 import { SharedPlanExpired } from '@/features/plan/shared-plan-expired'
 import { SharedPlanSection } from '@/features/plan/shared-plan-section'
 import { ApiError } from '@/lib/api/error'
@@ -101,11 +100,7 @@ export default async function SharedPlanPage({ params }: { params: Params }) {
     if (error instanceof ApiError && error.kind === 'not-found') notFound()
 
     if (error instanceof ApiError && error.kind === 'gone') {
-      return (
-        <Canvas as="main" id="main-content">
-          <SharedPlanExpired />
-        </Canvas>
-      )
+      return <SharedPlanExpired />
     }
 
     // 나머지(5xx · 무응답)는 세그먼트 오류 경계로 넘긴다 — 거기에만 재시도가 있다
@@ -113,9 +108,5 @@ export default async function SharedPlanPage({ params }: { params: Params }) {
   }
 
   // `main` 이 L0 바닥이다 (`DESIGN.md §0`) — 카드를 쌓는 일은 `SharedPlanSection` 이 맡는다
-  return (
-    <Canvas as="main" id="main-content">
-      <SharedPlanSection plan={plan} />
-    </Canvas>
-  )
+  return <SharedPlanSection plan={plan} />
 }

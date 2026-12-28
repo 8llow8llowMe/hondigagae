@@ -22,31 +22,39 @@ export const aiPlanMessages = {
    * 화면에 필수로 서 있는 것은 **기간·반려견 둘뿐**이다. 나머지는 기본값이 있어
    * 접기 안에 있으므로 "3가지" 로 세지 않는다.
    */
-  createDescription: '반려견과 기간만 정하면 AI 가 제주 여행 일정을 짜 드려요.',
+  createDescription: '반려견과 기간만 정하면 제주 여행 일정을 짜 드려요.',
 
   fieldNote: '하고 싶은 여행 (선택)',
-  fieldNotePlaceholder: '사람 많은 곳은 피하고, 오전엔 바다 산책 하고 오후엔 실내로 쉬고 싶어요.',
-  /** 아트보드 01 의 곱은 인용부호를 쓴다 — `"` 는 HTML 에서 이스케이프돼 읽기 나빠진다 */
-  fieldNoteHint: '예) “차 없이 다닐 수 있게”, “숙소는 서귀포 근처”',
+  fieldNotePlaceholder: '예) “차 없이 다닐 수 있게”, “숙소는 서귀포 근처”',
 
-  fieldStartDate: '여행 시작일',
+  fieldStartDate: '시작일',
   /** 달력을 눌러 고르는 자리라 서식(`YYYY-MM-DD`)이 아니라 **행동**을 적는다 */
   datePlaceholder: '날짜 선택',
-  fieldEndDate: '여행 종료일',
-  /** `{days}` 치환. 기간을 다 고른 뒤에만 붙는다 */
-  periodSummary: '{days}일 일정이에요.',
+  fieldEndDate: '종료일',
+  /**
+   * `{nights}` · `{days}` 치환. 기간을 다 고른 뒤에만 붙는다 (#1431 — 예전 `3일 일정이에요`).
+   * 조립은 `lib/ai-plan/period-label.ts` 가 한다 — 하루짜리는 아래 `periodSummaryDayTrip` 이다
+   */
+  periodSummary: '{nights}박 {days}일이에요.',
+  /** 시작일 = 종료일. `0박 1일` 이라고 말하는 사람은 없다 (#1431) */
+  periodSummaryDayTrip: '당일치기예요.',
 
   fieldPet: '함께 갈 반려견',
   /**
    * 라벨 옆 `InfoTip` 안에 든다 (#1066). 상시 줄로 두면 반려견 목록 바로 밑에서 행동을
    * 바꾸지 않는 설명이 매번 한 줄을 차지한다 — 궁금한 사람만 연다.
    */
-  fieldPetHint: '반려견의 크기·민감도가 장소 선택과 하루 이동량에 반영돼요.',
+  fieldPetHint: '반려견의 크기와 민감도가 장소 선택과 하루 이동량에 반영돼요.',
   /** 위 `InfoTip` 의 버튼 이름이자 모바일 시트 제목. 무엇에 대한 설명인지를 적는다 */
+  /** 눌러서 여는 설명 */
+  fieldPetUsage:
+    '반려견의 크기와 민감도가 장소 선택과 하루 이동량에 반영돼요. 정보는 내 반려견에서 고칠 수 있어요.',
+  fieldPetUsageConfirm: '확인',
   fieldPetHintLabel: '반려견 정보가 쓰이는 곳',
 
   fieldBudget: '예산 (선택)',
   fieldBudgetUnit: '만원',
+  fieldBudgetPlaceholder: '0만원',
   fieldBudgetHint: '어림값이면 충분해요. 비워 두면 예산을 따지지 않아요.',
   budgetAny: '상관없음',
 
@@ -71,7 +79,7 @@ export const aiPlanMessages = {
    * **기대치는 넉넉한 쪽으로 잡는다.** 짧게 말하고 길어지면 약속이 깨지지만, 넉넉히
    * 말하고 빨리 끝나면 손해 보는 사람이 없다. "1~2분" 은 실측 범위와 게이트 줄서기까지 덮는다.
    */
-  createSubmitHint: '만드는 데 1~2분쯤 걸려요. 결과는 초안으로 저장돼요.',
+  createSubmitHint: '1~2분쯤 걸려요. 결과는 초안으로 보여 드려요.',
 
   /**
    * 지역 좁히기 (#251 · 아트보드 01). 계약에 `sigunguCode` 가 없던 동안에는
@@ -90,18 +98,7 @@ export const aiPlanMessages = {
   regionSuggest: '{region}로 좁힐까요?',
   regionSuggestApply: '{region}로 좁히기',
   regionSuggestDismiss: '괜찮아요',
-  fieldRegionHint:
-    '좁히면 그 시군구 안에서만 골라요. 조건에 맞는 곳이 없으면 만들지 못할 수 있어요.',
-
-  /*
-    ── 생성 옵션 확장 (#128) — 아트보드 `혼디가개 AI 일정 생성` 05 ──
-
-    **"먼저" 와 "꼭" 을 섞지 않는다.** `preferFavorites` 는 우선순위(조건이 맞을 때만)이고
-    `pinnedPlaceIds` 는 배치 보장이다. 아트보드가 두 문구를 갈라 쓰라고 못박았다 —
-    지키지 못할 약속을 하면 결과를 못 믿게 된다.
-  */
-
-  optionGroupLabel: '더 좋은 결과를 위해 (선택)',
+  fieldRegionHint: '좁히면 그 안에서만 골라요. 조건에 맞는 곳이 없으면 만들지 못할 수 있어요.',
 
   /** 저장한 곳 먼저 — **"먼저" 쪽이다. "반드시" 라고 쓰지 않는다** */
   preferFavoritesLabel: '저장한 곳 먼저 넣기',
@@ -119,9 +116,12 @@ export const aiPlanMessages = {
   pinnedLabel: '꼭 넣을 장소 (선택)',
   pinnedCount: '{count} / {max}',
   pinnedHint: '고른 곳은 반드시 일정에 들어가요. 날짜와 순서는 AI가 정해요.',
-  pinnedAdd: '+ 장소 고르기',
+  pinnedAdd: '장소 고르기',
   /** 칩의 제거 버튼 이름. 칩만으로는 어느 장소를 빼는지 스크린리더가 모른다 */
   pinnedRemoveLabel: '{title} 빼기',
+  itemIncludeLabel: '{title} 다시 넣기',
+  placeSheetExclude: '빼기',
+  placeSheetInclude: '다시 넣기',
 
   /** 피커 시트 — 같은 시트를 밀어 넣는 단계 전개다 (오버레이를 겹치지 않는다) */
   pickerTitle: '꼭 넣을 장소',
@@ -194,7 +194,7 @@ export const aiPlanMessages = {
   // ── 생성 대기 (아트보드 02 ①) ──────────────────────────────────────────
 
   jobTitle: 'AI 일정 만들기',
-  jobProgressTitle: '일정 만드는 중',
+  jobProgressTitle: '일정을 짜고 있어요',
   /**
    * 진행 표시의 본문은 **서버 문구를 그대로 쓴다** — 세부 단계가 있으면 `step.description`,
    * 없으면 `status.description` 이다. 이 문구는 서버가 둘 다 주지 않을 때만 쓰는 대체
@@ -218,23 +218,12 @@ export const aiPlanMessages = {
    * 말하고 정작 기다리는 화면에서 사라져 있었다 — 기대치를 세운 자리와 그것을 확인해야
    * 하는 자리가 갈려 있으면 약속이 없는 것과 같다.
    */
-  jobElapsed: '{elapsed} 지남 · 보통 1~2분쯤 걸려요',
-  /**
-   * 현재 단계의 경과 (#1057). `{stepElapsed}` 는 `45초` · `1분 12초` 처럼 들어온다.
-   *
-   * **경과 줄 아래 둘째 줄이다 — 같은 줄에 붙이지 않는다.** 붙이면 375 폭에서 전체 경과가 1분을 넘는
-   * 순간 두 줄로 접히고, 새 단계에 들어간 1초 동안 이 부분이 빠져 한 줄로 돌아온다 — 그때마다 아래
-   * `그만두기` 가 한 줄만큼 튄다(실측). `보통 1~2분쯤` 은 전체에 대한 약속이라 위 줄에 한 번만 둔다.
-   *
-   * `일정 구성`(LLM 호출)이 전체의 90% 이상이라 대개 위 줄과 값이 비슷한데, **새로고침 직후에는
-   * 갈린다** — 전체 경과는 이 화면이 다시 세기 시작하고 단계 경과는 서버 시각이라 이어진다.
-   */
-  jobStepElapsed: '이 단계 {stepElapsed}째',
-  /**
-   * 단계 이름 옆의 단계 경과 (#1176). `{stepElapsed}` 는 `45초` · `1분 12초`. `일정 구성 · 1분 12초째` 로
-   * 읽힌다 — 이름 바로 옆이라 `이 단계` 를 붙이지 않는다. 위 둘째 줄 문구는 상한 초과 화면이 그대로 쓴다.
-   */
-  jobStepElapsedInline: '{stepElapsed}째',
+  /*
+    **이 화면의 시계는 이 줄 하나다** (#1431). 단계 경과(`이 단계 n초째` · 이름 옆 `n초째`, #1057 ·
+    #1176)를 걷었다 — 마지막 단계가 전체의 90% 이상이라 위 줄과 2초씩 어긋난 두 번째 시계였다.
+    새로고침 뒤에도 이어지는 성질은 값으로 옮겼다(`waitElapsedMs` — 둘 중 큰 값).
+  */
+  jobElapsed: '{elapsed} 지남, 보통 1~2분쯤 걸려요',
   /**
    * 조건 블록 라벨 — 기다리는 중 (#710).
    *
@@ -243,6 +232,12 @@ export const aiPlanMessages = {
    * 있나" 가 궁금한 시점이다.
    */
   jobConditionLabel: '만드는 조건',
+  /**
+   * 조건 아래 둘째 줄 — 사용자가 쓴 요청 문구 (#1431). `{note}` 는 작업 조회 응답의
+   * `conditions.requestNote` 그대로다. 없으면 줄째 없다 — 화면이 지어내지 않는다.
+   * 인용부호는 `fieldNoteHint` 와 같은 곱은 따옴표다.
+   */
+  jobConditionNote: '요청 “{note}”',
   /**
    * **약속이 실제로 참이어야 한다** (#498). 예전 문구는 *"주소를 남겨 두면 다시 볼 수
    * 있어요"* 였는데, 다른 브라우저에서 그 주소를 열면 **보기까지만** 됐다 — 초안은 그려지고
@@ -301,7 +296,8 @@ export const aiPlanMessages = {
    * 이유가 조건 문제일 수 있다 (`AIPLAN_012` — 조건에 맞는 장소를 찾지 못했습니다).
    */
   failedTitle: '일정을 만들지 못했어요',
-  failedFallback: '조건을 조금 바꾸면 만들 수 있어요.',
+  failedFallback:
+    '조건을 조금 바꾸면 만들 수 있어요. 지역을 넓히거나 여행 기간을 하루 줄여 보세요.',
   failedRetry: '같은 조건으로 다시 시도',
   failedChange: '조건 바꾸기',
   failedManual: 'AI 없이 직접 만들기',
@@ -351,22 +347,9 @@ export const aiPlanMessages = {
 
   // ── 조회 실패 ───────────────────────────────────────────────────────────
 
+  pageErrorTitle: '화면을 불러오지 못했어요',
   jobErrorTitle: '만들기 상태를 불러오지 못했어요',
-  jobErrorDescription: '잠시 후 다시 시도해 주세요.',
-
-  // ── 미리보기 (아트보드 03) ─────────────────────────────────────────────
-
-  previewTitle: '미리보기',
-  draftBadge: 'AI 초안',
-  /**
-   * 요약줄은 **조각을 조립한다.** 한 문장에 `{range}` 를 박아 두면 조건을 잃어 기간을
-   * 모를 때 `· 제주 · 항목 8개` 처럼 빈 구분자가 남는다 (375 실렌더에서 잡았다).
-   */
-  previewArea: '제주',
-  /** `{count}` 치환 */
-  previewItemCount: '항목 {count}개',
-  /** `{budget}` 치환 */
-  previewBudget: '예산 {budget} 내',
+  jobErrorDescription: '만들기는 계속되고 있어요. 끝났는지 지금 확인해 볼 수 있어요.',
   previewNotSaved: '아직 저장되지 않았어요',
   /**
    * 이미 담은 작업 (#1041). `previewNotSaved` 자리에 선다 — 서버가 `committedPlanId` 를 싣고
@@ -377,7 +360,7 @@ export const aiPlanMessages = {
    * 초안 개요의 확인 안내 (#1270). **담기 여부와 무관하게 늘 선다** — 초안의 장소는 관광
    * 원천 데이터에서 왔고, 운영 시간 · 동반 조건은 바뀌어도 원천에 늦게 반영된다.
    */
-  previewVerifyNotice: '방문 전 운영 시간과 반려견 동반 조건을 한 번 더 확인해 주세요.',
+  previewVerifyNotice: '방문 전 운영 시간과 동반 조건을 한 번 더 확인해 주세요.',
 
   reasonsTitle: '이렇게 짰어요',
 
@@ -387,6 +370,24 @@ export const aiPlanMessages = {
   itemPlaceDelisted: '더 이상 조회되지 않는 장소예요',
   /** `title` 이 비어 온 항목. **행을 지우지 않는다** — 담기에서 걸러질 뿐이다 */
   itemTitleUnknown: '이름이 없는 항목',
+  /**
+   * 행의 시각 앞에 붙는 스크린리더 낱말 (#1432 · 명세 S11-1). 보이는 글자는 `10:00` 뿐이다 —
+   * 그것이 **담으면 들어갈 추천값**이라는 사실은 담기 안내(`commitHint`)가 한 번 말한다.
+   */
+  itemTimeSrLabel: '추천 시작 시각',
+
+  // ── 장소 요약 시트 (#1432 · 명세 S11-2) ─────────────────────────────────
+  /** 시트 안 시각 줄의 라벨 — 행과 달리 글자로 보인다. 시트는 행보다 맥락이 적다 */
+  placeSheetTimeLabel: '담으면 추천 시각',
+  /** 항목별 AI 설명(`note`)의 라벨 — 담으면 항목 메모로 들어간다(S5 매핑) */
+  placeSheetNoteLabel: 'AI 설명',
+  /**
+   * **새 탭으로 연다** — 같은 탭으로 가면 고친 제목 · 뺀 항목이 사라진다(화면 상태). 낱말로
+   * 미리 말한다: 탭이 몰래 늘어나면 돌아오는 길을 잃는다.
+   */
+  placeSheetOpenDetail: '새 탭에서 장소 자세히 보기',
+  /** 빼기로 표시한 항목 — 시각 줄 대신 선다. 담기가 싣지 않는 항목이라 시각이 없다 */
+  placeSheetExcluded: '담기에서 뺀 항목이에요',
 
   /**
    * **AI 가 채우지 못한 날을 감추지 않는다** (명세 S6). `{total}` · `{made}` 치환.
@@ -404,8 +405,8 @@ export const aiPlanMessages = {
    * (명세 S2) — 일정 화면 일자 카드의 `⋯` → `다시 만들기` 가 그 자리다. 담기는 이 날을
    * 지우지 않는다: 일정의 일자는 기간에서 나오므로 항목이 없어도 그날 카드가 선다.
    */
-  emptyDayTitle: '이 날은 AI가 채우지 못했어요',
-  emptyDayDescription: '담은 뒤 일정 화면에서 이 날을 다시 만들어 채울 수 있어요.',
+  emptyDayTitle: '이 날은 AI가 채우지 못했어요.',
+  emptyDayDescription: '담은 뒤 일정 화면에서 다시 만들 수 있어요.',
 
   emptyDraftTitle: '만들어진 일정이 없어요',
   emptyDraftDescription: '조건을 조금 바꿔 다시 만들어 보세요.',
@@ -417,12 +418,13 @@ export const aiPlanMessages = {
   commitAgain: '전체 다시 만들기',
   commitDiscard: '버리기',
   /**
-   * **추천 시각을 여기서 한 번 말한다** (#1383 · 일정상세-세부명세 D24-2). 담기가 항목에
-   * 순서 슬롯 시각(10:00 · 12:30 …)을 채우는데, 저장 뒤에는 그것이 추천값이라는 표시가
-   * 남지 않는다 — 백엔드에 출처 필드가 없다.
+   * **추천 시각을 여기서 한 번 말한다** (#1383 · 일정상세-세부명세 D24-2). 저장 뒤에는 그것이
+   * 추천값이라는 표시가 남지 않는다 — 백엔드에 출처 필드가 없다.
+   *
+   * **시각이 이제 행마다 보인다** (#1432 · 명세 S11-1). 예전 문구("항목마다 추천 시각이 들어가요")는
+   * 보이지 않는 값을 약속했다 — 지금은 화면의 그 시각이 그대로 들어간다고 말한다.
    */
-  commitHint:
-    '담으면 초안으로 저장되고 항목마다 추천 시각이 들어가요. 저장한 뒤에 순서 · 항목 · 시각을 고칠 수 있어요.',
+  commitHint: '항목에 보이는 시각은 추천이에요. 담은 뒤 바꿀 수 있어요.',
 
   /**
    * 이미 담은 작업 — 담기 버튼 대신 선다 (#1041 · 백엔드 #970).
@@ -465,7 +467,7 @@ export const aiPlanMessages = {
   conditionLostAction: '조건 다시 입력하기',
 
   /** 담기 실패 `PLAN_004` — 항목을 지목하고 빼고 담게 한다 (명세 S5 함정 3) */
-  commitDelistedTitle: '일부 장소를 더 이상 담을 수 없어요.',
+  commitDelistedTitle: '일부 장소를 더 이상 담을 수 없어요',
   commitDelistedDescription:
     '아래 표시한 곳은 더 이상 조회되지 않아요. 그 항목을 빼면 나머지는 담을 수 있어요.',
   /** 어느 항목이 문제인지 짚을 수 없을 때 — 없는 근거로 "빼면 된다" 고 말하지 않는다 */

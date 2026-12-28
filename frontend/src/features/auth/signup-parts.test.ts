@@ -13,7 +13,7 @@ import {
 } from '@/features/auth/signup-parts'
 import { messages } from '@/lib/messages'
 
-describe('SignupStepHeading — 진행 바 + 단계 질문 (#1284)', () => {
+describe('SignupStepHeading — 단계 문구 + 단계 질문 (#1284)', () => {
   const render = (step: 1 | 2 | 3, description?: string) =>
     renderToStaticMarkup(
       createElement(SignupStepHeading, { step, heading: '이메일을 알려주세요', description }),
@@ -26,21 +26,15 @@ describe('SignupStepHeading — 진행 바 + 단계 질문 (#1284)', () => {
     expect(markup).not.toContain(messages.auth.signupTitle)
   })
 
-  it('진행 바가 제목보다 먼저 서고, 장식이라 aria-hidden 이다', () => {
-    const markup = render(1)
-
-    expect(markup.indexOf('aria-hidden="true"')).toBeLessThan(markup.indexOf('<h1'))
-  })
-
-  /* 색·바만으로 표현하지 않는다 (D6) — 글자는 sr-only 로 제목 바로 뒤에 읽힌다 */
-  it('단계를 sr-only 글자로 말한다', () => {
+  /* 4차 — 진행 바를 걷고 단계를 보이는 글자로 말한다. 색에 기대지 않는다 */
+  it('단계를 보이는 글자로 제목 앞에서 말한다', () => {
     for (const step of [1, 2, 3] as const) {
       const markup = render(step)
 
       expect(markup).toContain(
-        `<p id="${SIGNUP_STEP_STATUS_ID}" class="sr-only">${messages.auth.stepOf(step, SIGNUP_STEP_COUNT)}</p>`,
+        `<p id="${SIGNUP_STEP_STATUS_ID}" class="text-body-2 text-fg-muted">${messages.auth.stepOf(step, SIGNUP_STEP_COUNT)}</p>`,
       )
-      expect(markup.indexOf('</h1>')).toBeLessThan(markup.indexOf('sr-only'))
+      expect(markup.indexOf(SIGNUP_STEP_STATUS_ID)).toBeLessThan(markup.indexOf('<h1'))
     }
   })
 
@@ -57,15 +51,9 @@ describe('SignupStepHeading — 진행 바 + 단계 질문 (#1284)', () => {
     )
   })
 
-  it('바의 채움이 단계를 따른다', () => {
-    expect(render(1)).toContain('w-1/3')
-    expect(render(2)).toContain('w-2/3')
-    expect(render(3)).toContain('w-full')
-  })
-
   it('설명은 넘길 때만 그린다', () => {
     expect(render(1, '코드를 보내드려요.')).toContain('코드를 보내드려요.')
-    expect(render(2)).not.toContain('text-body-2')
+    expect(render(2)).toMatch(/<\/h1><\/div>$/)
   })
 
   it('전체 단계 수는 3이다', () => {

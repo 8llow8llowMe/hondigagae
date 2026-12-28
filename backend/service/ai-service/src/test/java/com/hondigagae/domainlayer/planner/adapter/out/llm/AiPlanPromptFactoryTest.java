@@ -9,6 +9,7 @@ import com.hondigagae.domainlayer.planner.application.model.PetCondition;
 import com.hondigagae.domainlayer.planner.application.model.PetLifeStage;
 import com.hondigagae.domainlayer.planner.application.model.PlaceCandidate;
 import com.hondigagae.domainlayer.planner.application.model.PlanOutline;
+import com.hondigagae.shared.travel.place.AllowedPetSize;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
@@ -294,7 +295,7 @@ class AiPlanPromptFactoryTest {
     void candidateLinesUseNumbersInsteadOfIds() {
         String prompt = factory.userPrompt(query(List.of()));
 
-        assertThat(prompt).contains("\n- 1. 장소 | 관광지 | 실내 | 입장크기: 소형견 | 체중제한: 10kg | 분류: 여행지 | 권역: 북부\n");
+        assertThat(prompt).contains("\n- 1. 장소 | 관광지 | 실내 | 입장크기: 소형견만 가능 | 체중제한: 10kg | 분류: 여행지 | 권역: 북부\n");
         assertThat(prompt).doesNotContain("placeId");
         assertThat(prompt).endsWith("2일 일정을 만들어 주세요.");
     }
@@ -483,6 +484,54 @@ class AiPlanPromptFactoryTest {
             .contains("4일차 남동부");
     }
 
+    @Test
+    @DisplayName("요청 문구에 지역이 있으면 요청 지역 줄을 싣고 권역 순서 제안은 싣지 않는다 — 고정 순서가 요청을 덮었다 (#1423)")
+    void requestedRegionReplacesZoneOrder() {
+        String prompt = factory.userPrompt(islandQuery("2026-10-13", "2026-10-15")
+            .requestNote("성산 쪽 위주로 다니고 싶어요").build());
+
+        assertThat(prompt).contains("- 사용자 요청: 성산 쪽 위주로 다니고 싶어요\n"
+            + "- 요청 지역: 성산 — 장소와 숙소를 북동부 권역 위주로 고르고, 모자라면 맞닿은 권역에서 고를 것\n");
+        assertThat(prompt).doesNotContain("권역 순서 제안");
+        // 권역 이름은 후보 줄의 "권역:" 과 같은 표기다
+        assertThat(prompt).contains("| 권역: 북동부 · 구좌읍");
+    }
+
+    @Test
+    @DisplayName("요청 지역이 여러 권역이면 선언 순서로 가운뎃점을 잇고, 실내 · 카페 줄 뒤에 온다 (#1423)")
+    void requestedRegionListsZonesAfterIndoorLine() {
+        String prompt = factory.userPrompt(islandQuery("2026-10-13", "2026-10-15")
+            .requestNote("서쪽 해안에서 실내 카페 가고 싶어요").build());
+
+        assertThat(prompt).contains("- 요청 지역: 서쪽 — 장소와 숙소를 북서부 · 남서부 권역 위주로 고르고, 모자라면 맞닿은 권역에서 고를 것\n");
+        assertThat(prompt.indexOf("- 위 요청의 실내·카페는")).isLessThan(prompt.indexOf("- 요청 지역:"));
+        assertThat(prompt).doesNotContain("권역 순서 제안");
+    }
+
+    @Test
+    @DisplayName("맞닿은 권역까지가 섬 전체인 요청은 요청 지역 줄을 싣되 권역 순서 제안도 그대로 둔다 — 풀도 좁히지 않는다 (#1423)")
+    void keepsZoneOrderWhenTheRegionDoesNotNarrow() {
+        String prompt = factory.userPrompt(islandQuery("2026-10-13", "2026-10-15")
+            .requestNote("애월이랑 남원에서 쉬고 싶어요").build());
+
+        assertThat(prompt).contains("- 요청 지역: 애월, 남원 — 장소와 숙소를 북서부 · 남동부 권역 위주로 고르고, 모자라면 맞닿은 권역에서 고를 것\n");
+        assertThat(prompt).contains("- 권역 순서 제안: 1일차 북서부 → 2일차 남서부 → 3일차 남부.");
+    }
+
+    @Test
+    @DisplayName("지역이 없는 요청과 하루 재생성에는 요청 지역 줄이 없다 — 지역 없는 요청은 권역 순서 제안 그대로다 (#1423)")
+    void noRequestedRegionLineWithoutRegionOrOnRegeneration() {
+        String plain = factory.userPrompt(islandQuery("2026-10-13", "2026-10-15")
+            .requestNote("바다 보며 산책하고 싶어요").build());
+        PlanOutline outline = PlanOutline.builder().planId(7L)
+            .days(List.of(PlanOutline.PlanOutlineDay.builder().day(1).items(List.of()).build())).build();
+        String regenerated = factory.userPrompt(islandQuery("2026-10-13", "2026-10-15")
+            .requestNote("성산 쪽 위주로 다니고 싶어요").regenerateDay(2).planOutline(outline).build());
+
+        assertThat(plain).doesNotContain("요청 지역").contains("- 권역 순서 제안: 1일차 북서부 → 2일차 남서부 → 3일차 남부.");
+        assertThat(regenerated).doesNotContain("요청 지역").doesNotContain("권역 순서 제안");
+    }
+
     /** 6권역에 하나씩 후보가 있는 질의 — 섬 전체를 덮는다. */
     private static AiPlanGenerationQuery.AiPlanGenerationQueryBuilder islandQuery(String start, String end) {
         return AiPlanGenerationQuery.builder()
@@ -530,7 +579,8 @@ class AiPlanPromptFactoryTest {
     void candidateEntranceLimitsAppear() {
         String prompt = factory.userPrompt(query(List.of()));
 
-        assertThat(prompt).contains("입장크기: 소형견");
+        // 입장 크기는 enum 으로 들고 표시명을 싣는다 — 검색 · 내부 조회 어느 경로로 왔든 같은 문구다 (#1420)
+        assertThat(prompt).contains("입장크기: 소형견만 가능");
         assertThat(prompt).contains("체중제한: 10kg");
     }
 
@@ -569,6 +619,57 @@ class AiPlanPromptFactoryTest {
     }
 
     @Test
+    @DisplayName("준비물 프롬프트의 여행 정보에 계절 · 제주 입도 · 배로 들어가는 섬이 실린다 — 식당 이름의 섬은 아니다 (#1435)")
+    void packingPromptCarriesTripContext() {
+        PackingChecklistQuery query = PackingChecklistQuery.builder()
+            .startDate("2026-11-06")
+            .endDate("2026-11-08")
+            .planOutline(PlanOutline.builder()
+                .planId(7L).areaCode("39")
+                .days(List.of(
+                    PlanOutline.PlanOutlineDay.builder().day(1).items(List.of(
+                        PlanOutline.PlanOutlineItem.builder().title("비양도").itemType("PLACE").placeId(11L).build())).build(),
+                    PlanOutline.PlanOutlineDay.builder().day(3).items(List.of(
+                        PlanOutline.PlanOutlineItem.builder().title("마라도횟집").itemType("MEAL").placeId(12L).build(),
+                        PlanOutline.PlanOutlineItem.builder().title("우도봉").itemType("PLACE").placeId(13L).build())).build()))
+                .build())
+            .build();
+
+        String prompt = factory.packingUserPrompt(query);
+
+        assertThat(prompt).startsWith("""
+            여행 정보
+            - 기간: 2026-11-06 ~ 2026-11-08
+            - 계절: 11월(가을)
+            - 입도: 제주는 비행기나 배로 들어갑니다. 이동 수단은 정해지지 않았습니다.
+            - 배로 들어가는 섬: 1일차 비양도, 3일차 우도
+            """);
+    }
+
+    @Test
+    @DisplayName("달을 걸치면 계절을 처음~끝으로 적고(연말연초 포함), 제주 · 섬이 아니면 그 줄이 없고, 날짜를 모르면 계절 줄이 없다 (#1435)")
+    void packingPromptTripContextEdges() {
+        String spanning = factory.packingUserPrompt(PackingChecklistQuery.builder().startDate("2027-02-27").endDate("2027-03-02").build());
+        String newYear = factory.packingUserPrompt(PackingChecklistQuery.builder().startDate("2026-12-30").endDate("2027-01-02").build());
+        String unknown = factory.packingUserPrompt(PackingChecklistQuery.builder().endDate("2027-03-02").build());
+
+        assertThat(spanning).contains("- 계절: 2월(겨울)~3월(봄)\n").doesNotContain("입도").doesNotContain("배로 들어가는 섬");
+        assertThat(newYear).contains("- 계절: 12월(겨울)~1월(겨울)\n");
+        assertThat(unknown).doesNotContain("계절:");
+    }
+
+    @Test
+    @DisplayName("준비물 시스템 프롬프트 — 계절 · 입도도 사실이고, 제주 · 섬 여행의 이동장은 서버 몫이고, 계절은 여행과 맞아야 한다 (#1435)")
+    void packingSystemPromptCoversTripContext() {
+        assertThat(factory.packingSystemPrompt())
+            .contains("반려견 특성, 여행 계절, 섬 도항·제주 입도 중 하나입니다")
+            .contains("제주 여행이거나 배로 들어가는 섬이 있으면 이동장은 서버가 넣습니다. 적지 않습니다.")
+            .contains("예보가 없으면 계절을 근거로 들 수 있지만 여행 계절과")
+            // 규칙 12 의 예시가 이동장을 들면 서버 몫인 물건을 모델에게 다시 떠올리게 한다
+            .doesNotContain("젖는다고 이동장을");
+    }
+
+    @Test
     @DisplayName("실내·카페 요청은 후보의 사실로만 맞추라고 적는다 (#1170)")
     void requestNotePinsIndoorCafeToCandidateFacts() {
         String noted = factory.userPrompt(AiPlanGenerationQuery.builder()
@@ -583,6 +684,9 @@ class AiPlanPromptFactoryTest {
             .build());
 
         assertThat(noted).contains("사용자 요청: 오후엔 실내 카페에서 쉬고 싶어요");
+        // 하루에만 넣고 나머지 날을 야외로 채우지 않게 "날마다" 를 함께 적는다 (#1423)
+        assertThat(noted).contains("- 위 요청의 실내·카페는 후보의 실내 여부와 분류로만 맞추고, 날마다 맞는 후보를 하나 이상 넣을 것. "
+            + "숙소는 대신하지 말 것. 맞는 후보가 없으면 넣었다고 적지 말 것\n");
         assertThat(noted).contains("숙소는 대신하지 말 것");
         assertThat(plain).contains("사용자 요청: 바다 보며 산책하고 싶어요");
         assertThat(plain).doesNotContain("숙소는 대신하지 말 것");
@@ -609,7 +713,7 @@ class AiPlanPromptFactoryTest {
                 .contentTypeName("관광지")
                 .addr("제주")
                 .petAllowanceName("동반 가능")
-                .allowedPetSizeName("소형견")
+                .allowedPetSize(AllowedPetSize.SMALL_ONLY)
                 .maxPetWeightKg(10)
                 .indoor(true)
                 .sourceCategory("여행지")

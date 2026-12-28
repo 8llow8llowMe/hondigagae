@@ -1,9 +1,12 @@
-import { CheckIcon, ChevronDownIcon } from '@/components/icons'
 import { MetricBadge } from '@/components/metric'
+import { PlacePageNote } from '@/features/place/place-page-frame'
+import { Disclosure } from '@/features/place/place-section-parts'
 import { messages } from '@/lib/messages'
+import { isOutdoorOnlyForPet } from '@/lib/place/indoor'
 import { petSizeVerdict } from '@/lib/place/pet-size'
 import { toPlainText } from '@/lib/place/text'
 import { withParenthesizedParticle, withTopicParticle } from '@/lib/text/korean'
+import { fillTemplate } from '@/lib/text/template'
 import type { EnumMetadata } from '@/types/api'
 import type { PlacePetInfo } from '@/types/place'
 
@@ -25,6 +28,7 @@ export function PlacePetInfoSection({
   petInfo,
   allowance,
   sourceText,
+  restriction = null,
   petName,
   petSizeCode,
   petSizeName,
@@ -38,6 +42,8 @@ export function PlacePetInfoSection({
   allowance: EnumMetadata | null
   /** intro.chkPet — DTO 주석이 "판단은 petInfo 우선" 이라 참고 값으로만 둔다 */
   sourceText: string | null
+  /** 제한사항 원문. **'야외만' 인 곳에서만 보여 준다** — 위치 줄의 `반려견은 야외만` 의 근거다 (#1513) */
+  restriction?: string | null
   /** 선택된 반려견. null 이면 대입할 기준이 없어 그 줄을 렌더하지 않는다 */
   petName: string | null
   /** 판정용 code (`SMALL`/`MEDIUM`/`LARGE`) */
@@ -45,110 +51,59 @@ export function PlacePetInfoSection({
   /** 문장에 넣을 서버 `name`. FE 가 크기 한국어를 만들지 않는다 */
   petSizeName: string | null
 }) {
-  if (petInfo === null) return <EmptyPetInfo allowance={allowance} />
+  const outdoorOnly = isOutdoorOnlyForPet(restriction) ? restriction : null
+  if (petInfo === null) return <EmptyPetInfo allowance={allowance} restriction={outdoorOnly} />
 
-  const lines = petInfoLines(petInfo, sourceText)
+  const lines = petInfoLines(petInfo, sourceText, outdoorOnly)
   const verdict = sizeVerdictLine(petInfo, petName, petSizeCode, petSizeName)
 
   return (
-    <div className="flex flex-col gap-4">
-      {/*
-        ── 우리 아이 기준 결론 — **맨 위다** (#1066)
-
-        예전에는 체크 목록의 **마지막 줄**(흐린 글자)이었다. 원문 조건이 7줄 넘게 서는
-        장소에서는 "그래서 우리 아이는 되나" 의 답이 목록을 다 읽은 뒤에야 나왔다 — 방문자가
-        이 절에서 가장 먼저 묻는 것이 그 답이다. 아래 조건 줄은 결론의 근거로 읽힌다.
-
-        **목록 항목이 아니라 문장이다.** 체크 아이콘은 "이런 조건이 있다" 는 표시라, `들어가기
-        어려울 수 있어요` · `판단할 수 없어요` 에 초록 체크를 붙이면 결론과 아이콘이 반대 말을
-        한다. 2열 격자에 넣으면 결론이 첫 조건과 나란히 한 칸을 나눠 쓴다.
-      */}
+    <div className="flex flex-col">
       {verdict !== null && (
-        <p className="text-body-2 text-fg font-semibold break-keep">{verdict}</p>
+        <p className="text-body-1 text-fg pb-1 font-semibold break-keep">{verdict}</p>
       )}
-
       {lines.length > 0 && <PetInfoLines lines={lines} />}
-
-      <p className="bg-band text-caption text-fg-muted rounded-md p-3 break-keep">
-        {messages.place.detailPetInfoDisclaimer}
-      </p>
+      <div className="pt-4">
+        <PlacePageNote>{messages.place.detailPetInfoDisclaimer}</PlacePageNote>
+      </div>
     </div>
   )
 }
 
-/** 처음부터 펼쳐 두는 줄 수 (#1371) */
-export const PET_INFO_VISIBLE_LINES = 5
+/** 먼저 보이는 줄 수. 구역 · 크기 · 목줄이 갈지 말지를 가르는 셋이고 나머지는 접는다 */
+export const PET_INFO_VISIBLE_LINES = 3
 
-/*
-  2열은 폭이 있을 때만이다. 1024~1279 는 좌측 400 레일을 뺀 우측이 좁아 한 열로 되돌린다 — 두 열로
-  두면 문장이 어절마다 끊긴다. 768~1023 은 한 컬럼이라 전폭이다. 접힌 목록도 같은 틀이다.
-*/
-const PET_INFO_LIST_CLASS =
-  'grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-x-8 lg:grid-cols-1 xl:grid-cols-2'
-
-/**
- * 동반 정보 목록 — **앞 5줄만 펼치고 나머지는 접는다** (#1371).
- *
- * 원천 항목을 전부 펼치면 375 에서 약 700px(mock 14줄)이라, 그 아래 `오늘 ○○에게` 판정 · 혼잡도가
- * 한참 밀렸다. 순서는 `petInfoLines` 그대로다 — 구역 · 크기 · 목줄 · 유형 · 동물이 먼저라 들어갈 수
- * 있는지는 펼친 줄이 답하고, 준비물 · 부대시설 같은 세부가 접힌다.
- *
- * **네이티브 `<details>` 다.** 이 섹션은 서버 컴포넌트이고, 열고 닫기 · 키보드 · 펼침 상태 낭독을
- * 브라우저가 맡는다. **남는 줄이 하나뿐이면 접지 않는다** — `1개 더 보기` 는 펼치는 수고가 더 크다.
- */
+/** 하나만 남기고 접지 않는다. 누르는 수고가 한 줄보다 크다 */
 function PetInfoLines({ lines }: { lines: { label: string; value: string }[] }) {
   const collapses = lines.length > PET_INFO_VISIBLE_LINES + 1
   const shown = collapses ? lines.slice(0, PET_INFO_VISIBLE_LINES) : lines
   const rest = collapses ? lines.slice(PET_INFO_VISIBLE_LINES) : []
 
   return (
-    <div className="flex flex-col gap-3">
-      <ul className={PET_INFO_LIST_CLASS}>
-        {shown.map((line) => (
-          <PetInfoLine key={line.label} label={line.label} value={line.value} />
-        ))}
-      </ul>
+    <>
+      <PetInfoList lines={shown} />
       {rest.length > 0 && (
-        <details className="group flex flex-col gap-3">
-          <summary className="text-body-2 text-link focus-visible:ring-brand-500 inline-flex min-h-11 cursor-pointer list-none items-center gap-1 self-start font-semibold focus-visible:ring-2 focus-visible:outline-none [&::-webkit-details-marker]:hidden">
-            <span className="group-open:hidden">
-              {messages.place.detailPetInfoMore.replace('{count}', String(rest.length))}
-            </span>
-            <span className="hidden group-open:inline">{messages.place.detailPetInfoLess}</span>
-            <ChevronDownIcon
-              size={20}
-              aria-hidden
-              className="shrink-0 transition-transform group-open:rotate-180"
-            />
-          </summary>
-          <ul className={PET_INFO_LIST_CLASS}>
-            {rest.map((line) => (
-              <PetInfoLine key={line.label} label={line.label} value={line.value} />
-            ))}
-          </ul>
-        </details>
+        <Disclosure
+          label={messages.place.detailPetInfoMore.replace('{count}', String(rest.length))}
+          openLabel={messages.place.detailPetInfoLess}
+        >
+          <PetInfoList lines={rest} />
+        </Disclosure>
       )}
-    </div>
+    </>
   )
 }
 
-function PetInfoLine({ label, value }: { label: string; value: string }) {
+function PetInfoList({ lines }: { lines: { label: string; value: string }[] }) {
   return (
-    <li className="flex items-start gap-2">
-      {/*
-        장식 아이콘이다 — 뜻은 옆 문장이 말한다 (DESIGN.md §9).
-
-        **첫 글자 줄에 맞추는 보정을 두지 않는다** (#334). 20px 아이콘을 22px 줄(`body-2`)에
-        맞추는 이상값은 1px 인데 그 값은 스페이싱 스케일에 없다 (§4) — 스케일 안 값 중
-        0 이 1px, 4 가 3px 어긋나 가까운 쪽을 고른다.
-      */}
-      <CheckIcon size={20} aria-hidden className="text-metric-high-500 shrink-0" />
-      <span className="text-body-2 text-fg flex-1 break-keep">
-        <span className="text-fg-muted">{label} </span>
-        {/* 개행이 있는 원문(etcAcmpyInfo)이 한 줄로 뭉치지 않게 한다 */}
-        <span className="whitespace-pre-line">{value}</span>
-      </span>
-    </li>
+    <ul className="divide-border divide-y">
+      {lines.map((line) => (
+        <li key={line.label} className="py-4">
+          <p className="text-title-2 text-fg font-bold break-keep">{line.label}</p>
+          <p className="text-body-2 text-fg-muted break-keep whitespace-pre-line">{line.value}</p>
+        </li>
+      ))}
+    </ul>
   )
 }
 
@@ -164,9 +119,30 @@ function PetInfoLine({ label, value }: { label: string; value: string }) {
  * 한다.** 명세는 모름을 확신처럼 말하지 말라고 했는데, 확신을 모름처럼 말하는 것도
  * 같은 크기의 거짓이다. 그래서 그 갈래에서는 **서버 문장을 그대로** 쓰고 없는 것이
  * 세부 조건임을 밝힌다 (FE 가 code 별 한국어를 만들지 않는다).
+ *
+ * 제한사항 원문이 있으면 "세부 조건은 등록되지 않았어요" 가 거짓이 된다. 그때는 원문과 현장 확인
+ * 문구를 둔다 (#1513).
  */
-function EmptyPetInfo({ allowance }: { allowance: EnumMetadata | null }) {
+function EmptyPetInfo({
+  allowance,
+  restriction,
+}: {
+  allowance: EnumMetadata | null
+  restriction: string | null
+}) {
   const registered = allowance !== null && allowance.code !== 'UNKNOWN'
+  const stated = toPlainText(restriction)
+
+  if (stated !== null) {
+    return (
+      <div className="flex flex-col">
+        <PetInfoList lines={[{ label: messages.place.detailPetRestriction, value: stated }]} />
+        <div className="pt-4">
+          <PlacePageNote>{messages.place.detailPetInfoDisclaimer}</PlacePageNote>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="flex flex-col items-start gap-2">
@@ -176,10 +152,10 @@ function EmptyPetInfo({ allowance }: { allowance: EnumMetadata | null }) {
       )}
 
       {registered && allowance.description !== null && allowance.description !== undefined && (
-        <p className="text-body-2 text-fg break-keep">{allowance.description}</p>
+        <p className="text-body-1 text-fg font-normal break-keep">{allowance.description}</p>
       )}
 
-      <p className="text-body-2 text-fg-muted break-keep">
+      <p className="text-body-1 text-fg-muted font-normal break-keep">
         {registered
           ? messages.place.detailPetInfoDetailsMissingText
           : messages.place.detailPetInfoEmptyText}
@@ -197,6 +173,7 @@ function EmptyPetInfo({ allowance }: { allowance: EnumMetadata | null }) {
 export function petInfoLines(
   petInfo: PlacePetInfo,
   sourceText: string | null,
+  restriction: string | null = null,
 ): { label: string; value: string }[] {
   const candidates: { label: string; value: string | null }[] = [
     /*
@@ -223,6 +200,7 @@ export function petInfoLines(
       label: messages.place.detailPetLeash,
       value: petInfo.leashRequired ? messages.place.detailPetLeashRequired : null,
     },
+    { label: messages.place.detailPetRestriction, value: restriction },
     { label: messages.place.detailPetType, value: petInfo.acmpyTypeCd },
     { label: messages.place.detailPetAnimal, value: petInfo.acmpyPsblCpam },
     { label: messages.place.detailPetNeed, value: petInfo.acmpyNeedMtr },
@@ -260,7 +238,7 @@ export function sizeVerdictLine(
 
   // 크기 이름은 **서버 metadata 의 name** 이다. FE 가 code 를 한국어로 번역하지 않는다
   if (verdict === 'unknown' || petSizeName === null) {
-    return messages.place.detailPetSizeUnknown.replace('{name}', petName)
+    return fillTemplate(messages.place.detailPetSizeUnknown, { name: petName })
   }
 
   const template =
@@ -270,8 +248,7 @@ export function sizeVerdictLine(
 
   // 조사는 **괄호 안 크기 이름**의 받침을 본다 (`withParenthesizedParticle` 주석).
   // 판정 대상을 화제로 올리는 문장이라 주격(이/가)이 아니라 주제격(은/는)이다
-  return template.replace(
-    '{nameWithSize}',
-    withParenthesizedParticle(petName, petSizeName, withTopicParticle),
-  )
+  return fillTemplate(template, {
+    nameWithSize: withParenthesizedParticle(petName, petSizeName, withTopicParticle),
+  })
 }

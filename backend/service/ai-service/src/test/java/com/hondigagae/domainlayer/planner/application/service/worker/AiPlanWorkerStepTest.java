@@ -11,6 +11,7 @@ import com.hondigagae.domainlayer.planner.application.model.AiPlanJobSubscriptio
 import com.hondigagae.domainlayer.planner.application.model.DayWeatherOutlook;
 import com.hondigagae.domainlayer.planner.application.model.JejuZone;
 import com.hondigagae.domainlayer.planner.application.model.PackingChecklistQuery;
+import com.hondigagae.domainlayer.planner.application.model.PetAdmission;
 import com.hondigagae.domainlayer.planner.application.model.PetCondition;
 import com.hondigagae.domainlayer.planner.application.model.PlaceCandidate;
 import com.hondigagae.domainlayer.planner.application.model.PlanOutline;
@@ -32,6 +33,10 @@ import com.hondigagae.domainlayer.planner.domain.model.AiPlanJobStatus;
 import com.hondigagae.domainlayer.planner.domain.model.AiPlanJobStep;
 import com.hondigagae.domainlayer.planner.domain.model.PackingList;
 import com.hondigagae.global.properties.AiLlmProperties;
+import com.hondigagae.shared.travel.pet.PetSizeType;
+import com.hondigagae.shared.travel.place.AllowedPetSize;
+import com.hondigagae.shared.travel.plan.PlanItemType;
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -232,6 +237,32 @@ class AiPlanWorkerStepTest {
                 assertThat(reason.code()).isEqualTo("REQUEST_UNMET");
                 assertThat(reason.description()).isEqualTo("요청하신 실내 카페가 이번 후보에 없어요.");
             });
+    }
+
+    @Test
+    @DisplayName("후보에 맞는 곳이 있으면 초안에서 빠진 날에 넣고 근거 맨 앞에서 넣었다고 말한다 (#1423)")
+    void fillsTheRequestedPlaceIntoTheDraft() {
+        AiPlanJob job = pendingJob(null);
+        job.requestParams().put("requestNote", MEASURED_NOTE);
+        FakeJobStore store = new FakeJobStore(job);
+        RecordingCandidates candidates = new RecordingCandidates();
+        candidates.requested = List.of(place(200L, "바다뷰 카페", "음식점", true, "카페"));
+        RecordingLlm llm = new RecordingLlm();
+        // 모델은 일반 후보(100) 하나만 골랐다 — 후보 풀에 실내 카페가 있어도 초안에는 없다
+        llm.draft = AiPlanDraft.builder()
+            .days(List.of(AiPlanDraft.AiPlanDraftDay.builder().day(1).items(List.of(AiPlanDraft.AiPlanDraftItem.builder()
+                .itemType(PlanItemType.PLACE).placeId(100L).title("후보").note("바다를 보며 걸어요.").build())).build()))
+            .reasons(List.of())
+            .build();
+
+        worker(store, new FakeJobEvents(), llm, candidates).runJob(JOB_ID);
+
+        AiPlanDraft saved = store.current().planDraft();
+        assertThat(saved.days().get(0).items()).extracting(AiPlanDraft.AiPlanDraftItem::placeId).containsExactly(100L, 200L);
+        assertThat(saved.reasons()).first().satisfies(reason -> {
+            assertThat(reason.code()).isEqualTo("REQUEST_APPLIED");
+            assertThat(reason.description()).isEqualTo("요청하신 실내 카페를 넣었어요.");
+        });
     }
 
     @Test
@@ -450,6 +481,194 @@ class AiPlanWorkerStepTest {
         }
     }
 
+    // 요청 지역 (#1423) ──────────────────────────────────────────────────
+
+    @Test
+    @DisplayName("제주 전체 요청에 지역을 적으면 맞닿은 권역 밖 후보를 빼고 요청 권역을 거리순 결과로 채운다 — 새 조회는 없다")
+    void focusesThePoolOnTheRequestedRegion() {
+        AiPlanJob job = pendingJob(null);
+        job.requestParams().put("requestNote", "성산 쪽 위주로 다니고 싶어요");
+        RecordingCandidates candidates = northEastFocusReady();
+        RecordingLlm llm = new RecordingLlm();
+
+        worker(new FakeJobStore(job), new FakeJobEvents(), llm, candidates).runJob(JOB_ID);
+
+        List<PlaceCandidate> pool = llm.lastQuery.safeCandidates();
+        assertThat(candidates.nearbyLookups).isEqualTo(18);
+        // 남서부(성산의 맞닿은 권역 밖)는 하나도 남지 않는다
+        assertThat(pool).noneSatisfy(candidate ->
+            assertThat(JejuZone.of(candidate.lat(), candidate.lng())).isEqualTo(JejuZone.SOUTH_WEST));
+        List<PlaceCandidate> northEast = pool.stream()
+            .filter(candidate -> JejuZone.of(candidate.lat(), candidate.lng()) == JejuZone.NORTH_EAST).toList();
+        assertThat(northEast).filteredOn(CandidateZonePolicy::isVisit).hasSize(CandidateZonePolicy.FOCUS_VISITS_PER_ZONE);
+        assertThat(northEast).filteredOn(Kind.RESTAURANT::matches).hasSize(CandidateZonePolicy.FOCUS_RESTAURANTS_PER_ZONE);
+        assertThat(northEast).filteredOn(Kind.LODGING::matches).hasSize(CandidateZonePolicy.FOCUS_LODGINGS_PER_ZONE);
+        // 북부 일반 후보 25곳은 맞닿은 권역이라 남는다 — 25 + 북동부 14
+        assertThat(pool).hasSize(39);
+    }
+
+    @Test
+    @DisplayName("필수 포함 장소는 요청 지역의 맞닿은 권역 밖이어도 남는다 — 지역으로 좁힌 뒤에 합친다 (#1423)")
+    void keepsPinnedPlaceOutsideTheRequestedRegion() {
+        AiPlanJob job = pendingJob(null);
+        job.requestParams().put("requestNote", "성산 쪽 위주로 다니고 싶어요");
+        job.requestParams().put("pinnedPlaceIds", "777");
+        RecordingCandidates candidates = northEastFocusReady();
+        candidates.byIds = List.of(located(777L, "관광지", 33.2500, 126.3600));
+        RecordingLlm llm = new RecordingLlm();
+
+        worker(new FakeJobStore(job), new FakeJobEvents(), llm, candidates).runJob(JOB_ID);
+
+        List<PlaceCandidate> pool = llm.lastQuery.safeCandidates();
+        assertThat(pool.get(0).placeId()).isEqualTo(777L);
+        assertThat(JejuZone.of(pool.get(0).lat(), pool.get(0).lng())).isEqualTo(JejuZone.SOUTH_WEST);
+        // 남서부 일반 후보는 빠지고 필수 포함 하나만 남서부다
+        assertThat(pool).filteredOn(candidate -> JejuZone.of(candidate.lat(), candidate.lng()) == JejuZone.SOUTH_WEST)
+            .extracting(PlaceCandidate::placeId).containsExactly(777L);
+        assertThat(pool).hasSize(40);
+    }
+
+    @Test
+    @DisplayName("요청 지역이 풀을 좁히면 실내 · 카페 요청 후보는 맞닿은 권역 안을 먼저 고르고 모자라면 밖에서 채운다 (#1423)")
+    void picksRequestedCafesWithinTheRequestedRegionFirst() {
+        AiPlanJob job = pendingJob(null);
+        job.requestParams().put("requestNote", "성산 쪽에서 카페 가고 싶어요");
+        RecordingCandidates candidates = new RecordingCandidates();
+        candidates.requested = List.of(
+            restaurant(801L, "당당", 33.4600, 126.3100),
+            restaurant(803L, "성산 카페", 33.4500, 126.9200));
+        RecordingLlm llm = new RecordingLlm();
+
+        worker(new FakeJobStore(job), new FakeJobEvents(), llm, candidates).runJob(JOB_ID);
+
+        // 성산 카페(북동부)가 앞이고, 8곳에 모자라 북서부 카페도 뒤에 든다. 방문 장소가 모자라 풀 자체는 좁히지 않았다
+        assertThat(llm.lastQuery.safeCandidates()).extracting(PlaceCandidate::placeId).containsExactly(803L, 801L, 100L);
+    }
+
+    @Test
+    @DisplayName("부정된 카페 요청(\"카페 말고 바다 위주로\")은 요청 조건 검색을 하지 않는다 (#1423)")
+    void skipsRequestedLookupWhenTheCafeIsNegated() {
+        AiPlanJob job = pendingJob(null);
+        job.requestParams().put("requestNote", "카페 말고 바다 위주로");
+        RecordingCandidates candidates = new RecordingCandidates();
+
+        worker(new FakeJobStore(job), new FakeJobEvents(), new RecordingLlm(), candidates).runJob(JOB_ID);
+
+        assertThat(candidates.requestedLookups).isZero();
+    }
+
+    @Test
+    @DisplayName("하루 재생성이면 요청 문구의 지역을 읽지 않는다 — 기존 일정이 앞뒤 동선을 정한다 (#1423)")
+    void ignoresRequestedRegionOnRegeneration() {
+        AiPlanJob job = pendingJob(null);
+        job.requestParams().put("requestNote", "성산 쪽에서 카페 가고 싶어요");
+        job.requestParams().put("regenerateDay", "2");
+        job.requestParams().put("planId", "7");
+        RecordingCandidates candidates = new RecordingCandidates();
+        candidates.requested = List.of(
+            restaurant(801L, "당당", 33.4600, 126.3100),
+            restaurant(803L, "성산 카페", 33.4500, 126.9200));
+        RecordingLlm llm = new RecordingLlm();
+
+        worker(new FakeJobStore(job), new FakeJobEvents(), llm, candidates).runJob(JOB_ID);
+
+        assertThat(llm.lastQuery.safeCandidates()).extracting(PlaceCandidate::placeId).containsExactly(801L, 803L, 100L);
+    }
+
+    // 동행견 입장 판정 (#1420) ────────────────────────────────────────────
+
+    /**
+     * 운영 사례 — 보리(웰시코기 · 중형견 · 체중 미상) + 몽실이(말티즈 · 소형견 3.2kg). 이 일정 3일차에 한림공원(소형견만 ·
+     * "7kg 이하")이 들어갔다. 가장 제약이 큰 아이 기준이라 중형견 · 10kg(체중 미상 보리의 중형견 하한)으로 판정한다.
+     */
+    private static final List<PetCondition> BORI_AND_MONGSIL = List.of(
+        PetCondition.builder().breed("웰시코기").sizeName("중형견").sizeType(PetSizeType.MEDIUM).build(),
+        PetCondition.builder().breed("말티즈").sizeName("소형견").sizeType(PetSizeType.SMALL).weightText("3.2")
+            .weightKg(new BigDecimal("3.2")).build());
+
+    @Test
+    @DisplayName("후보 검색마다 동행견 중 가장 큰 크기 · 가장 무거운 체중을 입장 기준으로 싣는다 — 권역 거리순 조회까지 (#1420)")
+    void passesPetAdmissionToEverySearch() {
+        AiPlanJob job = pendingJob(null);
+        job.requestParams().put("petIds", "1,2");
+        job.requestParams().put("requestNote", MEASURED_NOTE);
+        RecordingCandidates candidates = southEastReady();
+        StubPetConditions pets = new StubPetConditions();
+        pets.conditions = BORI_AND_MONGSIL;
+
+        worker(new FakeJobStore(job), new FakeJobEvents(), new RecordingLlm(), candidates, pets, new StubFavorites()).runJob(JOB_ID);
+
+        assertThat(candidates.admissions).containsOnlyKeys(
+            "findPetFriendlyCandidates", "findRequestedCandidates", "findNearbyCandidates", "findNearbyRestaurantCandidates",
+            "findNearbyLodgingCandidates", "findLodgingCandidates", "findRestaurantCandidates");
+        // 체중 미상 보리의 중형견 하한 10kg 이 몽실이 3.2kg 보다 무겁다
+        assertThat(candidates.admissions.values()).allSatisfy(seen -> assertThat(seen).allSatisfy(admission -> {
+            assertThat(admission.sizeType()).isEqualTo(PetSizeType.MEDIUM);
+            assertThat(admission.weightKg()).isEqualByComparingTo("10");
+        }));
+        assertThat(candidates.admissions.get("findNearbyCandidates")).hasSize(JejuZone.values().length);
+    }
+
+    @Test
+    @DisplayName("동행견이 들어갈 수 없는 즐겨찾기는 후보에서 빠지고, 필수 포함은 사용자가 고른 곳이라 남는다 — 한림공원 사례 (#1420)")
+    void dropsInadmissibleFavoritesButKeepsPinned() {
+        AiPlanJob job = pendingJob(null);
+        job.requestParams().put("petIds", "1,2");
+        job.requestParams().put("pinnedPlaceIds", "126455");
+        job.requestParams().put("preferFavorites", "true");
+        RecordingCandidates candidates = new RecordingCandidates();
+        candidates.general = List.of(
+            located(100L, "관광지", 33.5, 126.5),
+            // 이 대역은 검색 필터를 흉내 내지 않는다 — tour-service 를 빠져나온 것도 메모리에서 걸러진다
+            restricted(101L, "소형견 전용 정원", AllowedPetSize.SMALL_ONLY, null));
+        candidates.byIds = List.of(
+            restricted(126455L, "한림공원", AllowedPetSize.SMALL_ONLY, 7),
+            restricted(500L, "소형견 카페", AllowedPetSize.SMALL_ONLY, null),
+            restricted(501L, "중소형견 카페", AllowedPetSize.SMALL_MEDIUM, 15),
+            // 크기는 받지만 상한 7kg — 체중 미상 보리는 중형견 정의상 10kg 이상이라 들어갈 수 없다
+            restricted(502L, "7kg 이하 카페", AllowedPetSize.ALL, 7));
+        StubPetConditions pets = new StubPetConditions();
+        pets.conditions = BORI_AND_MONGSIL;
+        StubFavorites favorites = new StubFavorites();
+        favorites.favoriteIds = List.of(500L, 501L, 502L);
+        RecordingLlm llm = new RecordingLlm();
+
+        worker(new FakeJobStore(job), new FakeJobEvents(), llm, candidates, pets, favorites).runJob(JOB_ID);
+
+        assertThat(llm.lastQuery.safeCandidates()).extracting(PlaceCandidate::placeId).containsExactly(126455L, 100L, 501L);
+    }
+
+    private static PlaceCandidateQueryResult restricted(
+        long placeId, String title, AllowedPetSize allowedPetSize, Integer maxPetWeightKg
+    ) {
+        return PlaceCandidateQueryResult.builder()
+            .placeId(placeId).title(title).contentTypeName("관광지")
+            .allowedPetSize(allowedPetSize).maxPetWeightKg(maxPetWeightKg).lat(33.5).lng(126.5)
+            .build();
+    }
+
+    /** 일반 후보는 북부 25곳(id 1~25) · 남서부 25곳(id 26~50), 거리순 조회는 북동부에서만 방문 10 · 숙박 4 · 음식점 4곳을 돌려준다. */
+    private static RecordingCandidates northEastFocusReady() {
+        RecordingCandidates candidates = new RecordingCandidates();
+        List<PlaceCandidateQueryResult> general = new ArrayList<>();
+        for (long id = 1; id <= 50; id++) {
+            general.add(id <= 25 ? located(id, "관광지", 33.5, 126.5) : located(id, "관광지", 33.25, 126.36));
+        }
+        candidates.general = general;
+        List<PlaceCandidateQueryResult> visits = new ArrayList<>();
+        for (int index = 0; index < 10; index++) {
+            visits.add(located(901L + index, "관광지", 33.4600 + index * 0.001, 126.8800));
+        }
+        candidates.nearbyVisits.put(JejuZone.NORTH_EAST, visits);
+        candidates.nearbyLodgings.put(JejuZone.NORTH_EAST, List.of(
+            located(951L, "숙박", 33.4700, 126.8700), located(952L, "숙박", 33.4710, 126.8700),
+            located(953L, "숙박", 33.4720, 126.8700), located(954L, "숙박", 33.4730, 126.8700)));
+        candidates.nearbyRestaurants.put(JejuZone.NORTH_EAST, List.of(
+            located(961L, "음식점", 33.4800, 126.8600), located(962L, "음식점", 33.4810, 126.8600),
+            located(963L, "음식점", 33.4820, 126.8600), located(964L, "음식점", 33.4830, 126.8600)));
+        return candidates;
+    }
+
     /** 일반 후보는 북부 50곳(id 1~50, 남동부 0), 거리순 조회는 남동부에서만 방문 5 · 숙박 3 · 음식점 3곳을 돌려준다. */
     private static RecordingCandidates southEastReady() {
         RecordingCandidates candidates = new RecordingCandidates();
@@ -579,9 +798,16 @@ class AiPlanWorkerStepTest {
     private AiPlanWorker worker(
         FakeJobStore store, FakeJobEvents events, RecordingLlm llm, RecordingCandidates candidates
     ) {
+        return worker(store, events, llm, candidates, new StubPetConditions(), new StubFavorites());
+    }
+
+    private AiPlanWorker worker(
+        FakeJobStore store, FakeJobEvents events, RecordingLlm llm, RecordingCandidates candidates,
+        StubPetConditions pets, StubFavorites favorites
+    ) {
         return new AiPlanWorker(
             store, events, llm, candidates,
-            new StubPetConditions(), new StubPlanOutlines(), new StubFavorites(), new StubWeather(),
+            pets, new StubPlanOutlines(), favorites, new StubWeather(),
             new AiLlmProperties(null, null, null, null, null, null, null, null, null, null, null, null), metrics);
     }
 
@@ -726,6 +952,8 @@ class AiPlanWorkerStepTest {
         private boolean failing;
         private Runnable onCall;
         private AiPlanGenerationQuery lastQuery;
+        /** 돌려줄 초안. 비우면 일자도 근거도 없는 초안이다. */
+        private AiPlanDraft draft;
 
         @Override
         public AiPlanDraft generatePlanDraft(AiPlanGenerationQuery query) {
@@ -737,7 +965,7 @@ class AiPlanWorkerStepTest {
             if (failing) {
                 throw new IllegalStateException("model exploded");
             }
-            return AiPlanDraft.builder().days(List.of()).reasons(List.of()).build();
+            return draft != null ? draft : AiPlanDraft.builder().days(List.of()).reasons(List.of()).build();
         }
 
         @Override
@@ -770,10 +998,24 @@ class AiPlanWorkerStepTest {
         private final Map<JejuZone, List<PlaceCandidateQueryResult>> nearbyRestaurants = new EnumMap<>(JejuZone.class);
         private AiPlanException nearbyVisitFailure;
         private int nearbyLookups;
+        /** 아이디로 찾을 때(필수 포함 · 즐겨찾기) 돌려줄 장소 (#1423). 비우면 아무것도 찾지 못한다. */
+        private List<PlaceCandidateQueryResult> byIds = List.of();
+        /**
+         * 검색 메서드마다 받은 입장 기준 (#1420). 이 대역은 기준으로 거르지 않는다 — 운영에서는 tour-service 가 거르고,
+         * 그래도 남은 것은 워커가 메모리에서 거른다.
+         */
+        private final Map<String, List<PetAdmission>> admissions = new LinkedHashMap<>();
+
+        private void record(String lookup, PetAdmission admission) {
+            admissions.computeIfAbsent(lookup, key -> new ArrayList<>()).add(admission);
+        }
 
         @Override
-        public List<PlaceCandidateQueryResult> findNearbyCandidates(String areaCode, double lat, double lng, int size) {
+        public List<PlaceCandidateQueryResult> findNearbyCandidates(
+            String areaCode, double lat, double lng, int size, PetAdmission admission
+        ) {
             nearbyLookups++;
+            record("findNearbyCandidates", admission);
             if (nearbyVisitFailure != null) {
                 throw nearbyVisitFailure;
             }
@@ -781,16 +1023,20 @@ class AiPlanWorkerStepTest {
         }
 
         @Override
-        public List<PlaceCandidateQueryResult> findNearbyLodgingCandidates(String areaCode, double lat, double lng, int size) {
+        public List<PlaceCandidateQueryResult> findNearbyLodgingCandidates(
+            String areaCode, double lat, double lng, int size, PetAdmission admission
+        ) {
             nearbyLookups++;
+            record("findNearbyLodgingCandidates", admission);
             return nearbyLodgings.getOrDefault(anchorZone(lat, lng), List.of());
         }
 
         @Override
         public List<PlaceCandidateQueryResult> findNearbyRestaurantCandidates(
-            String areaCode, double lat, double lng, int size
+            String areaCode, double lat, double lng, int size, PetAdmission admission
         ) {
             nearbyLookups++;
+            record("findNearbyRestaurantCandidates", admission);
             return nearbyRestaurants.getOrDefault(anchorZone(lat, lng), List.of());
         }
 
@@ -805,13 +1051,17 @@ class AiPlanWorkerStepTest {
         }
 
         @Override
-        public List<PlaceCandidateQueryResult> findRestaurantCandidates(String areaCode, String sigunguCode, int size) {
+        public List<PlaceCandidateQueryResult> findRestaurantCandidates(
+            String areaCode, String sigunguCode, int size, PetAdmission admission
+        ) {
+            record("findRestaurantCandidates", admission);
             return restaurants;
         }
 
         @Override
-        public List<PlaceCandidateQueryResult> findLodgingCandidates(String areaCode, String sigunguCode, int size) {
+        public List<PlaceCandidateQueryResult> findLodgingCandidates(String areaCode, String sigunguCode, int size, PetAdmission admission) {
             lodgingSigunguCode = sigunguCode;
+            record("findLodgingCandidates", admission);
             if (lodgingFailure != null) {
                 throw lodgingFailure;
             }
@@ -819,9 +1069,12 @@ class AiPlanWorkerStepTest {
         }
 
         @Override
-        public List<PlaceCandidateQueryResult> findPetFriendlyCandidates(String areaCode, String sigunguCode, int size) {
+        public List<PlaceCandidateQueryResult> findPetFriendlyCandidates(
+            String areaCode, String sigunguCode, int size, PetAdmission admission
+        ) {
             requestedSigunguCode = sigunguCode;
             captured = true;
+            record("findPetFriendlyCandidates", admission);
             if (general != null) {
                 return general;
             }
@@ -832,8 +1085,9 @@ class AiPlanWorkerStepTest {
 
         @Override
         public List<PlaceCandidateQueryResult> findRequestedCandidates(
-            String areaCode, String sigunguCode, int size, Boolean indoor, String sourceCategory
+            String areaCode, String sigunguCode, int size, Boolean indoor, String sourceCategory, PetAdmission admission
         ) {
+            record("findRequestedCandidates", admission);
             requestedLookups++;
             requestedSize = size;
             requestedIndoor = indoor;
@@ -843,15 +1097,18 @@ class AiPlanWorkerStepTest {
 
         @Override
         public List<PlaceCandidateQueryResult> findCandidatesByIds(List<Long> placeIds) {
-            return List.of();
+            return byIds.stream().filter(result -> placeIds.contains(result.placeId())).toList();
         }
     }
 
     private static final class StubPetConditions implements PetConditionQueryPort {
 
+        /** 반려견을 지정한 요청(petIds)이 받을 특성. 비우면 아무것도 찾지 못한다. */
+        private List<PetCondition> conditions = List.of();
+
         @Override
         public List<PetCondition> findConditions(long memberId, List<Long> petIds) {
-            return List.of();
+            return conditions;
         }
 
         @Override
@@ -870,9 +1127,15 @@ class AiPlanWorkerStepTest {
 
     private static final class StubFavorites implements FavoritePlaceIdsQueryPort {
 
+        /** 즐겨찾기 아이디. null 이면 불리면 안 되는 것이다 — 즐겨찾기 선호를 끈 요청이 기본이다. */
+        private List<Long> favoriteIds;
+
         @Override
         public List<Long> findFavoritePlaceIds(long memberId) {
-            throw new UnsupportedOperationException();
+            if (favoriteIds == null) {
+                throw new UnsupportedOperationException();
+            }
+            return favoriteIds;
         }
     }
 

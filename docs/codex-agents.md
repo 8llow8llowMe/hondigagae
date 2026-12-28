@@ -8,9 +8,9 @@ Codex 설정은 저장소의 `.codex/config.toml`과 `.codex/agents/*.toml`에 �
 
 ## 운영 결론
 
-**모든 대화에서 에이전트를 자동으로 병렬 실행하지 않는다.** 역할 파일은 항상 발견 가능하게 두고, `dev-orchestrator`가 개발 작업을 분류해 필요한 역할만 호출한다.
+**모든 대화에서 에이전트를 자동으로 병렬 실행하지 않는다.** 역할 파일은 항상 발견 가능하게 두고, `orchestrator`가 개발 작업을 분류해 필요한 역할만 호출한다.
 
-- 명시 호출: Codex에서 `$dev-orchestrator 작업 내용`
+- 명시 호출: Codex에서 `$orchestrator 작업 내용`
 - 암시 선택: 비단순 개발 요청이 스킬 설명과 일치할 때
 - 직접 요청: 특정 역할이 필요하면 `explorer로 호출 흐름을 조사해줘`처럼 요청
 
@@ -31,7 +31,7 @@ default_subagent_reasoning_effort = "medium"
 - 상한 4는 **하위 에이전트 스레드 수**이며 메인 스레드는 제외된다.
 - 상한을 채우는 것이 목표가 아니다. 보통 읽기 전용 역할 1~2개면 충분하다.
 - 역할 파일은 `model`만 고정한다. `model_reasoning_effort`는 파일에 두지 않는다. Codex는 파일에 적힌 값을 spawn 요청보다 우선하므로, 강도를 파일에 고정하면 복잡도 승격이 막힌다.
-- 강도를 생략한 호출은 `default_subagent_reasoning_effort`(`medium`)를 쓴다. `dev-orchestrator` 경유 호출은 복잡도 표를 spawn 인자로 지정한다.
+- 강도를 생략한 호출은 `default_subagent_reasoning_effort`(`medium`)를 쓴다. `orchestrator` 경유 호출은 복잡도 표를 spawn 인자로 지정한다.
 - 프로젝트 범위 설정은 사용자가 저장소를 신뢰한 경우에만 로드된다.
 
 ## 역할과 모델
@@ -46,7 +46,7 @@ default_subagent_reasoning_effort = "medium"
 | `refactorer` | `gpt-6.1-sol` | workspace-write | 동작 보존 리팩토링 구현 |
 | `architect` | `gpt-6-astra` | read-only | 교차 모듈·MSA·보안·트랜잭션 설계 |
 
-추론 강도(`low` / `medium` / `high` / `xhigh`)는 역할 이름이 아니라 `T0`–`T3`로 고른다. 표는 [Codex 어댑터](../.agents/skills/dev-orchestrator/adapters/codex.md)에 있다. `xhigh`는 `T3` 칸에만 있고, `explorer`는 `T3`에서도 `medium`을 넘기지 않는다.
+추론 강도(`low` / `medium` / `high` / `xhigh`)는 역할 이름이 아니라 `T0`–`T3`로 고른다. 표는 [Codex 어댑터](../.agents/skills/orchestrator/adapters/codex.md)에 있다. `xhigh`는 `T3` 칸에만 있고, `explorer`는 `T3`에서도 `medium`을 넘기지 않는다.
 
 모델 접근 권한은 계정과 배포 상태에 따라 다를 수 있다. `gpt-6-astra` 또는 `xhigh`를 쓸 수 없으면 같은 역할의 바로 아래 칸으로 내리고, 그 사실을 메인 실행자에게 보고한다. 메인 세션의 기본 모델은 `gpt-6.1-sol` / `medium`이다.
 
@@ -81,12 +81,12 @@ default_subagent_reasoning_effort = "medium"
 
 ## 프로젝트 스킬과의 관계
 
-- `dev-orchestrator`: 작업 유형·복잡도 분류와 모델·추론 강도 선택. Codex 실행 표는 `.agents/skills/dev-orchestrator/adapters/codex.md`
+- `orchestrator`: 작업 유형·복잡도 분류와 모델·추론 강도 선택. Codex 실행 표는 `.agents/skills/orchestrator/adapters/codex.md`
 - `backend-multi-agent`: 백엔드 대형 작업의 DB·Hexagonal·Security 역할 구성
 - `fe-multi-agent`: 프론트엔드 대형 작업의 명세·API·디자인·지도 역할 구성
 - `backend-api-check`, `hexagonal-guard`, `fe-api-check`, `fe-boundary-guard`: 구현 후 특정 계약·경계 검증
 
-`dev-orchestrator`가 기존 스킬을 대체하지 않는다. 먼저 비용과 실행 순서를 정하고, 필요한 프로젝트 전문 스킬을 결합한다.
+`orchestrator`가 기존 스킬을 대체하지 않는다. 먼저 비용과 실행 순서를 정하고, 필요한 프로젝트 전문 스킬을 결합한다.
 
 ## 검증
 

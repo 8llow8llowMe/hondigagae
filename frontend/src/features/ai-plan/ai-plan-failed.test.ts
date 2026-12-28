@@ -138,24 +138,20 @@ describe('AiPlanFailed — 화면만 아는 단서 (#251)', () => {
 describe('AiPlanFailed — 서버 문구를 인용으로 둔다 (#710)', () => {
   const SERVER = 'AI 일정 생성이 제한 시간을 넘겼습니다.'
 
-  /*
-    **말투가 갈리는 것을 배치로 푼다.** DESIGN.md §1 은 서버 문구를 해요체 규칙의 예외로
-    두지만, 그 예외를 제목 바로 아래 같은 급의 문단에 놓으면 **한 화면이 두 사람의 말투로
-    말한다** — §1 이 정확히 금지하는 그림이다. 문구는 한 글자도 고치지 않고 자리만 바꾼다.
-  */
-  it('서버 문구를 고치지 않고 인용 자리에 둔다', () => {
-    const html = render({ errorMessage: SERVER })
+  /* 서버 문구는 한 글자도 고치지 않고 자기 문단에 선다 — 우리 말투의 단서와 섞지 않는다 */
+  it('서버 문구를 고치지 않고 자기 문단에 둔다', () => {
+    const html = render({ errorMessage: SERVER, hint: '지역을 넓혀 보세요' })
 
-    expect(html).toContain(SERVER)
-    expect(html).toMatch(/border-l-2[^"]*"[^>]*>AI 일정 생성이 제한 시간을 넘겼습니다\./)
+    expect(html).toContain(`<p>${SERVER}</p>`)
+    expect(html).toContain('<p>지역을 넓혀 보세요</p>')
   })
 
-  /* 한쪽 선에 둥근 모서리를 주면 선이 허공에서 꺾인다 */
-  it('한쪽 테두리에 radius 를 주지 않는다', () => {
-    const quoted = render({ errorMessage: SERVER })
-    const block = quoted.slice(quoted.indexOf('border-l-2'))
+  it('갸웃하는 강아지와 h1 이 선다', () => {
+    const html = render({ errorMessage: SERVER })
 
-    expect(block.slice(0, block.indexOf('>'))).not.toContain('rounded')
+    expect(html).toContain('data-dog="tilt"')
+    expect(html).toContain(messages.aiPlan.failedTitle)
+    expect(html.match(/<h1\b/g)).toHaveLength(1)
   })
 })
 
@@ -179,9 +175,12 @@ describe('AiPlanFailed — 조건과 액션의 순서 (#710)', () => {
   */
   it('직접 만들기를 버튼 행에서 내려 링크로 둔다', () => {
     const html = render()
-    const manual = html.slice(html.indexOf(messages.aiPlan.failedManual) - 300)
+    const manual = new RegExp(`<a[^>]*>${messages.aiPlan.failedManual}`).exec(html)?.[0] ?? ''
 
-    expect(manual).toContain('underline')
+    // 채운 버튼(h-13 · 면)이 아니라 글자 링크다
+    expect(manual).not.toBe('')
+    expect(manual).not.toContain('bg-')
+    expect(manual).not.toContain('h-13')
     expect(html.indexOf(messages.aiPlan.failedChange)).toBeLessThan(
       html.indexOf(messages.aiPlan.failedManual),
     )

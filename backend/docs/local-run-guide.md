@@ -107,7 +107,7 @@ Redis 가 떠 있어야 캐시가 동작한다. 없어도 기능은 돌지만 �
 
 ### ai-service — LLM
 
-LLM 어댑터(`OllamaLlmAdapter`, Spring AI)는 **항상 뜬다.** on/off 스위치와 스텁은 없다.
+LLM 어댑터(`SpringAiLlmAdapter`, Spring AI)는 **항상 뜬다.** on/off 스위치와 스텁은 없다.
 Ollama 가 없어도 기동은 되지만(연결은 첫 호출 때) 일정 생성 요청은 `AI_LLM_TIMEOUT_MS` 뒤 실패한다.
 
 | 환경변수 | 기본값 | 설명 |

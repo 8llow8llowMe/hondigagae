@@ -7,7 +7,7 @@
  */
 export const memberMessages = {
   myPageTitle: '내 정보',
-  backToMyPage: '내 정보로 돌아가기',
+  backToMyPage: '내 정보로',
   myPageDescription: '계정과 반려견을 관리해요.',
 
   edit: '수정',
@@ -24,15 +24,20 @@ export const memberMessages = {
   myPets: '내 반려견',
   petsEmpty: '아직 등록한 반려견이 없어요',
 
+  /** 저장한 장소 수 — `{count}` 치환 */
+  favoritesCount: '{count}곳',
+
+  /** 반려견과 저장한 장소를 담는 구획 */
+  myThingsSection: '나와 아이들',
   accountSection: '계정',
   passwordChange: '비밀번호 변경',
-  passwordSetup: '비밀번호 설정',
+  passwordSetup: '비밀번호 만들기',
   /** `provider` 표시명은 서버가 주지 않는다 — src/lib/member/provider.ts 매핑 */
   linkedWith: (provider: string) => `${provider}로 연결됨`,
+  aboutService: '서비스 소개',
   version: '버전',
   versionValue: '1.0.0',
 
-  /** 지도 아일랜드 알약의 계정 자리(비로그인, #1300). 띠 헤더는 `header-parts.tsx` 의 `LOGIN_LABEL` 이 같은 글자다 */
   login: '로그인',
   logout: '로그아웃',
   logoutConfirmTitle: '로그아웃할까요?',
@@ -55,7 +60,7 @@ export const memberMessages = {
    * 상한을 화면이 말할 수 있다 — 서버 `spring.servlet.multipart.max-file-size` 기본값이
    * 5MB 이고 `infra.storage.max-file-bytes` 도 5242880 으로 같다 (공통명세 S5-1 해소).
    */
-  profileImageHint: 'jpg · png · gif · webp, 5MB 이하',
+  profileImageHint: 'jpg, png, gif, webp, 5MB 이하',
   /** 화면이 먼저 막는 경우. 서버도 STORAGE_002 로 다시 막는다 */
   profileImageTooLarge: '5MB 이하 파일만 올릴 수 있어요.',
   save: '저장',
@@ -75,8 +80,8 @@ export const memberMessages = {
   newPasswordShow: '새 비밀번호 표시',
   newPasswordHide: '새 비밀번호 숨기기',
   passwordChangeSubmit: '변경하기',
-  passwordSetupSubmit: '설정하기',
-  passwordSetupDescription: '비밀번호를 설정하면 이메일로도 로그인할 수 있어요.',
+  passwordSetupSubmit: '만들기',
+  passwordSetupDescription: '소셜 계정에 비밀번호를 더하면 이메일로도 로그인할 수 있어요.',
   passwordChangedNotice: '비밀번호를 바꿨어요. 다시 로그인해 주세요.',
 
   // MEMBER_111
@@ -87,22 +92,20 @@ export const memberMessages = {
   /** 소셜 전용 전환 */
   removePasswordTitle: (provider: string) => `비밀번호를 없애고 ${provider}로만 로그인해요`,
   removePasswordDescription:
-    '비밀번호를 지우면 이메일 로그인은 할 수 없어요. 다시 설정하면 되돌릴 수 있어요.',
+    '이메일로는 로그인할 수 없게 돼요. 비밀번호를 다시 만들면 되돌릴 수 있어요.',
   removePasswordSubmit: '비밀번호 없애기',
   removePasswordConfirmTitle: '비밀번호를 없앨까요?',
+  removePasswordConfirmDescription: '앞으로는 소셜 계정으로만 로그인해요.',
+  removePasswordConfirmSubmit: '없애기',
   removePasswordDone: '비밀번호를 없앴어요. 다시 로그인해 주세요.',
 
   /** 판별 불가 — 동작 버튼을 하나도 내지 않는다 (D5) */
   accountStateUnknown: '계정 상태를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.',
 
   /** 탈퇴 */
-  withdrawTitle: '회원탈퇴',
-  withdrawLead: '탈퇴하면 아래 정보가 모두 사라져요.',
-  withdrawItems: ['등록한 반려견 프로필', '만든 여행 일정과 일정에 담은 장소', 'AI 일정 생성 기록'],
-  withdrawIrreversible: '되돌릴 수 없고, 같은 이메일로 다시 가입할 수 없어요.',
   withdrawSubmit: '탈퇴하기',
   withdrawConfirmTitle: '정말 탈퇴할까요?',
-  withdrawConfirmDescription: '지운 정보는 되돌릴 수 없어요.',
-  withdrawCancel: '돌아가기',
+  withdrawConfirmDescription:
+    '반려견 프로필, 여행 일정과 담은 장소, AI 일정 기록이 모두 사라져요. 되돌릴 수 없고 같은 이메일로 다시 가입할 수 없어요.',
   withdrawDone: '탈퇴가 완료됐어요. 그동안 이용해 주셔서 고마워요.',
 } as const

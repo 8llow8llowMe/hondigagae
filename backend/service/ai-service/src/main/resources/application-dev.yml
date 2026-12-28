@@ -28,6 +28,9 @@ infra:
     master-name: ${REDIS_MASTER_NAME:}
     sentinel-nodes: ${REDIS_SENTINEL_NODES:}
     key-prefix: ${REDIS_KEY_PREFIX}
+    # 응답 없는 Redis 를 60초(Lettuce 기본) 기다리지 않는다. 죽은 연결을 버리는 5초보다 짧아야 명령이 두 번 실행되지 않는다 (#1570).
+    command-timeout: 3s
+    connect-timeout: 2s
 
 # Resource Server 검증 키. auth-service 가 발급에 쓰는 JWT_ACCESS_KEY 와 같은 값을 주입한다.
 app:
