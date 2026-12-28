@@ -6,7 +6,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * 문화정보원 문화시설 CSV 설정.
  *
  * <p>파일데이터라 인증키가 필요 없다. 공공데이터포털 상세 페이지(data.go.kr/data/15111389)가
- * 서버 렌더링이고 그 안 JSON-LD 에 파일 다운로드 주소가 그대로 들어 있어, <b>배치가 직접
+ * 서버 렌더링이라 다운로드 버튼을 따라 파일 주소를 얻을 수 있어, <b>배치가 직접
  * 내려받는 것이 기본</b>이다 (#379).
  *
  * <p>{@code filePath} 는 그 자동 경로가 막혔을 때의 <b>우회용 파일</b>이다. 예전에는 사람이 받아
