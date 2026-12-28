@@ -11,6 +11,7 @@ import org.springframework.boot.autoconfigure.context.ConfigurationPropertiesAut
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.StandardEnvironment;
 
 /**
  * 이 조건은 두 가지 사고를 막는다 — 개발자 노트북·CI 가 새벽에 실제 적재를 시작하는 것과,
@@ -25,6 +26,9 @@ class QuartzScheduleConfigConditionTest {
 
     private final ApplicationContextRunner contextRunner = new ApplicationContextRunner()
         .withConfiguration(AutoConfigurations.of(ConfigurationPropertiesAutoConfiguration.class))
+        // 운영 Jenkins 는 BATCH_SCHEDULE_ENABLED=true 를 빌드 환경에 싣는다. "값을 주지 않은 경우" 가 그 값에 덮이지 않게 뺀다 (#1577).
+        .withInitializer(context -> context.getEnvironment().getPropertySources()
+            .remove(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME))
         .withUserConfiguration(BatchSchedulePropertiesTestConfig.class, QuartzScheduleConfig.class);
 
     @Test
