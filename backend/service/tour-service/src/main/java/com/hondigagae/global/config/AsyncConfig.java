@@ -2,6 +2,7 @@ package com.hondigagae.global.config;
 
 import com.hondigagae.domainlayer.insight.domain.enums.JejuRegion;
 import java.util.concurrent.Executor;
+import java.util.concurrent.ThreadPoolExecutor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableAsync;
@@ -39,6 +40,27 @@ public class AsyncConfig {
         executor.setMaxPoolSize(JejuRegion.values().length);
         executor.setQueueCapacity(100);
         executor.setThreadNamePrefix("insight-regional-worker-");
+        executor.setWaitForTasksToCompleteOnShutdown(true);
+        executor.setAwaitTerminationSeconds(15);
+        executor.initialize();
+        return executor;
+    }
+
+    /**
+     * 장소 추천이 격자별 예보를 미리 받는 전용 executor (#1575).
+     *
+     * <p>권역 비교와 풀을 나눈다. 추천 한 번은 격자 50여 개를 한꺼번에 넣어, 같은 풀이면 권역 비교가 그 뒤에서 기다린다.
+     * 크기는 인스턴스 전체에서 추천이 기상청에 동시에 거는 연결 수다. 초당 건수는 {@code KmaVillageForecastAdapter} 가 따로 막는다.
+     * 큐가 차면 요청 스레드가 직접 부른다 - 느려질 뿐 추천이 실패하지는 않는다.
+     */
+    @Bean(name = "insightRecommendationTaskExecutor")
+    public Executor insightRecommendationTaskExecutor() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(8);
+        executor.setMaxPoolSize(8);
+        executor.setQueueCapacity(200);
+        executor.setThreadNamePrefix("insight-recommendation-worker-");
+        executor.setRejectedExecutionHandler(new ThreadPoolExecutor.CallerRunsPolicy());
         executor.setWaitForTasksToCompleteOnShutdown(true);
         executor.setAwaitTerminationSeconds(15);
         executor.initialize();

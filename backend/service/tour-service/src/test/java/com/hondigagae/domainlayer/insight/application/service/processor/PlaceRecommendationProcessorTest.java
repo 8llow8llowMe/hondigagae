@@ -49,6 +49,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -78,7 +81,8 @@ class PlaceRecommendationProcessorTest {
         placeProfileQueryPort, congestionForecastPort, weatherForecastProcessor, insightMapper, insightProperties, weatherWarningProcessor);
     private final PlaceRecommendationProcessor processor = new PlaceRecommendationProcessor(
         placeProfileQueryPort, congestionForecastPort, cachePort, weatherForecastProcessor, weatherWarningProcessor,
-        placeSuitabilityProcessor, insightMapper, insightProperties);
+        placeSuitabilityProcessor, insightMapper, insightProperties,
+        Executors.newFixedThreadPool(4, Thread.ofPlatform().daemon().factory()));
 
     private final LocalDate today = LocalDate.now();
 
@@ -124,6 +128,35 @@ class PlaceRecommendationProcessorTest {
 
         verify(weatherForecastProcessor, times(1)).dailyForecastsAt(eq(33.40d), anyDouble(), any());
         verify(weatherForecastProcessor, times(1)).dailyForecastsAt(eq(33.50d), anyDouble(), any());
+    }
+
+    @Test
+    @DisplayName("구역의 첫 격자를 받은 뒤 나머지 격자는 함께 받는다 (#1575)")
+    void fetchesGridsTogether() {
+        givenCandidates(candidate(1L, TOURIST_SPOT, 33.40d), candidate(2L, CULTURE, 33.41d), candidate(3L, LEPORTS, 33.42d),
+            candidate(4L, TOURIST_SPOT, 33.43d));
+        givenWeather(33.40d, mild(today));
+        // 셋이 동시에 들어와야 풀린다. 차례로 부르면 첫 호출이 시간 초과로 실패한다.
+        CyclicBarrier together = new CyclicBarrier(3);
+        for (double lat : new double[] {33.41d, 33.42d, 33.43d}) {
+            when(weatherForecastProcessor.dailyForecastsAt(eq(lat), anyDouble(), any())).thenAnswer(invocation -> {
+                together.await(3, TimeUnit.SECONDS);
+                return List.of(mild(today));
+            });
+        }
+
+        assertThat(processor.recommend(query(today, 4)).places()).hasSize(4);
+    }
+
+    @Test
+    @DisplayName("함께 받는 격자의 설정 오류도 그대로 올린다 (#1575)")
+    void configurationFaultInParallelFetchPropagates() {
+        givenCandidates(candidate(1L, TOURIST_SPOT, 33.40d), candidate(2L, CULTURE, 33.41d));
+        givenWeather(33.40d, mild(today));
+        when(weatherForecastProcessor.dailyForecastsAt(eq(33.41d), anyDouble(), any()))
+            .thenThrow(new InsightException(InsightErrorCode.WEATHER_SERVICE_KEY_MISSING));
+
+        assertThatThrownBy(() -> processor.recommend(query(today, 3))).isInstanceOf(InsightException.class);
     }
 
     @Test
