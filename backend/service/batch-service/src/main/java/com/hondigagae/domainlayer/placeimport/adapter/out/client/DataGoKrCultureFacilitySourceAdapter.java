@@ -1,8 +1,5 @@
 package com.hondigagae.domainlayer.placeimport.adapter.out.client;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.hondigagae.domainlayer.placeimport.application.exception.PlaceImportErrorCode;
 import com.hondigagae.domainlayer.placeimport.application.exception.PlaceImportException;
 import com.hondigagae.domainlayer.placeimport.application.port.out.CultureFacilitySourcePort;
@@ -10,6 +7,10 @@ import com.hondigagae.domainlayer.placeimport.application.port.out.query.Culture
 import com.hondigagae.domainlayer.placeimport.application.port.out.query.CultureFacilitySourceQueryResult;
 import com.hondigagae.global.properties.CultureFacilityProperties;
 import com.hondigagae.global.support.ContentDispositionFileName;
+import com.hondigagae.global.support.DataGoKrFileLocator;
+import com.hondigagae.global.support.DataGoKrFileLocator.FetchFailedException;
+import com.hondigagae.global.support.DataGoKrFileLocator.InvalidResponseException;
+import com.hondigagae.global.support.DataGoKrFileLocator.LocatedFile;
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import java.io.BufferedReader;
@@ -19,10 +20,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.Duration;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.io.buffer.DataBuffer;
@@ -36,12 +33,11 @@ import reactor.core.publisher.Flux;
 /**
  * 공공데이터포털 문화정보원 CSV 원천 어댑터 (#379).
  *
- * <p><b>왜 긁을 수 있나.</b> 상세 페이지({@code /data/15111389/fileData.do})가 서버 렌더링이고,
- * 그 안 {@code <script type="application/ld+json">} 블록에 schema.org {@code DataDownload} 가
- * 들어 있다. 거기 {@code contentUrl} 이 로그인·인증키 없이 200 으로 CSV 를 주는 주소다.
- * 화면 DOM 구조가 아니라 <b>구조화 메타데이터</b>를 읽으므로 개편에 비교적 덜 흔들린다.
+ * <p>파일 주소는 {@link DataGoKrFileLocator} 가 상세 페이지({@code /data/15111389/fileData.do})의 다운로드
+ * 버튼을 따라 찾는다. 예전에는 페이지 JSON-LD 의 {@code DataDownload.contentUrl} 을 읽었는데, 포털이 그
+ * 항목을 없애 운영 적재가 2026-11-03 부터 매주 실패했다 (#1581).
  *
- * <p><b>주의</b>: 그래도 공개된 오픈 API 가 아니다. 페이지가 바뀌면 끊기므로 실패는
+ * <p><b>주의</b>: 공개된 오픈 API 가 아니다. 페이지가 바뀌면 끊기므로 실패는
  * {@code CULTURE_SOURCE_PAGE_*} 로 분명히 드러내고, 그때는 로컬 우회 파일로 물러난다
  * ({@code CultureFacilitySourceProcessor}).
  *
@@ -60,16 +56,6 @@ public class DataGoKrCultureFacilitySourceAdapter implements CultureFacilitySour
     /** 서킷 인스턴스명. 공공데이터포털 파일 서버 전용이다. */
     public static final String CIRCUIT_NAME = "datagokr";
 
-    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
-
-    private static final Pattern JSON_LD_PATTERN = Pattern.compile(
-        "<script[^>]*type\\s*=\\s*[\"']application/ld\\+json[\"'][^>]*>(.*?)</script>",
-        Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
-    private static final Pattern ATCH_FILE_ID_PATTERN = Pattern.compile("[?&]atchFileId=([^&#]+)");
-    private static final Pattern FILE_DETAIL_SN_PATTERN = Pattern.compile("[?&]fileDetailSn=([^&#]+)");
-
-    private static final String DOWNLOAD_URL_MARKER = "fileDownload.do";
-    private static final String TYPE_DATA_DOWNLOAD = "DataDownload";
     /** 첫 줄에 이 컬럼이 없으면 CSV 가 아니라 오류 페이지를 받은 것이다. */
     private static final String CSV_HEADER_MARKER = "시설명";
     private static final String BOM = "\uFEFF";
@@ -82,28 +68,19 @@ public class DataGoKrCultureFacilitySourceAdapter implements CultureFacilitySour
 
     @Override
     public CultureFacilitySourceQueryResult resolveLatest() {
-        String pageUri = detailPageUri();
-        String html;
+        LocatedFile file;
         try {
-            html = circuitBreakerRegistry.circuitBreaker(CIRCUIT_NAME).executeSupplier(() ->
-                openApiWebClient.get()
-                    .uri(pageUri)
-                    .header(HttpHeaders.USER_AGENT, USER_AGENT)
-                    .retrieve()
-                    .bodyToMono(String.class)
-                    .block(Duration.ofMillis(properties.readTimeoutMs()))
-            );
+            file = DataGoKrFileLocator.locate(openApiWebClient, circuitBreakerRegistry.circuitBreaker(CIRCUIT_NAME),
+                properties.baseUrl(), properties.datasetId(), USER_AGENT, Duration.ofMillis(properties.readTimeoutMs()));
         } catch (CallNotPermittedException exception) {
             throw new PlaceImportException(PlaceImportErrorCode.CULTURE_SOURCE_CIRCUIT_OPEN, exception);
-        } catch (RuntimeException exception) {
-            throw new PlaceImportException(PlaceImportErrorCode.CULTURE_SOURCE_PAGE_FAILED, exception, pageUri);
+        } catch (FetchFailedException exception) {
+            throw new PlaceImportException(PlaceImportErrorCode.CULTURE_SOURCE_PAGE_FAILED, exception.getCause(), exception.getMessage());
+        } catch (InvalidResponseException exception) {
+            throw new PlaceImportException(PlaceImportErrorCode.CULTURE_SOURCE_PAGE_INVALID, exception.getMessage());
         }
-
-        // 파싱은 서킷 밖이다. 페이지 구조가 바뀐 것은 원천 장애가 아니라 우리 파서의 문제라
-        // 서킷을 열 일이 아니다 (application.yml 의 "서킷은 전송 호출만 감싼다" 방침).
-        CultureFacilitySourceQueryResult source = parseSource(html);
-        log.info("culture facility source resolved fileId={} fileDetailSn={}", source.fileId(), source.fileDetailSn());
-        return source;
+        log.info("culture facility source resolved fileId={} fileDetailSn={}", file.fileId(), file.fileDetailSn());
+        return new CultureFacilitySourceQueryResult(file.fileId(), file.fileDetailSn(), file.contentUrl());
     }
 
     @Override
@@ -136,7 +113,7 @@ public class DataGoKrCultureFacilitySourceAdapter implements CultureFacilitySour
             ResponseEntity<Flux<DataBuffer>> response = openApiWebClient.get()
                 .uri(source.contentUrl())
                 // 화면이 쓰는 경로라 상세 페이지를 Referer 로 붙여 둔다.
-                .header(HttpHeaders.REFERER, detailPageUri())
+                .header(HttpHeaders.REFERER, DataGoKrFileLocator.detailPageUri(properties.baseUrl(), properties.datasetId()))
                 .header(HttpHeaders.USER_AGENT, USER_AGENT)
                 .retrieve()
                 .toEntityFlux(DataBuffer.class)
@@ -213,92 +190,5 @@ public class DataGoKrCultureFacilitySourceAdapter implements CultureFacilitySour
         } catch (IOException exception) {
             log.warn("culture facility temp file delete failed path={} reason={}", path, exception.getMessage());
         }
-    }
-
-    private String detailPageUri() {
-        return "%s/data/%s/fileData.do".formatted(properties.baseUrl(), properties.datasetId());
-    }
-
-    /**
-     * 상세 페이지의 JSON-LD 에서 CSV 다운로드 주소를 찾는다.
-     *
-     * <p>HTTP 없이 검증할 수 있도록 static 으로 떼어 둔다. 트리 어디에 있든
-     * {@code "@type":"DataDownload"} 객체를 모아 {@code fileDownload.do} 를 가리키는 것을 고르고,
-     * 같은 조건이 여럿이면 {@code encodingFormat} 이 CSV 인 쪽을 우선한다.
-     */
-    static CultureFacilitySourceQueryResult parseSource(String html) {
-        if (html == null || html.isBlank()) {
-            throw new PlaceImportException(PlaceImportErrorCode.CULTURE_SOURCE_PAGE_INVALID, "빈 페이지");
-        }
-
-        List<JsonNode> downloads = new ArrayList<>();
-        Matcher blocks = JSON_LD_PATTERN.matcher(html);
-        while (blocks.find()) {
-            JsonNode tree = readTree(blocks.group(1));
-            if (tree != null) {
-                collectDataDownloads(tree, downloads);
-            }
-        }
-
-        JsonNode chosen = null;
-        for (JsonNode download : downloads) {
-            String contentUrl = text(download, "contentUrl");
-            if (contentUrl == null || !contentUrl.contains(DOWNLOAD_URL_MARKER)) {
-                continue;
-            }
-            String encodingFormat = text(download, "encodingFormat");
-            if (encodingFormat != null && encodingFormat.toUpperCase().contains("CSV")) {
-                chosen = download;
-                break;
-            }
-            if (chosen == null) {
-                chosen = download;
-            }
-        }
-        if (chosen == null) {
-            throw new PlaceImportException(PlaceImportErrorCode.CULTURE_SOURCE_PAGE_INVALID,
-                "DataDownload contentUrl 없음 (jsonLdBlocks=%d)".formatted(downloads.size()));
-        }
-
-        String contentUrl = text(chosen, "contentUrl");
-        String fileId = firstGroup(ATCH_FILE_ID_PATTERN, contentUrl);
-        if (fileId == null) {
-            throw new PlaceImportException(PlaceImportErrorCode.CULTURE_SOURCE_PAGE_INVALID, "atchFileId 없음");
-        }
-        return new CultureFacilitySourceQueryResult(fileId, firstGroup(FILE_DETAIL_SN_PATTERN, contentUrl), contentUrl);
-    }
-
-    private static void collectDataDownloads(JsonNode node, List<JsonNode> collected) {
-        if (node.isArray()) {
-            node.forEach(child -> collectDataDownloads(child, collected));
-            return;
-        }
-        if (!node.isObject()) {
-            return;
-        }
-        if (TYPE_DATA_DOWNLOAD.equalsIgnoreCase(text(node, "@type"))) {
-            collected.add(node);
-        }
-        node.forEach(child -> collectDataDownloads(child, collected));
-    }
-
-    private static JsonNode readTree(String json) {
-        try {
-            return OBJECT_MAPPER.readTree(json.trim());
-        } catch (JsonProcessingException exception) {
-            // JSON-LD 블록이 여럿이라 하나가 깨져도 나머지에서 찾을 수 있다.
-            log.debug("culture facility json-ld block skipped reason={}", exception.getOriginalMessage());
-            return null;
-        }
-    }
-
-    private static String text(JsonNode node, String field) {
-        JsonNode value = node.get(field);
-        return value == null || !value.isTextual() ? null : value.asText();
-    }
-
-    private static String firstGroup(Pattern pattern, String value) {
-        Matcher matcher = pattern.matcher(value);
-        return matcher.find() ? matcher.group(1) : null;
     }
 }

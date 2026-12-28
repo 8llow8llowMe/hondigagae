@@ -23,19 +23,19 @@
 
 ### 다운로드 URL 을 찾은 경로 (#379)
 
-"파일데이터라 사람이 받아야 한다"고 오래 적어 뒀지만 그렇지 않았다. 상세 페이지가 서버
-렌더링이고, 그 안 `<script type="application/ld+json">` 블록에 schema.org `DataDownload` 가 들어
-있다. 거기 `contentUrl` 이 로그인·키 없이 200 으로 CSV 를 주는 주소다.
+"파일데이터라 사람이 받아야 한다"고 오래 적어 뒀지만 그렇지 않았다. 상세 페이지의 다운로드 버튼이 하는
+요청을 그대로 따라 하면 로그인·키 없이 CSV 를 받는다 (`data-api-analysis.md` §10).
 
 ```
-contentUrl: https://www.data.go.kr/cmm/cmm/fileDownload.do
-              ?atchFileId=FILE_000000003214426&fileDetailSn=1&insertDataPrcus=N
+GET  /data/15111389/fileData.do          → fn_fileDataDown('15111389','uddi:…','','1','6')
+POST /tcs/dss/selectFileDataDownload.do  → {"status":true,"atchFileId":"FILE_000000003214426","fileDetailSn":"1",…}
+GET  /cmm/cmm/fileDownload.do?atchFileId=FILE_000000003214426&fileDetailSn=1
 응답 헤더:   Content-Disposition: attachment; filename="한국문화정보원_…_20250324.csv"
              Content-Length: 30633222
 ```
 
-화면 DOM 셀렉터가 아니라 **구조화 메타데이터**를 읽으므로 페이지 개편에 비교적 덜 흔들린다.
-그래도 오픈 API 는 아니라, 못 찾으면 `CULTURE_SOURCE_PAGE_INVALID` 로 분명히 드러내고 배포
+처음에는 페이지 JSON-LD 의 `DataDownload.contentUrl` 을 읽었는데, 포털이 그 항목을 없애 바꿨다 (#1581).
+오픈 API 는 아니라, 못 찾으면 `CULTURE_SOURCE_PAGE_INVALID` 로 분명히 드러내고 배포
 호스트의 우회 파일로 물러난다.
 
 **갱신 감지.** `atchFileId` 는 제공기관이 새 파일을 올리면 바뀐다(장기 규칙은 미확인이라 실제로

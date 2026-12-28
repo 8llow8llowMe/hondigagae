@@ -104,12 +104,13 @@ place_import_last_success_timestamp{source}  # 소스별 마지막 성공 시각
 | 조건 | 심각도 | 뜻 |
 | --- | --- | --- |
 | `time() - place_import_last_success_timestamp{source="MFDS"} > 14d` | 경고 | 주 1회 잡이 2주간 성공 못함 |
+| `time() - place_import_last_success_timestamp{source="CULTURE_PORTAL"} > 14d` | 경고 | 문화정보원 적재가 2주간 성공 못함. 우회 파일이 없으면 잡이 통째로 실패해 `fallback` 게이지로는 드러나지 않는다 (#1581, 운영에서 8주 동안 몰랐다) |
 | `place_import_rows{result="geocode_failed"} > 10` | 경고 | VWorld 응답 이상 또는 주소 형식 변화 |
 | `place_import_rows{result="delisted"} > 30` | **심각** | 원천 이상 의심. 급감 가드가 놓쳤을 수 있다 |
 | `place_import_rows{source="CULTURE_PORTAL",result="fallback"} == 1` | 경고 | 포털 자동 다운로드가 실패해 우회 파일로 적재 중. 스크레이퍼·포털 확인 |
 | `walk_course_import_rows{source="OLLE",result="fallback"} == 1` | 경고 | 올레 포털 다운로드가 실패해 우회 파일로 적재 중 (#876). 아래 "걷기 코스 지표" |
 
-마지막 항목이 왜 필요한가. 우회 적재도 행이 들어오므로 `last_success` 가 갱신되고, 그러면
+`fallback` 항목이 왜 필요한가. 우회 적재도 행이 들어오므로 `last_success` 가 갱신되고, 그러면
 포털 스크레이핑이 몇 주째 끊겨 매주 같은 로컬 파일을 다시 넣고 있어도 신선도 경보가 침묵한다.
 WARN 로그(`culture facility source fallback=local`) 하나로는 아무도 그 상태를 보지 않는다.
 
@@ -158,7 +159,7 @@ walk_course_import_rows{source="OLLE", result}   # upserted / fallback
 
 왜 필요했나. 2026-09-21 부터 포털 페이지 파싱이 깨져 올레 잡이 **매 실행 우회 파일로** 돌았는데,
 드러난 것은 WARN 한 줄(`olle course source fallback=local`)과 완료 로그의 `fallback=true` 뿐이었다
-(`data-refresh-guide.md` §5 "올레 포털"). `last_success` 는 두지 않는다 — 올레 잡의 "안 돈다" 는
+(`data-refresh-guide.md` §5 "포털 파일 주소"). `last_success` 는 두지 않는다 — 올레 잡의 "안 돈다" 는
 스케줄 발화 지표(`batch_schedule_last_fire_timestamp{job="olleCourseImportJob"}`)가 이미 본다.
 
 ### 스케줄 발화 지표 (#378)

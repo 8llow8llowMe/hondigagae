@@ -91,8 +91,8 @@
   배치라 사용자 응답이 없는데도 거는 이유는 호출량이다. 원천이 죽으면 수천 건을 타임아웃까지
   기다리며 두드려 쿼터만 태우고 잡 시간이 몇 시간씩 늘어진다. 빨리 포기하는 것이 값어치다.
   서킷은 **전송 호출만** 감싼다 — 응답 해석 실패나 키 누락은 그 밖에서 도메인 예외로 변환된다.
-- **문화정보원은 포털에서 내려받고 갱신 감지 후에만 적재한다** (#379). 상세 페이지의 JSON-LD 에서
-  파일 주소를 찾아 임시 디렉터리로 스트리밍하고, `atchFileId` 와 바이트 수를
+- **문화정보원은 포털에서 내려받고 갱신 감지 후에만 적재한다** (#379). 상세 페이지의 다운로드 버튼 경로로
+  (`DataGoKrFileLocator`, 올레와 공용 #1581) 파일 주소를 찾아 임시 디렉터리로 스트리밍하고, `atchFileId` 와 바이트 수를
   `import_source_snapshot` 의 직전 행과 비교해 같으면 적재를 통째로 건너뛴다. 건너뛴 실행도
   `last_success` 를 갱신한다 — 원천을 확인해 최신임을 안 것이라 성공이다.
   **`/app/data` 는 이제 우회용이다.** 읽기 전용 볼륨이라 내려받은 파일을 거기에 쓸 수 없고,
@@ -274,7 +274,7 @@ SELECT course_key, duration_text FROM walk_course WHERE duration_text NOT REGEXP
 - **다운로드 주소는 상세 페이지 버튼 경로로 얻는다** (#876). `fn_fileDataDown(...)` 인자 →
   `POST /tcs/dss/selectFileDataDownload.do` → `fileDownload.do?atchFileId=…`. 페이지의 JSON-LD 는
   제공기관 설명 문구의 따옴표 때문에 JSON 으로 읽히지 않아(2026-09-23) 더 쓰지 않는다 — 실측과
-  판단은 `data-refresh-guide.md` §5 "올레 포털", 요청·응답은 `data-api-analysis.md` 10절
+  판단은 `data-refresh-guide.md` §5 "포털 파일 주소", 요청·응답은 `data-api-analysis.md` 10절
 - 우회 여부는 `walk_course_import_rows{source="OLLE",result="fallback"}` 1/0 게이지로 드러난다
   (`observability-guide.md`). 스냅샷 키는 `atchFileId` 그대로라 기존 스냅샷이 이어진다
 - 우회에서 포털로 돌아온 뒤 `forceImport=true` 를 따로 돌릴 필요는 없다 (#887 이전에는 운영 절차였다).
